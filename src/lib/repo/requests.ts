@@ -389,6 +389,7 @@ export function createRequest(
         listingId,
         requestId: id,
         link: `/intercambios?t=${id}`,
+        private: true,
       });
     })();
   } catch (error) {
@@ -581,6 +582,7 @@ export function updateRequestStatus(
           listingId: row.listing_id,
           requestId,
           link: `/intercambios?t=${requestId}`,
+          private: true,
         });
         if (receivedId) {
           notify({
@@ -591,6 +593,7 @@ export function updateRequestStatus(
             listingId: receivedId,
             requestId,
             link: `/intercambios?t=${requestId}`,
+            private: true,
           });
         }
       } else {
@@ -609,6 +612,7 @@ export function updateRequestStatus(
           listingId: row.listing_id,
           requestId,
           link: `/intercambios?t=${requestId}`,
+          private: true,
         });
       }
       return;
@@ -684,6 +688,7 @@ export function updateRequestStatus(
       listingId: row.listing_id,
       requestId,
       link: `/intercambios?t=${requestId}`,
+      private: true,
     });
   })();
 
@@ -979,6 +984,7 @@ function storeMessage(input: {
       body: `${user.name} te ha escrito. Abre la conversación para leerlo.`,
       requestId: input.requestId,
       link: `/intercambios?t=${input.requestId}`,
+      private: true,
     });
   })();
 

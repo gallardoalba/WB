@@ -4,7 +4,7 @@ Status: **implemented on both sides**, with the limits listed here and in §13.
 Protocol version `wanderbibliothek:v2`. v1
 ([`e2e-protocol.md`](./e2e-protocol.md)) stays in service until the operator sets
 `E2E_V1_SUNSET`; this document says in every section what exists and what does
-not. This revision corresponds to release **1.1.1** (25 November 2026).
+not. This revision corresponds to release **1.1.6** (1 December 2026).
 
 ## 0. Why v2 exists
 
@@ -468,15 +468,36 @@ operation, not an automatic acceptance of the new keys.
 
 ## 9. Metadata
 
-v2 does not hide who talks to whom. Concrete reductions, in order:
+v2 does not hide who talks to whom. The server still stores the pair in
+`dm_threads(user_a, user_b)` and `requests(requester_id, owner_id)`, and the
+*sealed sender*, anonymous-mailbox and batching work that would remove it is a
+protocol change, not a hardening pass. What the implementation does reduce:
 
 1. Retention: a v2 envelope is part of its message and disappears with it (and
    with the account); there is no separate mailbox with its own clock.
 2. Message size: padded to 256-byte blocks inside the sealed record (§4),
    so the length only narrows the message to a bucket.
 3. Opaque conversation ids: `request:` and `dm:` ids are already random.
-4. Sealed sender, batching and delay: evaluated later; each costs latency and
-   abuse control.
+4. Request logs store the route template (`/api/direct/:userId`), not the id;
+   nginx does the same with `$wb_log_uri` and does not log the `Referer` (§9.1).
+5. The one-time-key claim keeps two independent quotas (caller and target)
+   instead of a `caller:target` key in the `throttle` table (§9.1).
+6. Notifications that identify another person keep their text in the in-app
+   inbox, but the email and push copies carry a generic text and an opaque
+   `/api/notifications/<id>/go` link that only the account owner can resolve
+   (§9.1). `device_one_time_keys_used` still does not record who claimed a key.
+7. Sealed sender, batching and delay: still evaluated; each costs latency and
+   abuse control. Removing the pair from the database requires the mailbox
+   design: two opaque mailbox ids derived from the pairwise ECDH secret, a
+   sealed sender, and unlinkable tokens for quota and delivery, so that the
+   server routes without knowing either account.
+
+### 9.1 What the reductions do and do not cover
+
+The log and notification changes remove *copies* of the graph that used to leak
+to third parties (the mail provider, the push service, the journal) and to
+anyone reading a log. They do not remove the two tables above: an operator with
+access to the database still sees the pair. That is the honest limit of v2.
 
 ## 10. Migration
 
@@ -645,6 +666,16 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.1.6** (1 December 2026): metadata minimisation without a wire-format
+  change: request logs store route templates and nginx drops the `Referer`; the
+  one-time-key claim no longer writes a `caller:target` quota key; the login
+  attempt counter no longer stores an account+IP key; and email or push
+  notifications that identify another person use a generic text and an opaque
+  `/api/notifications/<id>/go` link. Direct-message notifications now point to
+  the `/mensajes` inbox and store no sender, and a regression test enforces
+  `private: true` on peer notifications. The pair remains in `dm_threads` and
+  `requests` (§9.1). No change to `wanderbibliothek:v2`, the envelope fields or
+  the conversation strings.
 - **1.1.1** (25 November 2026): documentation correction for the v75 one-time-key
   tombstone, revocation versus pending messages, trust reset, the 500-message
   local cache, the real v1 fallback rule, updated acceptance tests and the

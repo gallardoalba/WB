@@ -173,6 +173,46 @@ export function directThread(viewerId: string, peerId: string): DirectThreadView
   };
 }
 
+/** Resumen de los hilos directos de una cuenta, para la bandeja de mensajes. */
+export function listDirectThreads(viewerId: string): {
+  id: string;
+  peer: { id: string; name: string };
+  lastMessageAt: string | null;
+  createdAt: string;
+  unread: number;
+}[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT t.id, t.created_at, t.last_message_at,
+              CASE WHEN t.user_a = ? THEN t.user_b ELSE t.user_a END AS peer_id,
+              u.name AS peer_name,
+              (SELECT COUNT(*) FROM dm_messages m
+                 LEFT JOIN dm_reads r ON r.thread_id = t.id AND r.user_id = ?
+                WHERE m.thread_id = t.id AND m.sender_id <> ?
+                  AND (r.read_at IS NULL OR m.created_at > r.read_at)) AS unread
+         FROM dm_threads t
+         JOIN users u ON u.id = CASE WHEN t.user_a = ? THEN t.user_b ELSE t.user_a END
+        WHERE t.user_a = ? OR t.user_b = ?
+        ORDER BY COALESCE(t.last_message_at, t.created_at) DESC`,
+    )
+    .all(viewerId, viewerId, viewerId, viewerId, viewerId, viewerId) as Array<{
+    id: string;
+    created_at: string;
+    last_message_at: string | null;
+    peer_id: string;
+    peer_name: string;
+    unread: number;
+  }>;
+
+  return rows.map((row) => ({
+    id: row.id,
+    peer: { id: row.peer_id, name: row.peer_name },
+    lastMessageAt: row.last_message_at,
+    createdAt: row.created_at,
+    unread: row.unread,
+  }));
+}
+
 type MessageRow = {
   id: string;
   sender_id: string;
@@ -346,7 +386,7 @@ export function sendDirectMessage(
     return { thread: row, messageId: id };
   })();
 
-  notifyDirectMessage(viewerId, peerId);
+  notifyDirectMessage(peerId);
 
   const saved = db
     .prepare(
@@ -360,9 +400,11 @@ export function sendDirectMessage(
  * Aviso al destinatario, con tope: un hilo activo no puede convertirse en una
  * máquina de notificaciones. Como mucho uno cada 30 minutos por conversación.
  */
-function notifyDirectMessage(senderId: string, peerId: string): void {
+function notifyDirectMessage(peerId: string): void {
   const db = getDb();
-  const link = `/u/${senderId}?dm=1`;
+  // La notificación no guarda quién escribe: lleva a la bandeja interna, que
+  // muestra el nombre del otro lado sin escribirlo en `notifications`.
+  const link = "/mensajes";
   const recent = db
     .prepare(
       `SELECT 1 FROM notifications
@@ -373,15 +415,13 @@ function notifyDirectMessage(senderId: string, peerId: string): void {
     .get(peerId, link);
   if (recent) return;
 
-  const sender = db.prepare("SELECT name FROM users WHERE id = ?").get(senderId) as
-    | { name: string }
-    | undefined;
   notify({
     userId: peerId,
     type: "direct",
     title: "Nuevo mensaje directo",
-    body: `${sender?.name ?? "Alguien"} te ha escrito.`,
+    body: "Tienes un mensaje nuevo.",
     link,
+    private: true,
   });
 }
 

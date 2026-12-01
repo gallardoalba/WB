@@ -165,6 +165,7 @@ export function submitIncidentResponse(
     listingId: report.listing_id,
     requestId,
     link: `/intercambios?t=${requestId}`,
+    private: true,
   });
 }
 
@@ -378,6 +379,7 @@ function applyModeration(
         listingId: request.listing_id,
         requestId: targetId,
         link: `/intercambios?t=${targetId}`,
+        private: true,
       });
     }
     return;
@@ -693,6 +695,7 @@ export function resolveReport(
           listingId: request.listing_id,
           requestId: report.target_id,
           link: `/intercambios?t=${report.target_id}`,
+          private: true,
         });
       }
     }

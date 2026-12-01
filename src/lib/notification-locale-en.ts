@@ -92,4 +92,5 @@ export const STATIC_BODIES_EN: Record<string, string> = {
   "Verás sus novedades en la pestaña «Siguiendo» de la comunidad.": "You will see their updates in the “Following” tab of the community.",
   "Se ha activado una clave distinta en otro dispositivo. Revisa que seas tú.": "A different key was activated on another device. Check that it was you.",
   "La persona con la que hablabas ha cambiado su clave. Confirma la nueva huella antes de enviar mensajes.": "The person you were talking to has changed their key. Confirm the new fingerprint before sending messages.",
+  "Tienes un mensaje nuevo.": "You have a new message.",
 };

@@ -35,7 +35,7 @@ export type TechnicalDocument = {
 };
 
 /** Fecha de la última revisión del texto. */
-const UPDATED = "2026-11-26";
+const UPDATED = "2026-12-01";
 
 const ES: TechnicalDocument = {
   title: "Documentación técnica",
@@ -72,7 +72,7 @@ const ES: TechnicalDocument = {
           lines: [
             "src/",
             "  app/                 páginas y manejadores de ruta (App Router)",
-            "    api/               78 rutas agrupadas por dominio",
+            "    api/               79 rutas agrupadas por dominio",
             "    styles/            tokens, tipografía, estructura, tarjetas, diálogos, fichas",
             "    proxy.ts           CSP con nonce y cabeceras de seguridad",
             "  components/          estructura de servidor e islas de cliente",
@@ -82,9 +82,10 @@ const ES: TechnicalDocument = {
             "    validation.ts      esquemas Zod con mensajes traducidos",
             "    secret-box.ts      cifrado reversible con anillo de claves (TOTP)",
             "    e2e.ts             cifrado de extremo a extremo (ECDH + HKDF + AES-GCM)",
+            "    e2e-v2*.ts         identidad por dispositivo, ratchet, directorio y huellas",
             "    route.ts           envoltorio de rutas: sesión, cuerpo, cuota, errores",
             "tests/                 pruebas unitarias y de integración",
-            "e2e/                   pruebas de navegador con Playwright (11 ficheros + humo en Firefox/WebKit)",
+            "e2e/                   pruebas de navegador con Playwright (13 ficheros; el humo WebCrypto/IndexedDB también en Firefox y WebKit)",
             "deploy/                systemd, nginx, plantilla de entorno y guía",
           ],
         },
@@ -123,6 +124,7 @@ const ES: TechnicalDocument = {
             ["`/obra/[bookId]`", "Obra canónica: conversación del título, ejemplares y recomendaciones."],
             ["`/u/[id]`", "Perfil público: biografía, métricas, reseñas, estantería y seguimiento."],
             ["`/cuenta`", "Ajustes: perfil, avisos, contraseña, cifrado, segundo factor, exportación y borrado."],
+            ["`/mensajes`", "Bandeja de mensajes directos: hilos, última actividad y no leídos."],
             ["`/admin`", "Moderación de la comunidad; exige el segundo factor activo."],
             ["`/admin/estadisticas`", "Panel nativo de estadísticas con selector 6 h/24 h/7 d; exige el segundo factor activo."],
             ["`/datenschutz`, `/aviso-legal`", "Política de privacidad (art. 13 RGPD) y aviso legal (§ 5 DDG)."],
@@ -137,7 +139,7 @@ const ES: TechnicalDocument = {
         },
         {
           kind: "p",
-          text: "La API tiene 78 ficheros de ruta en `src/app/api`, y todos pasan por `route()` (`src/lib/route.ts`). El envoltorio aplica en un solo sitio la sesión, el esquema Zod del cuerpo, la cuota, la guardia de origen de las mutaciones, la traducción de errores a JSON (`handleApiError()`) y las cabeceras de traza. `tests/route.test.ts` comprueba sobre los ficheros que ninguna ruta se quede fuera del envoltorio, sin errores en JSON o sin comprobar el origen al escribir.",
+          text: "La API tiene 79 ficheros de ruta en `src/app/api`, y todos pasan por `route()` (`src/lib/route.ts`). El envoltorio aplica en un solo sitio la sesión, el esquema Zod del cuerpo, la cuota, la guardia de origen de las mutaciones, la traducción de errores a JSON (`handleApiError()`) y las cabeceras de traza. `tests/route.test.ts` comprueba sobre los ficheros que ninguna ruta se quede fuera del envoltorio, sin errores en JSON o sin comprobar el origen al escribir.",
         },
         {
           kind: "list",
@@ -148,8 +150,9 @@ const ES: TechnicalDocument = {
             "`/api/books/*`: búsqueda de obras, comentarios, me gusta, avisos por obra y estados de lectura.",
             "`/api/lists/*`, `/api/direct/*`, `/api/users/[userId]/follow`, `/api/blocks`: listas, mensajería directa cifrada, seguimiento y bloqueos.",
             "`/api/account/*`: perfil, correo, idioma, contraseña, claves de cifrado, TOTP, exportación y borrado.",
+            "`/api/account/devices`, `/api/account/devices/[deviceId]`, `/api/users/[userId]/devices` (y `…/claim`, `…/proof`): registro de dispositivos v2: cada dispositivo publica su paquete firmado, la cuenta lista y retira los suyos, un par recibe la lista pública, una clave de un solo uso solo se entrega a quien podría hablar con la cuenta y una prueba demuestra que el dispositivo está en el directorio firmado.",
             "`/api/account/appeals`, `/api/account/appeal-link`, `/api/admin/appeals/[id]`: apelaciones con token de un solo uso; el enlace se puede pedir de nuevo con el correo de la cuenta y la revisión la hace otra persona, del equipo o, con su nombre registrado, de otra instancia.",
-            "`/api/admin/*`, `/api/reports`, `/api/comments/[id]`, `/api/notifications`: denuncias, moderación, comentarios y avisos.",
+            "`/api/admin/*`, `/api/reports`, `/api/comments/[id]`, `/api/notifications`: denuncias, moderación, comentarios y avisos. `/api/notifications/[id]/go` resuelve el enlace opaco del correo y del push, de modo que el proveedor solo ve un identificador `ntf_…`.",
             "`/api/cover/*`, `/api/isbn/[isbn]`: portadas y ficha bibliográfica (DNB y Open Library). La portada se envía desde disco sin copiarla a memoria, lleva una versión en la URL (`?v=…`) para que ninguna caché enseñe la anterior y nginx la guarda en el borde.",
             "`/api/cities?q=`: sugerencias de municipio para el selector de ciudad (OpenStreetMap por Photon), sin sesión porque la ciudad se elige ya en el registro.",
             "`/api/cron/maintenance`: tareas programadas, con `MAINTENANCE_TOKEN`: reintenta los envíos pendientes y purga lo viejo.",
@@ -233,6 +236,7 @@ const ES: TechnicalDocument = {
             "`GET /api/account/export` entrega todos los datos en JSON, **incluidos los sobres** de cada mensaje: sin ellos no se podría descifrar nada fuera de la aplicación.",
             "Borrar la cuenta anonimiza el perfil, retira sus ejemplares, borra sus claves de dispositivo, sus conversaciones directas, sus reseñas, sus comentarios de obras —dejando un hueco sin texto si tenían respuestas—, sus listas, favoritos, seguimientos, votos y avisos, y conserva el historial de intercambio sin romper los hilos ajenos.",
             "Un mensaje cifrado se rechaza si falta el sobre de algún dispositivo activo del destinatario: el que se quedara fuera no podría leerlo y el fallo aparecería días después.",
+            "Los avisos que identifican a otra persona conservan su texto en la bandeja interna, pero el correo y el push salen con un texto genérico y un enlace opaco `/api/notifications/<id>/go`: ni el proveedor de correo ni el servicio de push reciben el remitente ni el enlace directo. Esto quita copias del grafo de los logs y de terceros; **no** quita `dm_threads(user_a, user_b)` ni `requests(requester_id, owner_id)`, que es el límite que describe `docs/e2e-protocol-v2.md` §9.1.",
           ],
         },
       ],
@@ -370,7 +374,7 @@ const ES: TechnicalDocument = {
             "`npm run db:verify` es el ensayo de restauración: descifra la copia más reciente (o la que se le pase), la abre en solo lectura como lo haría la aplicación, ejecuta `integrity_check` y `foreign_key_check`, comprueba la versión del esquema y cuenta las tablas principales. Sale con error si la copia no se puede restaurar.",
             "`POST /api/cron/maintenance` con `Authorization: Bearer $MAINTENANCE_TOKEN` caduca solicitudes, purga sesiones, avisos y cuotas, borra la actividad vieja (`events`, 180 días), las denuncias resueltas (1 año), las apelaciones resueltas (2 años) y la auditoría de moderación según `AUDIT_RETENTION_DAYS`.",
             "`npm run user:verify -- <correo>` y `npm run admin:2fa-off -- <correo>` son las salidas de emergencia cuando el correo o el segundo factor dejan a alguien fuera.",
-            "Toda ruta deja una línea `[req] {…}` con el id, el método, la ruta, el estado y la latencia, y devuelve la cabecera `x-response-time`; nginx registra todas las peticiones a la aplicación con el mismo `x-request-id`, que también vuelve al cliente. El `reference` que devuelve un 500 son los 8 primeros caracteres de ese id.",
+            "Toda ruta deja una línea `[req] {…}` con el id, el método, la ruta, el estado y la latencia, y devuelve la cabecera `x-response-time`; la ruta va como plantilla (`/api/direct/:userId`, `/u/:id`) y nginx no registra el `Referer`, así que el journal no se convierte en un segundo grafo social. nginx registra todas las peticiones a la aplicación con el mismo `x-request-id`, que también vuelve al cliente. El `reference` que devuelve un 500 son los 8 primeros caracteres de ese id.",
             "En `/api/metrics` (administración o el token del mantenimiento) hay un resumen de latencia p50/p95/p99, memoria, flujos en vivo, el estado de las colas de trabajo y el tamaño de la base y del WAL; con `?format=prometheus` sale en el formato que entiende un recolector. El mismo panel nativo de `/admin/estadisticas` guarda 30 días de muestras en `metrics_samples` (una cada 15 minutos) y las dibuja en el servidor, sin Prometheus ni Grafana.",
             "Una consulta que pasa de 50 ms deja un aviso `[db] consulta lenta` con su duración y la SQL recortada: `better-sqlite3` es síncrono y, mientras una consulta corre, el proceso entero está parado. El cron devuelve además en `db` el tamaño del fichero, el del WAL y las páginas libres **después** del checkpoint.",
             "Una sola instancia: SQLite tiene un único escritor, así que escalar en horizontal exige PostgreSQL. El canal en vivo **no** lo exige: el bus en memoria solo ahorra latencia y la fuente de verdad es una marca que se consulta en la base, de modo que un segundo proceso sigue funcionando (con hasta 15 s de retraso entre instancias). Un bus compartido quitaría ese retraso, no habilitaría el despliegue.",
@@ -522,9 +526,10 @@ const DE: TechnicalDocument = {
             "    validation.ts      Zod-Schemata mit übersetzten Meldungen",
             "    secret-box.ts      umkehrbare Verschlüsselung mit Schlüsselring (TOTP)",
             "    e2e.ts             Ende-zu-Ende-Verschlüsselung (ECDH + HKDF + AES-GCM)",
+            "    e2e-v2*.ts         Geräteidentität, Ratchet, Verzeichnis und Sicherheitsnummern",
             "    route.ts           Routen-Wrapper: Sitzung, Body, Kontingent, Fehler",
             "tests/                 Unit- und Integrationstests",
-            "e2e/                   Browser-Tests mit Playwright (11 Dateien + Smoke in Firefox/WebKit)",
+            "e2e/                   Browser-Tests mit Playwright (13 Dateien; der WebCrypto-/IndexedDB-Smoke auch in Firefox und WebKit)",
             "deploy/                systemd, nginx, Umgebungsvorlage und Anleitung",
           ],
         },
@@ -563,6 +568,7 @@ const DE: TechnicalDocument = {
             ["`/obra/[bookId]`", "Kanonisches Werk: Gespräch zum Titel, Exemplare und Empfehlungen."],
             ["`/u/[id]`", "Öffentliches Profil: Biografie, Kennzahlen, Rezensionen, Regal und Folgen."],
             ["`/cuenta`", "Einstellungen: Profil, Hinweise, Passwort, Verschlüsselung, zweiter Faktor, Export und Löschung."],
+            ["`/mensajes`", "Posteingang der Direktnachrichten: Threads, letzte Aktivität und Ungelesenes."],
             ["`/admin`", "Moderation der Community; verlangt einen aktiven zweiten Faktor."],
             ["`/admin/estadisticas`", "Natives Statistik-Panel mit Auswahl 6 h/24 h/7 d; verlangt einen aktiven zweiten Faktor."],
             ["`/datenschutz`, `/aviso-legal`", "Datenschutzerklärung (Art. 13 DSGVO) und Impressum (§ 5 DDG)."],
@@ -577,7 +583,7 @@ const DE: TechnicalDocument = {
         },
         {
           kind: "p",
-          text: "Die API besteht aus 78 Route-Dateien unter `src/app/api`, und alle laufen über `route()` (`src/lib/route.ts`). Der Wrapper wendet an einer Stelle Sitzung, Zod-Schema des Bodys, Kontingent, Herkunftsprüfung der schreibenden Zugriffe, die Übersetzung von Fehlern in JSON (`handleApiError()`) und die Trace-Kopfzeilen an. `tests/route.test.ts` prüft anhand der Dateien, dass keine Route am Wrapper vorbeiläuft, Fehler unübersetzt durchlässt oder beim Schreiben die Herkunft nicht prüft.",
+          text: "Die API besteht aus 79 Route-Dateien unter `src/app/api`, und alle laufen über `route()` (`src/lib/route.ts`). Der Wrapper wendet an einer Stelle Sitzung, Zod-Schema des Bodys, Kontingent, Herkunftsprüfung der schreibenden Zugriffe, die Übersetzung von Fehlern in JSON (`handleApiError()`) und die Trace-Kopfzeilen an. `tests/route.test.ts` prüft anhand der Dateien, dass keine Route am Wrapper vorbeiläuft, Fehler unübersetzt durchlässt oder beim Schreiben die Herkunft nicht prüft.",
         },
         {
           kind: "list",
@@ -588,8 +594,9 @@ const DE: TechnicalDocument = {
             "`/api/books/*`: Werksuche, Kommentare, Likes, Hinweise je Werk und Lesestände.",
             "`/api/lists/*`, `/api/direct/*`, `/api/users/[userId]/follow`, `/api/blocks`: Listen, verschlüsselte Direktnachrichten, Folgen und Blockieren.",
             "`/api/account/*`: Profil, E-Mail, Sprache, Passwort, Verschlüsselungsschlüssel, TOTP, Export und Löschung.",
+            "`/api/account/devices`, `/api/account/devices/[deviceId]`, `/api/users/[userId]/devices` (und `…/claim`, `…/proof`): das v2-Geräteregister: Jedes Gerät veröffentlicht sein signiertes Paket, das Konto listet und widerruft die eigenen, ein Gegenüber erhält die öffentliche Liste, ein Einmal-Schlüssel wird nur an eine mögliche Gegenstelle ausgegeben, und ein Beweis zeigt, dass das Gerät im signierten Verzeichnis steht.",
             "`/api/account/appeals`, `/api/account/appeal-link`, `/api/admin/appeals/[id]`: Einsprüche mit Einmal-Token; der Link lässt sich mit der E-Mail des Kontos neu anfordern, und geprüft wird von einer anderen Person, aus dem Team oder, mit Namen protokolliert, aus einer anderen Instanz.",
-            "`/api/admin/*`, `/api/reports`, `/api/comments/[id]`, `/api/notifications`: Meldungen, Moderation, Kommentare und Hinweise.",
+            "`/api/admin/*`, `/api/reports`, `/api/comments/[id]`, `/api/notifications`: Meldungen, Moderation, Kommentare und Hinweise. `/api/notifications/[id]/go` löst den opaken Link aus E-Mail und Push auf, sodass der Anbieter nur eine `ntf_…`-Kennung sieht.",
             "`/api/cover/*`, `/api/isbn/[isbn]`: Cover und bibliografische Daten (DNB und Open Library). Das Cover wird beim Lesen von der Platte gestreamt, ohne es in den Speicher zu kopieren, trägt eine Version in der URL (`?v=…`), damit kein Cache das alte zeigt, und wird von nginx am Rand abgelegt.",
             "`/api/cities?q=`: Ortsvorschläge für die Stadtauswahl (OpenStreetMap über Photon), ohne Sitzung, weil die Stadt schon bei der Registrierung gewählt wird.",
             "`/api/cron/maintenance`: geplante Aufgaben mit `MAINTENANCE_TOKEN`: wiederholt ausstehende Zustellungen und räumt Altes auf.",
@@ -673,6 +680,7 @@ const DE: TechnicalDocument = {
             "`GET /api/account/export` liefert alle Daten als JSON, **einschließlich der Umschläge** jeder Nachricht: ohne sie ließe sich außerhalb der Anwendung nichts entschlüsseln.",
             "Das Löschen des Kontos anonymisiert das Profil, zieht die eigenen Exemplare zurück, löscht die Geräteschlüssel, die Direktgespräche, die Rezensionen, die Werkkommentare —bei Antworten bleibt ein leerer Platz—, Listen, Favoriten, Follows, Stimmen und Hinweise und bewahrt den Tauschverlauf, ohne fremde Gespräche zu zerreißen.",
             "Eine verschlüsselte Nachricht wird abgelehnt, wenn der Umschlag für ein aktives Gerät der anderen Person fehlt: Das übergangene Gerät könnte sie nicht lesen, und der Fehler würde erst Tage später auffallen.",
+            "Hinweise, die eine andere Person nennen, behalten ihren Text im Posteingang der Anwendung; E-Mail und Push verwenden aber einen allgemeinen Text und einen opaken Link `/api/notifications/<id>/go`: Weder Mailanbieter noch Pushdienst erhalten den Absender oder den direkten Link. Das entfernt Kopien des Graphen aus Logs und von Dritten; es entfernt **nicht** `dm_threads(user_a, user_b)` oder `requests(requester_id, owner_id)`, die verbleibende Grenze aus `docs/e2e-protocol-v2.md` §9.1.",
           ],
         },
       ],
@@ -810,7 +818,7 @@ const DE: TechnicalDocument = {
             "`npm run db:verify` ist die Wiederherstellungsprobe: entschlüsselt die neueste Sicherung (oder die übergebene), öffnet sie schreibgeschützt wie die Anwendung, führt `integrity_check` und `foreign_key_check` aus, prüft die Schemaversion und zählt die wichtigsten Tabellen. Bricht mit Fehler ab, wenn die Sicherung sich nicht wiederherstellen lässt.",
             "`POST /api/cron/maintenance` mit `Authorization: Bearer $MAINTENANCE_TOKEN` lässt Anfragen verfallen, räumt Sitzungen, Hinweise und Kontingente auf, löscht alte Aktivität (`events`, 180 Tage), erledigte Meldungen (1 Jahr), entschiedene Einsprüche (2 Jahre) und das Moderationsprotokoll nach `AUDIT_RETENTION_DAYS`.",
             "`npm run user:verify -- <adresse>` und `npm run admin:2fa-off -- <adresse>` sind die Notausgänge, wenn Mail oder zweiter Faktor jemanden aussperren.",
-            "Jede Route hinterlässt eine `[req] {…}`-Zeile mit Id, Methode, Pfad, Status und Latenz und gibt die Kopfzeile `x-response-time` zurück; nginx protokolliert jede Anfrage an die Anwendung mit derselben `x-request-id`, die auch an den Client zurückgeht. Die `reference` eines 500ers sind die ersten 8 Zeichen dieser ID.",
+            "Jede Route hinterlässt eine `[req] {…}`-Zeile mit Id, Methode, Pfad, Status und Latenz und gibt die Kopfzeile `x-response-time` zurück; der Pfad wird als Vorlage protokolliert (`/api/direct/:userId`, `/u/:id`) und nginx protokolliert den `Referer` nicht, sodass das Journal kein zweites soziales Netz wird. nginx protokolliert jede Anfrage an die Anwendung mit derselben `x-request-id`, die auch an den Client zurückgeht. Die `reference` eines 500ers sind die ersten 8 Zeichen dieser ID.",
             "`/api/metrics` (Administration oder das Wartungstoken) liefert p50/p95/p99-Latenz, Speicher, offene Streams, den Zustand der Arbeitswarteschlangen sowie Größe von Datenbank und WAL; mit `?format=prometheus` im Format, das ein Collector versteht. Dasselbe native Panel unter `/admin/estadisticas` speichert 30 Tage Messwerte in `metrics_samples` (alle 15 Minuten) und zeichnet sie serverseitig, ohne Prometheus oder Grafana.",
             "Eine Abfrage über 50 ms hinterlässt einen Hinweis `[db] consulta lenta` mit Dauer und gekürztem SQL: `better-sqlite3` ist synchron, und solange eine Abfrage läuft, steht der ganze Prozess. Der Cron liefert außerdem unter `db` die Größe der Datei, des WAL und die freien Seiten **nach** dem Checkpoint.",
             "Nur eine Instanz: SQLite hat einen einzigen Schreiber, horizontale Skalierung verlangt also PostgreSQL. Der Live-Kanal verlangt es **nicht**: der Bus im Speicher spart nur Latenz, und die Quelle der Wahrheit ist eine Marke, die aus der Datenbank gelesen wird, sodass ein zweiter Prozess weiter funktioniert (bis zu 15 s Verzögerung zwischen Instanzen). Ein gemeinsamer Bus würde diese Verzögerung beseitigen, nicht den Betrieb ermöglichen.",

@@ -92,6 +92,62 @@ test("las portadas solo pueden ser la imagen subida, nunca una de un tercero", (
   assert.match(source("src/lib/db/migrations.ts"), /cover_url LIKE 'https:\/\/covers\.openlibrary\.org\//);
 });
 
+test("la cuota de las claves de un solo uso no guarda la pareja", () => {
+  // `throttle` se conserva un día y lo lee cualquiera con acceso a la base. Una
+  // clave `llamante:destino` sería una arista más del grafo social; por eso la
+  // cuota del claim usa dos cubos independientes.
+  const claim = source("src/app/api/users/[userId]/devices/[deviceId]/claim/route.ts");
+  assert.equal(claim.includes("caller-target"), false);
+  assert.equal(claim.includes("${user.id}:${params.userId}"), false);
+});
+
+test("los avisos que identifican a otra persona salen siempre como privados", () => {
+  const bloques = (texto: string): string[] => {
+    const encontrados: string[] = [];
+    let index = 0;
+    while ((index = texto.indexOf("notify({", index)) !== -1) {
+      let depth = 0;
+      let end = index + "notify(".length;
+      for (let i = index; i < texto.length; i += 1) {
+        if (texto[i] === "{") depth += 1;
+        else if (texto[i] === "}") {
+          depth -= 1;
+          if (depth === 0) {
+            end = i + 1;
+            break;
+          }
+        }
+      }
+      encontrados.push(texto.slice(index, end));
+      index = end;
+    }
+    return encontrados;
+  };
+
+  for (const archivo of [
+    "direct.ts",
+    "requests.ts",
+    "maintenance.ts",
+    "moderation.ts",
+    "social.ts",
+    "reviews.ts",
+  ]) {
+    for (const bloque of bloques(source(`src/lib/repo/${archivo}`))) {
+      const dePar =
+        /type:\s*"(?:direct|request|message|follow|review|accepted|completed)"/.test(bloque) ||
+        /type:\s*target/.test(bloque);
+      if (dePar) assert.match(bloque, /private:\s*true/, `${archivo}: aviso de par sin private`);
+    }
+  }
+});
+
+test("el intento de acceso no guarda la pareja cuenta-IP", () => {
+  const login = source("src/app/api/auth/login/route.ts");
+  assert.equal(login.includes("attemptKey"), false);
+  assert.match(login, /isAuthBlocked\(accountKey\)/);
+  assert.match(login, /recordAuthFailure\(accountKey\)/);
+});
+
 test("el limitador guarda un pseudónimo diario, no la dirección IP", () => {
   const first = throttle.pseudonymizeIp("203.0.113.7");
   assert.equal(first, throttle.pseudonymizeIp("203.0.113.7"), "la misma IP, la misma clave");
@@ -237,8 +293,9 @@ test("los enlaces de un solo uso van en la query, y ni el registro ni el Referer
   assert.equal(row.body.includes("#token="), false);
 
   // Que no acabe en el registro se sostiene en dos piezas, no en la suerte:
-  // nginx anota `$uri` (sin la query)…
-  assert.match(source("deploy/nginx.conf"), /\$request_method \$uri \$server_protocol/);
+  // nginx anota la ruta sin query y con los ids sustituidos por plantillas…
+  assert.match(source("deploy/nginx.conf"), /\$request_method \$wb_log_uri \$server_protocol/);
+  assert.match(source("deploy/nginx.conf"), /map \$uri \$wb_log_uri/);
   // …y las dos páginas que lo reciben no mandan referente.
   const proxy = source("src/proxy.ts");
   assert.match(proxy, /no-referrer/);

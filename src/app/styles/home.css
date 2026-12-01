@@ -47,9 +47,9 @@
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
-  /* Aire abajo para la sombra del hover; la barra nativa se oculta porque las
-     flechas ya avisan de que hay más y en el móvil se arrastra. */
-  padding: 2px 2px 8px;
+  /* Aire arriba para que el borde no se recorte al elevar la tarjeta en el
+     hover; abajo, para la sombra. */
+  padding: 6px 2px 12px;
   scrollbar-width: none;
 }
 
@@ -188,10 +188,10 @@
   --hero-pad-x: 40px;
   --hero-pad-bottom: 24px;
   padding: 36px var(--hero-pad-x) var(--hero-pad-bottom);
-  border: 1px solid var(--line);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius);
   background: linear-gradient(180deg, var(--paper-lift), var(--surface) 65%);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--hero-glow);
 }
 
 .hero-copy {

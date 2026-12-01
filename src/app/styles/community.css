@@ -186,9 +186,10 @@
 }
 
 .exchange-list {
-  border: 1px solid var(--line);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--card-glow);
 }
 
 .exchange-row {

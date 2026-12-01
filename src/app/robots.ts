@@ -53,6 +53,7 @@ export default async function robots() {
           "/comunidad",
           "/estanteria",
           "/intercambios",
+          "/mensajes",
           "/cuenta",
           "/ofrecer",
           "/verificar",

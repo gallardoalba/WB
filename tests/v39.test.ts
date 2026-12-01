@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 
+import { lastMail } from "./mail-queries.ts";
+
 process.env.WANDERBIBLIOTHEK_DB = ":memory:";
 
 type DbModule = typeof import("../src/lib/db/index.ts");
@@ -88,8 +90,80 @@ test("el aviso de mensaje nuevo no se repite cada vez que se escribe", () => {
     .listNotifications("usr_ana")
     .filter((notification) => notification.type === "direct");
   assert.equal(avisos.length, 1, "un solo aviso por conversación y media hora");
-  assert.match(avisos[0]!.body, /Clara/);
-  assert.equal(avisos[0]!.link, "/u/usr_clara?dm=1");
+  assert.doesNotMatch(avisos[0]!.body, /Clara/);
+  assert.equal(avisos[0]!.link, "/mensajes");
+
+  // La bandeja interna resuelve el nombre desde la sesión, no desde el aviso.
+  const hilos = repo.listDirectThreads("usr_ana");
+  assert.equal(hilos.length, 1);
+  assert.equal(hilos[0]!.peer.id, "usr_clara");
+  assert.equal(hilos[0]!.id, repo.directThread("usr_ana", "usr_clara").id);
+  assert.ok(hilos[0]!.unread >= 1);
+});
+
+test("un aviso privado no entrega el nombre ni el enlace directo a terceros", () => {
+  const db = dbModule.getDb();
+  db.prepare("DELETE FROM jobs").run();
+  repo.notify({
+    userId: "usr_clara",
+    type: "request",
+    title: "Nueva solicitud de intercambio",
+    body: "Ana Martínez quiere leer «El nombre del viento».",
+    link: "/intercambios?t=req_seed_2",
+    private: true,
+  });
+
+  // El correo sale por un proveedor externo: solo puede llevar un texto
+  // genérico y un `ntf_…` opaco.
+  const mail = lastMail(db, "clara@wanderbibliothek.test");
+  assert.ok(mail, "el aviso privado debe encolar un correo");
+  assert.doesNotMatch(mail.subject, /Ana|Martínez/);
+  assert.doesNotMatch(mail.body, /Ana|Martínez|usr_ana|intercambios\?t=/);
+  assert.match(mail.body, /\/api\/notifications\/ntf_[0-9a-f-]+\/go/);
+
+  // La bandeja de la aplicación sí conserva el contexto y el enlace directo.
+  const aviso = db
+    .prepare("SELECT id, body, link FROM notifications WHERE user_id = 'usr_clara' ORDER BY rowid DESC LIMIT 1")
+    .get() as { id: string; body: string; link: string };
+  assert.match(aviso.body, /Ana|Martínez/);
+  assert.equal(aviso.link, "/intercambios?t=req_seed_2");
+
+  // El enlace opaco solo se resuelve para la cuenta dueña del aviso.
+  assert.equal(repo.notificationTarget(aviso.id, "usr_clara"), "/intercambios?t=req_seed_2");
+  assert.equal(repo.notificationTarget(aviso.id, "usr_ana"), null);
+});
+
+test("el enlace opaco solo lleva a rutas internas y conserva el idioma", async () => {
+  const db = dbModule.getDb();
+  const insert = db.prepare(
+    "INSERT INTO notifications (id, user_id, type, title, body, link, created_at) VALUES (?, 'usr_clara', 'request', 't', 'b', ?, '2026-12-01T00:00:00.000Z')",
+  );
+  insert.run("ntf_test_ok", "/intercambios?t=req_seed_2");
+  insert.run("ntf_test_slash", "//evil.example/x");
+  insert.run("ntf_test_backslash", "/\\evil.example/x");
+
+  const { GET } = await import("../src/app/api/notifications/[notificationId]/go/route.ts");
+  const call = async (notificationId: string) => {
+    const response = await GET(
+      new Request(`http://localhost/api/notifications/${notificationId}/go?lang=es`),
+      { params: Promise.resolve({ notificationId }) },
+    );
+    const location = response.headers.get("location") ?? "";
+    return { location, url: new URL(location) };
+  };
+
+  const ok = await call("ntf_test_ok");
+  assert.equal(ok.url.pathname, "/intercambios");
+  assert.equal(ok.url.searchParams.get("t"), "req_seed_2");
+  assert.equal(ok.url.searchParams.get("lang"), "es");
+
+  // `//otro.sitio` y `/\otro.sitio` (que el parser convierte en externo) no
+  // pueden convertirse en un redireccionamiento abierto.
+  for (const id of ["ntf_test_slash", "ntf_test_backslash", "ntf_test_inexistente"]) {
+    const result = await call(id);
+    assert.equal(result.url.pathname, "/cuenta", `${id} debe caer en /cuenta`);
+    assert.equal(result.url.host, new URL(ok.url.origin).host, `${id} no debe salir del sitio`);
+  }
 });
 
 test("una huella que no es la tuya no se acepta", () => {

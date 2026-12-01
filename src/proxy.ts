@@ -22,6 +22,7 @@ const PRIVATE_PREFIXES = [
   "/comunidad",
   "/estanteria",
   "/intercambios",
+  "/mensajes",
   "/cuenta",
   "/ofrecer",
   "/verificar",
