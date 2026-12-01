@@ -77,9 +77,10 @@
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--card-glow);
   transition: transform 0.2s, box-shadow 0.2s;
 }
 

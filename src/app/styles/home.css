@@ -188,10 +188,10 @@
   --hero-pad-x: 40px;
   --hero-pad-bottom: 24px;
   padding: 36px var(--hero-pad-x) var(--hero-pad-bottom);
-  border: 1px solid var(--line);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius);
   background: linear-gradient(180deg, var(--paper-lift), var(--surface) 65%);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--hero-glow);
 }
 
 .hero-copy {

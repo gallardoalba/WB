@@ -335,7 +335,7 @@
   padding: 6px;
   display: grid;
   gap: 2px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -564,9 +564,10 @@
   min-width: 220px;
   order: 2;
   padding: 0 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--surface-border);
   border-radius: 999px;
   background: var(--paper);
+  box-shadow: var(--card-glow);
 }
 
 .site-search:focus-within {
