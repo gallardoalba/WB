@@ -185,6 +185,9 @@ export function runMaintenance(): MaintenanceReport {
   // caduquen por edad.
   changes("DELETE FROM throttle WHERE bucket = 'device:claim:caller-target'");
   const authAttempts = changes("DELETE FROM auth_attempts WHERE created_at < ?", daysAgo(1));
+  // Antes de 1.1.6 la clave era `cuenta|IP`, que vinculaba ambos datos. Las
+  // filas nuevas ya no lo hacen; las antiguas se borran sin esperar a caducar.
+  changes("DELETE FROM auth_attempts WHERE instr(attempt_key, '|') > 0");
   // Avisos leídos > 90 días y cualquier aviso > 180 (aunque nunca se abriera),
   // más el rastro de actividad viejo.
   const notifications =

@@ -108,6 +108,12 @@ test("el mantenimiento devuelve un informe con recuentos y se puede repetir", as
       "INSERT INTO throttle (bucket, throttle_key, created_at) VALUES ('device:claim:caller-target', 'usr_ana:usr_clara:dev_1', strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
     )
     .run();
+  // La tabla de intentos guardaba `cuenta|IP`; tampoco debe sobrevivir.
+  getDb()
+    .prepare(
+      "INSERT INTO auth_attempts (attempt_key, created_at) VALUES ('hash_cuenta|203.0.113.7', strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+    )
+    .run();
 
   const informe = repo.runMaintenance();
   assert.equal(typeof informe, "object");
@@ -118,6 +124,10 @@ test("el mantenimiento devuelve un informe con recuentos y se puede repetir", as
     .prepare("SELECT COUNT(*) AS n FROM throttle WHERE bucket = 'device:claim:caller-target'")
     .get() as { n: number };
   assert.equal(pareja.n, 0, "la cuota antigua no puede sobrevivir al mantenimiento");
+  const intento = getDb()
+    .prepare("SELECT COUNT(*) AS n FROM auth_attempts WHERE instr(attempt_key, '|') > 0")
+    .get() as { n: number };
+  assert.equal(intento.n, 0, "la clave cuenta|IP antigua no puede sobrevivir");
   assert.equal(typeof repo.runMaintenance(), "object", "dos pasadas seguidas no rompen nada");
 });
 
