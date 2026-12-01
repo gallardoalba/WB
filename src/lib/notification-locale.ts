@@ -93,6 +93,7 @@ const STATIC_BODIES: Record<string, string> = {
   "Verás sus novedades en la pestaña «Siguiendo» de la comunidad.": "Ihre Neuigkeiten erscheinen im Tab „Folgt“ der Gemeinschaft.",
   "Se ha activado una clave distinta en otro dispositivo. Revisa que seas tú.": "Auf einem anderen Gerät wurde ein anderer Schlüssel aktiviert. Prüfe, ob du das warst.",
   "La persona con la que hablabas ha cambiado su clave. Confirma la nueva huella antes de enviar mensajes.": "Die Person, mit der du geschrieben hast, hat ihren Schlüssel geändert. Bestätige den neuen Fingerabdruck, bevor du Nachrichten sendest.",
+  "Tienes un mensaje nuevo.": "Du hast eine neue Nachricht.",
 };
 
 function translateTitle(title: string): string {

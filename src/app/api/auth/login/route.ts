@@ -39,11 +39,13 @@ export const POST = route<undefined, "none">(
     // correos en claro.
     const accountKey = createHash("sha256").update(input.email).digest("hex");
 
-    const attemptKey = `${accountKey}|${ip}`;
+    // El contador de intentos es por cuenta, no por cuenta+IP: la IP ya tiene
+    // su propio cubo en `login:ip`, y guardar la pareja en `auth_attempts`
+    // dejaría en la base una relación cuenta-IP que no hace falta.
     // Si la cuenta viene de una racha de fallos, se comprueba igualmente la
     // contraseña: un intento correcto del titular no puede quedar bloqueado por
     // un ataque de terceros (bloqueo dirigido). Los fallos siguen cortados.
-    const blocked = isAuthBlocked(attemptKey);
+    const blocked = isAuthBlocked(accountKey);
 
     const account = getUserWithPassword(input.email);
     // Se verifica siempre (contra el hash señuelo si no hay cuenta) para que el
@@ -51,7 +53,7 @@ export const POST = route<undefined, "none">(
     const valid = await verifyPassword(input.password, account?.passwordHash ?? DUMMY_PASSWORD_HASH);
 
     if (!account || !valid) {
-      recordAuthFailure(attemptKey);
+      recordAuthFailure(accountKey);
       // La cuota por cuenta se aplica después de verificar: nunca impide entrar
       // con la contraseña correcta.
       hit({ bucket: "login:account", key: accountKey, limit: 20, windowMs: 15 * 60_000 });
@@ -126,7 +128,7 @@ export const POST = route<undefined, "none">(
       changePassword(account.id, await hashPassword(input.password));
     }
 
-    clearAuthFailures(attemptKey);
+    clearAuthFailures(accountKey);
     const token = createSession(account.id, request.headers.get("user-agent") ?? "");
     (await cookies()).set(SESSION_COOKIE, token, sessionCookieOptions());
     // Se devuelve la cuenta entera (sin el hash) y no un subconjunto: la

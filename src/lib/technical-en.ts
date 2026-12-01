@@ -100,6 +100,7 @@ export const EN: TechnicalDocument = {
             ["`/obra/[bookId]`", "Canonical work: conversation about the title, copies and recommendations."],
             ["`/u/[id]`", "Public profile: biography, figures, reviews, shelf and following."],
             ["`/cuenta`", "Settings: profile, notifications, password, encryption, second factor, export and deletion."],
+            ["`/mensajes`", "Direct-message inbox: threads, last activity and unread counts."],
             ["`/admin`", "Community moderation; requires an active second factor."],
             ["`/admin/estadisticas`", "Native statistics dashboard with a 6 h/24 h/7 d range; requires an active second factor."],
             ["`/datenschutz`, `/aviso-legal`", "Privacy policy (art. 13 GDPR) and legal notice (§ 5 DDG)."],

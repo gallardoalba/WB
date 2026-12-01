@@ -101,6 +101,53 @@ test("la cuota de las claves de un solo uso no guarda la pareja", () => {
   assert.equal(claim.includes("${user.id}:${params.userId}"), false);
 });
 
+test("los avisos que identifican a otra persona salen siempre como privados", () => {
+  const bloques = (texto: string): string[] => {
+    const encontrados: string[] = [];
+    let index = 0;
+    while ((index = texto.indexOf("notify({", index)) !== -1) {
+      let depth = 0;
+      let end = index + "notify(".length;
+      for (let i = index; i < texto.length; i += 1) {
+        if (texto[i] === "{") depth += 1;
+        else if (texto[i] === "}") {
+          depth -= 1;
+          if (depth === 0) {
+            end = i + 1;
+            break;
+          }
+        }
+      }
+      encontrados.push(texto.slice(index, end));
+      index = end;
+    }
+    return encontrados;
+  };
+
+  for (const archivo of [
+    "direct.ts",
+    "requests.ts",
+    "maintenance.ts",
+    "moderation.ts",
+    "social.ts",
+    "reviews.ts",
+  ]) {
+    for (const bloque of bloques(source(`src/lib/repo/${archivo}`))) {
+      const dePar =
+        /type:\s*"(?:direct|request|message|follow|review|accepted|completed)"/.test(bloque) ||
+        /type:\s*target/.test(bloque);
+      if (dePar) assert.match(bloque, /private:\s*true/, `${archivo}: aviso de par sin private`);
+    }
+  }
+});
+
+test("el intento de acceso no guarda la pareja cuenta-IP", () => {
+  const login = source("src/app/api/auth/login/route.ts");
+  assert.equal(login.includes("attemptKey"), false);
+  assert.match(login, /isAuthBlocked\(accountKey\)/);
+  assert.match(login, /recordAuthFailure\(accountKey\)/);
+});
+
 test("el limitador guarda un pseudónimo diario, no la dirección IP", () => {
   const first = throttle.pseudonymizeIp("203.0.113.7");
   assert.equal(first, throttle.pseudonymizeIp("203.0.113.7"), "la misma IP, la misma clave");

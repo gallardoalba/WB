@@ -668,11 +668,14 @@ clients, and an entry here.
 
 - **1.1.6** (1 December 2026): metadata minimisation without a wire-format
   change: request logs store route templates and nginx drops the `Referer`; the
-  one-time-key claim no longer writes a `caller:target` quota key; and email or
-  push notifications that identify another person use a generic text and an
-  opaque `/api/notifications/<id>/go` link. The pair remains in `dm_threads`
-  and `requests` (§9.1). No change to `wanderbibliothek:v2`, the envelope
-  fields or the conversation strings.
+  one-time-key claim no longer writes a `caller:target` quota key; the login
+  attempt counter no longer stores an account+IP key; and email or push
+  notifications that identify another person use a generic text and an opaque
+  `/api/notifications/<id>/go` link. Direct-message notifications now point to
+  the `/mensajes` inbox and store no sender, and a regression test enforces
+  `private: true` on peer notifications. The pair remains in `dm_threads` and
+  `requests` (§9.1). No change to `wanderbibliothek:v2`, the envelope fields or
+  the conversation strings.
 - **1.1.1** (25 November 2026): documentation correction for the v75 one-time-key
   tombstone, revocation versus pending messages, trust reset, the 500-message
   local cache, the real v1 fallback rule, updated acceptance tests and the

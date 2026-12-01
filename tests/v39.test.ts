@@ -90,8 +90,15 @@ test("el aviso de mensaje nuevo no se repite cada vez que se escribe", () => {
     .listNotifications("usr_ana")
     .filter((notification) => notification.type === "direct");
   assert.equal(avisos.length, 1, "un solo aviso por conversación y media hora");
-  assert.match(avisos[0]!.body, /Clara/);
-  assert.equal(avisos[0]!.link, "/u/usr_clara?dm=1");
+  assert.doesNotMatch(avisos[0]!.body, /Clara/);
+  assert.equal(avisos[0]!.link, "/mensajes");
+
+  // La bandeja interna resuelve el nombre desde la sesión, no desde el aviso.
+  const hilos = repo.listDirectThreads("usr_ana");
+  assert.equal(hilos.length, 1);
+  assert.equal(hilos[0]!.peer.id, "usr_clara");
+  assert.equal(hilos[0]!.id, repo.directThread("usr_ana", "usr_clara").id);
+  assert.ok(hilos[0]!.unread >= 1);
 });
 
 test("un aviso privado no entrega el nombre ni el enlace directo a terceros", () => {
