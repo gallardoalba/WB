@@ -9,6 +9,7 @@ import {
   ChevronDown,
   LogIn,
   LogOut,
+  MessageCircle,
   Settings,
   ShieldCheck,
   User,
@@ -237,6 +238,14 @@ export function AccountMenu({
             onClick={() => setOpen(false)}
           >
             <Settings size={15} /> {t("Cuenta")}
+          </Link>
+          <Link
+            className="account-menu-item"
+            role="menuitem"
+            href={localePath(locale, "/mensajes")}
+            onClick={() => setOpen(false)}
+          >
+            <MessageCircle size={15} /> {t("Mensajes directos")}
           </Link>
           {onOpenNotifications ? (
             <button
