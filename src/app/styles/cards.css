@@ -85,7 +85,7 @@
 
 .book-card:hover {
   transform: translateY(-3px);
-  box-shadow: var(--shadow);
+  box-shadow: var(--hover-glow);
 }
 
 /* Pulsar en cualquier parte de la tarjeta abre la ficha. Antes solo respondían
@@ -129,7 +129,10 @@
   position: absolute;
   inset: 45% 0 0;
   pointer-events: none;
-  background: linear-gradient(transparent, rgba(25, 35, 27, 0.1));
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--cover-spine) 35%, transparent)
+  );
 }
 
 .cover-frame > img,
@@ -141,8 +144,8 @@
   object-fit: contain;
   object-position: center;
   padding: 14px 0 8px;
-  filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.2));
-  transition: transform 0.25s;
+  filter: var(--cover-image-shadow);
+  transition: transform 0.25s, filter 0.25s;
 }
 
 .book-card:hover .cover-frame > img,
@@ -237,7 +240,7 @@
   left: 10px;
   padding: 5px 8px;
   border-radius: var(--radius-xs);
-  background: rgba(35, 42, 36, 0.86);
+  background: var(--cover-label-bg);
   color: var(--on-fill);
   font-size: 12.5px;
   font-weight: 800;
@@ -470,6 +473,7 @@
 .pager-button:hover:not(:disabled) {
   border-color: var(--green);
   background: var(--green-pale);
+  box-shadow: var(--control-glow);
 }
 
 .pager-button:focus-visible {

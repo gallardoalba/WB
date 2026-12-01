@@ -118,7 +118,7 @@
   .book-card:hover .cover-frame > img,
   .book-card:hover .cover-link img {
     transform: perspective(700px) rotateY(-7deg) translateZ(6px) scale(1.02);
-    filter: drop-shadow(8px 10px 10px rgba(0, 0, 0, 0.22));
+    filter: var(--cover-image-shadow-hover);
   }
 }
 

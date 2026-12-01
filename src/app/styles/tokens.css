@@ -22,6 +22,14 @@
      «confirma tu correo»— y no pasaba AA en texto normal. */
   --coral: #a84732;
   --coral-soft: #f6e3dc;
+  /* Relleno del coral (distintivos con texto encima). En claro coincide con
+     --coral; en oscuro el acento es más luminoso y necesita una versión
+     profunda para que el blanco siga pasando AA. */
+  --coral-fill: #a84732;
+  /* Contador de avisos: pareja propia también en claro; antes solo existía en
+     el bloque oscuro y el distintivo quedaba sin fondo. */
+  --badge-coral-bg: #f6e3dc;
+  --badge-coral-ink: #a84732;
   --focus: #a8422c;
   /* Texto sobre un relleno (botones y distintivos verdes): no es «blanco puro»
      por casualidad, es el color que va encima del acento. */
@@ -106,129 +114,228 @@
   /* Fondos translúcidos (barra inferior, cabeceras pegadas): en claro van
      sobre papel, así que el valor debe cambiar con el tema. */
   --glass: rgba(255, 254, 250, 0.97);
+  /* --- Efectos de fondo y superficies -------------------------------- */
+  /* El papel claro queda liso; el tema oscuro enciende dos halos muy tenues
+     (cian arriba a la izquierda, magenta a la derecha), una rejilla con
+     scanlines, brillo en el hero y halos al pasar el ratón. */
+  --page-glow: none;
+  --hero-sheen: none;
+  --brand-glow: none;
+  --hero-tint: none;
+  /* Halo de tarjetas y botones al pasar el ratón: en claro, las sombras de siempre. */
+  --hover-glow: var(--shadow);
+  --button-glow: var(--shadow-sm);
+  --control-glow: none;
+  --cover-image-shadow: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.2));
+  --cover-image-shadow-hover: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.34));
+  /* Acción principal: en claro, el verde de siempre; en oscuro,
+     el cian del titular con la tinta del papel. */
+  --action-fill: var(--green-fill);
+  --action-fill-hover: var(--green-fill-strong);
+  --action-ink: var(--on-fill);
+  /* Selección de texto y controles nativos. */
+  --selection-bg: #2f5741;
+  --selection-ink: #ffffff;
+  accent-color: var(--green-fill);
+  /* Velo del diálogo, sombra del panel y anillo de 1 px sobre imágenes. */
+  --backdrop: rgba(23, 33, 25, 0.48);
+  --shadow-dialog: 0 18px 65px rgba(20, 30, 22, 0.25);
+  --hairline: rgba(0, 0, 0, 0.08);
+  /* Etiqueta de estado sobre la portada y relleno tenue del acento. */
+  --cover-label-bg: rgba(35, 42, 36, 0.86);
+  --green-soft: rgba(47, 87, 65, 0.12);
+  /* Barra del navegador (`theme-color`); se sincroniza al cambiar de tema. */
+  --browser-chrome: #2f5741;
   color-scheme: light dark;
 }
 
-/* Modo oscuro: se respetan los mismos tokens, así que toda la interfaz
-   cambia de una vez sin duplicar reglas. */
+/* Modo oscuro «Night City»: azul noche, cian eléctrico y magenta. Se respetan
+   los mismos tokens, así que toda la interfaz cambia de una vez sin duplicar
+   reglas; los contrastes se mantienen por encima de AA. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #15170f;
-    --surface: #1e211a;
-    --paper-lift: #23271f;
-    --paper-sunk: #1a1d16;
-    --cover-bg: #2a2f26;
-    --ink: #edefe6;
-    --ink-soft: #cfd4c8;
-    --muted: #a7ad9f;
-    --muted-2: #99a08f;
-    --line: #373d33;
-    --line-soft: #2b302a;
-    --green: #9ed3b0;
-    --green-fill: #35604a;
-    --green-fill-strong: #2a4c3b;
-    --green-strong: #bcd6c4;
-    --green-pale: #22302a;
-    --coral: #dd8a75;
-    --coral-soft: #38251f;
-    --focus: #f0a080;
+    --paper: #070b14;
+    --surface: #0e1524;
+    --paper-lift: #131d31;
+    --paper-sunk: #090f1b;
+    --cover-bg: #131d31;
+    --ink: #e8f3ff;
+    --ink-soft: #c6d6ea;
+    --muted: #93a6c0;
+    --muted-2: #8b9db6;
+    --line: #2a3f66;
+    --line-soft: #1a2740;
+    --green: #4ce8ff;
+    --green-fill: #0e7490;
+    --green-fill-strong: #0b5f77;
+    --green-strong: #9cf4ff;
+    --green-pale: #0f2233;
+    --coral: #ff5c9e;
+    --coral-soft: #2e1226;
+    --coral-fill: #c2185b;
+    --focus: #8df7ff;
     --on-fill: #ffffff;
-    --badge-coral-bg: #38251f;
-    --badge-coral-ink: #dd8a75;
-    --tone-self-bg: #3a2b23;
-    --tone-self-ink: #e7c6bd;
-    --status-pending-bg: #3a3020;
-    --status-pending-ink: #e6c88a;
-    --status-accepted-bg: #22302a;
-    --status-accepted-ink: #a8cca9;
-    --status-completed-bg: #1f2c2e;
-    --status-completed-ink: #a9cbcd;
-    --status-expired-bg: #38251f;
-    --status-expired-ink: #e0a292;
-    --line-strong: #444b3f;
-    --hero-veil: rgba(21, 23, 15, 0.55);
-    --hero-border: #454c40;
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-    --glass: rgba(30, 33, 26, 0.96);
-    --cover-spine: rgba(0, 0, 0, 0.35);
-    --cover-sheen: rgba(255, 255, 255, 0.07);
-    --cover-shade: rgba(0, 0, 0, 0.25);
-    --cover-rule: rgba(255, 255, 255, 0.1);
-    --control-border: #6f7669;
-    --tone-sage-bg: #26332a;
-    --tone-sage-ink: #bcd6c4;
-    --tone-ochre-bg: #332e22;
-    --tone-ochre-ink: #ddcaa0;
-    --tone-rose-bg: #332628;
-    --tone-rose-ink: #e3bcb4;
-    --tone-blue-bg: #1f2c2e;
-    --tone-blue-ink: #a9cbcd;
-    --tone-plum-bg: #2a2433;
-    --tone-plum-ink: #cfc5e0;
-    --tone-terracotta-bg: #332720;
-    --tone-terracotta-ink: #e0bda9;
+    --badge-coral-bg: #2e1226;
+    --badge-coral-ink: #ff5c9e;
+    --tone-self-bg: #33172c;
+    --tone-self-ink: #f2c3e0;
+    --status-pending-bg: #262a0f;
+    --status-pending-ink: #eaff5c;
+    --status-accepted-bg: #0e2a33;
+    --status-accepted-ink: #a9e8f2;
+    --status-completed-bg: #121f3a;
+    --status-completed-ink: #b9cdf5;
+    --status-expired-bg: #2e1226;
+    --status-expired-ink: #f4b9d4;
+    --line-strong: #3a5588;
+    --hero-veil: rgba(7, 11, 20, 0.62);
+    --hero-border: #35507a;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    --glass: rgba(14, 21, 36, 0.96);
+    --cover-spine: rgba(0, 0, 0, 0.45);
+    --cover-sheen: color-mix(in srgb, var(--green) 10%, transparent);
+    --cover-shade: rgba(0, 0, 0, 0.32);
+    --cover-rule: color-mix(in srgb, var(--green) 14%, transparent);
+    --control-border: #5f789b;
+    --tone-sage-bg: #0e2a33;
+    --tone-sage-ink: #a9e8f2;
+    --tone-ochre-bg: #1a2440;
+    --tone-ochre-ink: #ccd9ff;
+    --tone-rose-bg: #2e1226;
+    --tone-rose-ink: #f4b9d4;
+    --tone-blue-bg: #121f3a;
+    --tone-blue-ink: #b9cdf5;
+    --tone-plum-bg: #241a3d;
+    --tone-plum-ink: #d9c6ff;
+    --tone-terracotta-bg: #102a30;
+    --tone-terracotta-ink: #b6e8ee;
+    /* --- Efectos de fondo y superficies ------------------------------ */
+    --page-glow:
+      radial-gradient(1100px 520px at 12% -10%, color-mix(in srgb, var(--green) 9%, transparent), transparent 62%),
+      radial-gradient(900px 460px at 100% 0%, color-mix(in srgb, var(--coral) 7%, transparent), transparent 60%),
+      repeating-linear-gradient(0deg, color-mix(in srgb, var(--green) 3.5%, transparent) 0 1px, transparent 1px 32px),
+      repeating-linear-gradient(90deg, color-mix(in srgb, var(--green) 3.5%, transparent) 0 1px, transparent 1px 32px),
+      repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.015) 0 1px, transparent 1px 4px);
+    --hero-sheen: linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--green) 10%, transparent),
+      transparent 42%,
+      color-mix(in srgb, var(--coral) 10%, transparent)
+    );
+    --brand-glow: 0 0 18px -4px color-mix(in srgb, var(--green) 50%, transparent);
+    --hero-tint: linear-gradient(115deg, color-mix(in srgb, var(--green) 20%, #071322), color-mix(in srgb, var(--coral) 20%, #071322));
+    --hover-glow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 0 1px color-mix(in srgb, var(--green) 22%, transparent), 0 0 30px -10px color-mix(in srgb, var(--green) 45%, transparent);
+    --button-glow: 0 0 0 1px color-mix(in srgb, var(--green) 22%, transparent), 0 6px 22px -10px color-mix(in srgb, var(--green) 55%, transparent);
+    --control-glow: 0 0 0 1px color-mix(in srgb, var(--green) 18%, transparent), 0 0 20px -8px color-mix(in srgb, var(--green) 45%, transparent);
+    --cover-image-shadow: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 6px color-mix(in srgb, var(--green) 30%, transparent));
+    --cover-image-shadow-hover: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 6px color-mix(in srgb, var(--green) 90%, transparent));
+    --action-fill: var(--green);
+    --action-fill-hover: var(--focus);
+    --action-ink: var(--paper);
+    --hero-text-halo: 0 0 18px rgba(7, 11, 20, 0.9), 0 0 34px color-mix(in srgb, var(--green) 16%, transparent);
+    --selection-bg: var(--green);
+    --selection-ink: #04121a;
+    --backdrop: rgba(3, 6, 14, 0.66);
+    --shadow-dialog: 0 18px 65px rgba(0, 0, 0, 0.6);
+    --hairline: rgba(255, 255, 255, 0.14);
+    --cover-label-bg: rgba(7, 11, 20, 0.88);
+    --green-soft: rgba(76, 232, 255, 0.14);
+    --browser-chrome: #070b14;
   }
 }
 
 /* Elección manual: gana sobre la preferencia del sistema. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #15170f;
-  --surface: #1e211a;
-  --paper-lift: #23271f;
-  --paper-sunk: #1a1d16;
-  --cover-bg: #2a2f26;
-  --ink: #edefe6;
-  --ink-soft: #cfd4c8;
-  --muted: #a7ad9f;
-  --muted-2: #99a08f;
-  --line: #373d33;
-  --line-soft: #2b302a;
-  --green: #9ed3b0;
-  --green-fill: #35604a;
-  --green-fill-strong: #2a4c3b;
-  --green-strong: #bcd6c4;
-  --green-pale: #22302a;
-  --coral: #dd8a75;
-  --coral-soft: #38251f;
-  --focus: #f0a080;
+  --paper: #070b14;
+  --surface: #0e1524;
+  --paper-lift: #131d31;
+  --paper-sunk: #090f1b;
+  --cover-bg: #131d31;
+  --ink: #e8f3ff;
+  --ink-soft: #c6d6ea;
+  --muted: #93a6c0;
+  --muted-2: #8b9db6;
+  --line: #2a3f66;
+  --line-soft: #1a2740;
+  --green: #4ce8ff;
+  --green-fill: #0e7490;
+  --green-fill-strong: #0b5f77;
+  --green-strong: #9cf4ff;
+  --green-pale: #0f2233;
+  --coral: #ff5c9e;
+  --coral-soft: #2e1226;
+  --coral-fill: #c2185b;
+  --focus: #8df7ff;
   --on-fill: #ffffff;
-  --badge-coral-bg: #38251f;
-  --badge-coral-ink: #dd8a75;
-  --tone-self-bg: #3a2b23;
-  --tone-self-ink: #e7c6bd;
-  --status-pending-bg: #3a3020;
-  --status-pending-ink: #e6c88a;
-  --status-accepted-bg: #22302a;
-  --status-accepted-ink: #a8cca9;
-  --status-completed-bg: #1f2c2e;
-  --status-completed-ink: #a9cbcd;
-  --status-expired-bg: #38251f;
-  --status-expired-ink: #e0a292;
-  --line-strong: #444b3f;
-  --hero-veil: rgba(21, 23, 15, 0.55);
-  --hero-border: #454c40;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-  --glass: rgba(30, 33, 26, 0.96);
-  --cover-spine: rgba(0, 0, 0, 0.35);
-  --cover-sheen: rgba(255, 255, 255, 0.07);
-  --cover-shade: rgba(0, 0, 0, 0.25);
-  --cover-rule: rgba(255, 255, 255, 0.1);
-  --control-border: #6f7669;
-  --tone-sage-bg: #26332a;
-  --tone-sage-ink: #bcd6c4;
-  --tone-ochre-bg: #332e22;
-  --tone-ochre-ink: #ddcaa0;
-  --tone-rose-bg: #332628;
-  --tone-rose-ink: #e3bcb4;
-  --tone-blue-bg: #1f2c2e;
-  --tone-blue-ink: #a9cbcd;
-  --tone-plum-bg: #2a2433;
-  --tone-plum-ink: #cfc5e0;
-  --tone-terracotta-bg: #332720;
-  --tone-terracotta-ink: #e0bda9;
+  --badge-coral-bg: #2e1226;
+  --badge-coral-ink: #ff5c9e;
+  --tone-self-bg: #33172c;
+  --tone-self-ink: #f2c3e0;
+  --status-pending-bg: #262a0f;
+  --status-pending-ink: #eaff5c;
+  --status-accepted-bg: #0e2a33;
+  --status-accepted-ink: #a9e8f2;
+  --status-completed-bg: #121f3a;
+  --status-completed-ink: #b9cdf5;
+  --status-expired-bg: #2e1226;
+  --status-expired-ink: #f4b9d4;
+  --line-strong: #3a5588;
+  --hero-veil: rgba(7, 11, 20, 0.62);
+  --hero-border: #35507a;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  --glass: rgba(14, 21, 36, 0.96);
+  --cover-spine: rgba(0, 0, 0, 0.45);
+  --cover-sheen: color-mix(in srgb, var(--green) 10%, transparent);
+  --cover-shade: rgba(0, 0, 0, 0.32);
+  --cover-rule: color-mix(in srgb, var(--green) 14%, transparent);
+  --control-border: #5f789b;
+  --tone-sage-bg: #0e2a33;
+  --tone-sage-ink: #a9e8f2;
+  --tone-ochre-bg: #1a2440;
+  --tone-ochre-ink: #ccd9ff;
+  --tone-rose-bg: #2e1226;
+  --tone-rose-ink: #f4b9d4;
+  --tone-blue-bg: #121f3a;
+  --tone-blue-ink: #b9cdf5;
+  --tone-plum-bg: #241a3d;
+  --tone-plum-ink: #d9c6ff;
+  --tone-terracotta-bg: #102a30;
+  --tone-terracotta-ink: #b6e8ee;
+  /* --- Efectos de fondo y superficies ------------------------------ */
+  --page-glow:
+    radial-gradient(1100px 520px at 12% -10%, color-mix(in srgb, var(--green) 9%, transparent), transparent 62%),
+    radial-gradient(900px 460px at 100% 0%, color-mix(in srgb, var(--coral) 7%, transparent), transparent 60%),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--green) 3.5%, transparent) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--green) 3.5%, transparent) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.015) 0 1px, transparent 1px 4px);
+  --hero-sheen: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--green) 10%, transparent),
+    transparent 42%,
+    color-mix(in srgb, var(--coral) 10%, transparent)
+  );
+  --brand-glow: 0 0 18px -4px color-mix(in srgb, var(--green) 50%, transparent);
+  --hero-tint: linear-gradient(115deg, color-mix(in srgb, var(--green) 20%, #071322), color-mix(in srgb, var(--coral) 20%, #071322));
+  --hover-glow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 0 1px color-mix(in srgb, var(--green) 22%, transparent), 0 0 30px -10px color-mix(in srgb, var(--green) 45%, transparent);
+  --button-glow: 0 0 0 1px color-mix(in srgb, var(--green) 22%, transparent), 0 6px 22px -10px color-mix(in srgb, var(--green) 55%, transparent);
+  --control-glow: 0 0 0 1px color-mix(in srgb, var(--green) 18%, transparent), 0 0 20px -8px color-mix(in srgb, var(--green) 45%, transparent);
+  --cover-image-shadow: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 6px color-mix(in srgb, var(--green) 30%, transparent));
+  --cover-image-shadow-hover: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 6px color-mix(in srgb, var(--green) 90%, transparent));
+  --action-fill: var(--green);
+  --action-fill-hover: var(--focus);
+  --action-ink: var(--paper);
+  --hero-text-halo: 0 0 18px rgba(7, 11, 20, 0.9), 0 0 34px color-mix(in srgb, var(--green) 16%, transparent);
+  --selection-bg: var(--green);
+  --selection-ink: #04121a;
+  --backdrop: rgba(3, 6, 14, 0.66);
+  --shadow-dialog: 0 18px 65px rgba(0, 0, 0, 0.6);
+  --hairline: rgba(255, 255, 255, 0.14);
+  --cover-label-bg: rgba(7, 11, 20, 0.88);
+  --green-soft: rgba(76, 232, 255, 0.14);
+  --browser-chrome: #070b14;
 }
 
 :root[data-theme="light"] {
@@ -245,7 +352,10 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper);
+  background-color: var(--paper);
+  /* Halos ambientales del tema oscuro; en claro, `none`. */
+  background-image: var(--page-glow);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--sans);
   font-size: 14px;
@@ -280,6 +390,11 @@ a {
   /* Ningún texto se subraya: lo que cambia al pasar el ratón es el color o el
      peso, nunca una línea bajo el texto. */
   text-decoration: none;
+}
+
+::selection {
+  background: var(--selection-bg);
+  color: var(--selection-ink);
 }
 
 button:focus-visible,

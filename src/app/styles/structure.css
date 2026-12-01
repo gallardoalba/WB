@@ -63,6 +63,7 @@
   place-items: center;
   border-radius: 11px 11px 11px 3px;
   background: var(--green-fill);
+  box-shadow: var(--brand-glow);
   color: var(--on-fill);
 }
 
@@ -112,6 +113,7 @@
 
 .city-picker:hover {
   border-color: var(--green-strong);
+  box-shadow: var(--control-glow);
 }
 
 .city-picker:focus-visible {
@@ -160,6 +162,7 @@
 
 .theme-toggle:hover {
   border-color: var(--green-strong);
+  box-shadow: var(--control-glow);
 }
 
 .is-disabled {
@@ -269,9 +272,11 @@
   right: -40px;
   width: 89px;
   height: 89px;
-  border: 1px solid rgba(47, 87, 65, 0.15);
+  border: 1px solid color-mix(in srgb, var(--green) 15%, transparent);
   border-radius: 50%;
-  box-shadow: 0 0 0 11px rgba(47, 87, 65, 0.035), 0 0 0 22px rgba(47, 87, 65, 0.025);
+  box-shadow:
+    0 0 0 11px color-mix(in srgb, var(--green) 4%, transparent),
+    0 0 0 22px color-mix(in srgb, var(--green) 3%, transparent);
 }
 
 .note-sparkle {
@@ -399,7 +404,7 @@
   place-items: center;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--coral);
+  background: var(--coral-fill);
   color: var(--on-fill);
   font-size: 12px;
   font-weight: 800;
@@ -478,7 +483,7 @@
 /* Tonos accesibles para avatares y portadas de reserva. Los pares fondo/tinta
    salen de tokens, así que los seis tienen variante oscura (antes solo sage y
    ochre la tenían: una portada clara brillaba en modo oscuro).
-   Contraste de cada pareja: 6,48–7,36:1 en claro y 8,28–9,09:1 en oscuro. */
+   Contraste de cada pareja: 6,48–7,36:1 en claro y 10,22–11,29:1 en oscuro. */
 .tone-sage { background: var(--tone-sage-bg); color: var(--tone-sage-ink); }
 .tone-ochre { background: var(--tone-ochre-bg); color: var(--tone-ochre-ink); }
 .tone-rose { background: var(--tone-rose-bg); color: var(--tone-rose-ink); }
@@ -999,7 +1004,7 @@
   width: 18px;
   height: 13px;
   border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 0 1px var(--hairline);
 }
 
 .topbar .locale-switcher {

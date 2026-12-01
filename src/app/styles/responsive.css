@@ -777,7 +777,7 @@
   margin-left: 8px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--green-soft, rgba(47, 87, 65, 0.12));
+  background: var(--green-soft);
   color: var(--green-strong);
   font-size: var(--text-xs, 12px);
   font-weight: 600;
@@ -967,7 +967,7 @@
 /* ---------------------- v4: avisos, mensajes y moderación ----------------- */
 
 .nav-count.unread {
-  background: var(--coral);
+  background: var(--coral-fill);
   color: var(--on-fill);
 }
 
