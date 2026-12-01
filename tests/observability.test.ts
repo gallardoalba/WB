@@ -93,6 +93,12 @@ test("el registro guarda la plantilla, no el id de la persona ni del hilo", () =
   // Una subruta inexistente (404) tampoco puede colar el id.
   assert.equal(privacySafePath("/api/direct/usr_ana/no-existe"), "/api/direct/:userId/no-existe");
   assert.equal(privacySafePath("/api/direct/usr_ana/usr_clara"), "/api/direct/:userId/:id");
+  // `new URL().pathname` conserva el percent-encoding; el id no puede colarse
+  // codificado (ni doblemente codificado).
+  assert.equal(privacySafePath("/api/users/%75sr_ana"), "/api/users/:userId");
+  assert.equal(privacySafePath("/api/users/%2575sr_ana"), "/api/users/:userId");
+  assert.equal(privacySafePath("/api/users/usr%5Fana"), "/api/users/:userId");
+  assert.equal(privacySafePath("/u/%75sr_ana"), "/u/:id");
   assert.equal(privacySafePath("/api/users/usr_ana/no-existe"), "/api/users/:userId/no-existe");
   assert.equal(
     privacySafePath("/api/users/usr_ana/devices/dev_1/no-existe"),

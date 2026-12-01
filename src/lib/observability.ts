@@ -187,13 +187,33 @@ const PRIVATE_PATH_RULES: Array<[RegExp, string]> = [
 /** Prefijos de los identificadores que emite la aplicación. */
 const ID_SEGMENT = /\/(?:usr|req|msg|dmt|dmm|evt|lst|bkm|bok|psh|rev|rep|apl|ntf)_[A-Za-z0-9-]+/gu;
 
+/**
+ * Decodifica una ruta sin romperse con un `%` suelto.
+ *
+ * `new URL().pathname` conserva el percent-encoding: `/api/users/%75sr_ana` no
+ * coincide con ninguna regla y, sin decodificar, el id viajaría codificado al
+ * registro. Se intenta `decodeURIComponent` y, si la secuencia es inválida, se
+ * decodifican solo los `%XX` válidos.
+ */
+function decodePath(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value.replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    );
+  }
+}
+
 /** Ruta apta para el registro: plantilla si lleva un identificador. */
 export function privacySafePath(path: string): string {
   const clean = path.split("?")[0] ?? path;
-  let result = clean;
+  // Dos pasadas: cubre la doble codificación (`%2575sr_…`).
+  const decoded = decodePath(decodePath(clean));
+  let result = decoded;
   for (const [pattern, replacement] of PRIVATE_PATH_RULES) {
-    if (pattern.test(clean)) {
-      result = clean.replace(pattern, replacement);
+    if (pattern.test(decoded)) {
+      result = decoded.replace(pattern, replacement);
       break;
     }
   }
