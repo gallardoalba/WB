@@ -12,7 +12,14 @@ import { OG_COPY, OG_SIZE, ogImagePath } from "@/lib/og";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 
-export const viewport: Viewport = { themeColor: "#2f5741" };
+export const viewport: Viewport = {
+  // La barra del navegador sigue al tema: verde bosque en claro y azul noche
+  // en oscuro (el mismo `--paper` del tema oscuro, para no cortar el fondo).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#2f5741" },
+    { media: "(prefers-color-scheme: dark)", color: "#070b14" },
+  ],
+};
 
 /**
  * Datos estructurados de la marca (`WebSite` + `Organization`).

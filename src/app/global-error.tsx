@@ -98,11 +98,20 @@ export default function GlobalError({
             color: #f7f6f1; text-decoration: none; }
           .wb-error button:focus-visible, .wb-error a:focus-visible {
             outline: 2px solid #2f5741; outline-offset: 2px; }
+          /* Esta página sustituye al layout raíz y no hereda la hoja global: los
+             colores de la noche replican los tokens de tokens.css. */
           @media (prefers-color-scheme: dark) {
-            body { background: #16211a; color: #e6eee3; }
-            .wb-error { background: #1d2a22; border-color: #3a4b3d; }
-            .wb-error a { background: #9fd3b4; color: #16211a; }
-            .wb-error button:focus-visible, .wb-error a:focus-visible { outline-color: #9fd3b4; }
+            body {
+              background:
+                radial-gradient(1100px 520px at 12% -10%, rgba(76, 232, 255, 0.09), transparent 62%),
+                radial-gradient(900px 460px at 100% 0%, rgba(255, 92, 158, 0.07), transparent 60%),
+                #070b14;
+              color: #e8f3ff;
+            }
+            .wb-error { background: #0e1524; border-color: #2a3f66; }
+            .wb-error button { border-color: #5f789b; }
+            .wb-error a { background: #0e7490; color: #ffffff; }
+            .wb-error button:focus-visible, .wb-error a:focus-visible { outline-color: #8df7ff; }
           }
         `}</style>
       </head>

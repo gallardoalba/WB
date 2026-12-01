@@ -310,7 +310,7 @@ APP_ENCRYPTION_KEY=<new> APP_ENCRYPTION_OLD_KEYS=<old> \
 ## Interface and accessibility
 
 - A single shell (`SiteShell`) for the internal pages; the home page is the exception and gives the catalogue the full width.
-- Colours come from tokens (`src/app/styles/tokens.css`): outside that file there are no literals, so light and dark themes share the same markup.
+- Colours come from tokens (`src/app/styles/tokens.css`): outside that file there are no literals, so light and dark themes share the same markup. The night theme has its own cyberpunk palette (deep blue, electric cyan and magenta), ambient glows, a faint grid with scanlines, hover halos and a neon focus ring, and keeps the same AA minimum.
 - Four breakpoints (480, 768, 1120 and 1400/1800 px), spacing scale from 4 to 48 px and controls at 40 px, 44 px on mobile.
 - Dialogs with trapped focus, closing on `Escape` and focus restoration; a "Skip to content" link, `aria-current` in navigation, filters with `aria-pressed` and errors with `role="alert"`.
 - Minimum AA contrast, type from 12 px, 44 px touch targets on phones and `prefers-reduced-motion` respected.

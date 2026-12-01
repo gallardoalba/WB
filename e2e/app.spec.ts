@@ -147,8 +147,17 @@ test("el tema claro/oscuro se conmuta y persiste", async ({ page }) => {
 
   await setTheme("dark");
   expect(await page.evaluate(() => localStorage.getItem("b2p-theme"))).toBe("dark");
+  // La barra del navegador no lee `data-theme`: el meta sigue al token del tema.
+  await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute(
+    "content",
+    "#070b14",
+  );
 
   await setTheme("light");
+  await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute(
+    "content",
+    "#2f5741",
+  );
 });
 
 test("una cuenta demo puede iniciar sesión", async ({ page }) => {

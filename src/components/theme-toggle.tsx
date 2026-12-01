@@ -17,8 +17,25 @@ function snapshot(): Theme {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
+/**
+ * El `<meta name="theme-color">` de `layout.tsx` solo distingue por
+ * `prefers-color-scheme`: al elegir el tema a mano, la barra del navegador se
+ * quedaría con el color del sistema. Se reescribe con el token del tema activo
+ * en las dos etiquetas, para que el `media` deje de decidir.
+ */
+function syncBrowserChrome() {
+  const color = getComputedStyle(document.documentElement)
+    .getPropertyValue("--browser-chrome")
+    .trim();
+  if (!color) return;
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    meta.setAttribute("content", color);
+  }
+}
+
 function commitTheme(next: Theme) {
   document.documentElement.dataset.theme = next;
+  syncBrowserChrome();
   window.localStorage.setItem(STORAGE_KEY, next);
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
@@ -57,6 +74,7 @@ export function ThemeToggle() {
           ? "dark"
           : "light";
     document.documentElement.dataset.theme = initial;
+    syncBrowserChrome();
     window.dispatchEvent(new Event(CHANGE_EVENT));
   }, []);
 

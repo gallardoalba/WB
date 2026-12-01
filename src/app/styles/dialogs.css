@@ -8,7 +8,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(23, 33, 25, 0.48);
+  background: var(--backdrop);
   backdrop-filter: blur(3px);
   animation: backdrop-in 160ms ease-out;
 }
@@ -39,7 +39,7 @@
   padding: 28px;
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 18px 65px rgba(20, 30, 22, 0.25);
+  box-shadow: var(--shadow-dialog);
   /* Entra desde un poco más abajo y un pelín más pequeño: acompaña al velo en
      vez de aparecer de golpe. */
   animation: dialog-in 190ms cubic-bezier(0.22, 0.9, 0.3, 1);
@@ -982,7 +982,7 @@
   margin-left: 2px;
   padding: 0 5px;
   border-radius: var(--radius-pill);
-  background: var(--coral);
+  background: var(--coral-fill);
   color: var(--on-fill);
   font-size: 12px;
   line-height: 16px;
