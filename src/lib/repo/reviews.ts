@@ -50,6 +50,7 @@ export function addReview(
         body: `${author?.signAs === "community" ? "Comunidad" : (author?.name ?? "Alguien")} te ha valorado con ${rating}/5.`,
         listingId: request.listing_id,
         requestId,
+        private: true,
       });
     })();
   } catch (error) {

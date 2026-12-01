@@ -27,14 +27,14 @@ export const POST = route<undefined, "user", { userId: string; deviceId: string 
       throw new ApiError(403, "No puedes reclamar claves de esa cuenta.");
     }
     const deviceId = deviceIdSchema.parse(params.deviceId);
-    // La cuota por objetivo tiene que incluir a quien llama: con una clave
-    // global, un solo par podía agotar las 40 plazas de la hora y dejar a
-    // todos los demás sin poder reclamar. El tope global sigue existiendo para
-    // que muchas cuentas no vacíen el dispositivo, pero es más alto que el de
-    // una sola, de modo que un atacante no lo llena él solo.
+    // La cuota por llamante y la cuota por objetivo van en cubos separados a
+    // propósito: la clave del limitador se guarda en SQLite, y una clave
+    // `llamante:destino` sería una fila más del grafo social. Con dos cubos
+    // independientes se conserva el mismo efecto (nadie llena él solo el
+    // dispositivo ajeno) sin escribir nunca la pareja.
     hit({
-      bucket: "device:claim:caller-target",
-      key: `${user.id}:${params.userId}:${deviceId}`,
+      bucket: "device:claim:caller",
+      key: user.id,
       limit: 20,
       windowMs: 60 * 60 * 1000,
     });

@@ -33,6 +33,13 @@ export function notify(input: {
   requestId?: string | null;
   bookId?: string | null;
   link?: string | null;
+  /**
+   * El aviso identifica a otra persona. La bandeja de la aplicación conserva
+   * el texto y el enlace, pero el correo y el push salen con un texto genérico
+   * y un enlace opaco: ni el proveedor de correo ni el servicio de push deben
+   * aprender con quién habla la cuenta.
+   */
+  private?: boolean;
 }): void {
   let locale: Locale = DEFAULT_LOCALE;
   try {
@@ -44,6 +51,7 @@ export function notify(input: {
     // Si falla la lectura, el aviso se guarda en el idioma base.
   }
   const localized = localizeNotification(locale, input.title, input.body ?? "");
+  const id = `ntf_${randomUUID()}`;
 
   getDb()
     .prepare(
@@ -51,7 +59,7 @@ export function notify(input: {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
     )
     .run(
-      `ntf_${randomUUID()}`,
+      id,
       input.userId,
       input.type,
       localized.title,
@@ -62,6 +70,16 @@ export function notify(input: {
       input.link ?? null,
     );
 
+  // El enlace opaco solo lo resuelve la aplicación, con sesión: el proveedor
+  // de correo ve un `ntf_…` sin significado y el destino real no sale de aquí.
+  const deliveryLink = input.private ? `/api/notifications/${id}/go` : input.link;
+  const deliveryTitle = input.private
+    ? translate(locale, "Tienes una novedad")
+    : localized.title;
+  const deliveryBody = input.private
+    ? translate(locale, "Abre la aplicación para verla.")
+    : localized.body;
+
   // Aviso al dispositivo (Web Push), si la cuenta tiene alguno suscrito. Fuego y
   // olvido a propósito: un servicio de push caído no puede tumbar la acción que
   // provocó el aviso. La importación es diferida para que este módulo siga
@@ -69,15 +87,38 @@ export function notify(input: {
   void import("../push")
     .then(({ sendPushToUser }) =>
       sendPushToUser(input.userId, {
-        title: localized.title,
-        body: localized.body.slice(0, 180),
-        url: input.link ?? "/",
+        title: deliveryTitle,
+        body: deliveryBody.slice(0, 180),
+        url: deliveryLink ?? "/",
         tag: input.type,
       }),
     )
     .catch(() => {});
 
-  enqueueNotificationEmail({ ...input, title: localized.title, body: localized.body }, locale);
+  enqueueNotificationEmail(
+    { ...input, title: deliveryTitle, body: deliveryBody, link: deliveryLink },
+    locale,
+  );
+}
+
+/**
+ * Destino interno de un aviso.
+ *
+ * Es lo que resuelve `/api/notifications/<id>/go`, el enlace que viaja por
+ * correo y push. El `ntf_…` es un testigo aleatorio: quien tiene el enlace ya
+ * tenía el correo, y el destino sigue siendo una ruta interna que exige sesión
+ * para cualquier acción sensible. Con `userId` se comprueba además la
+ * propiedad, que es lo que usan las pruebas y cualquier llamada interna.
+ */
+export function notificationTarget(id: string, userId?: string): string | null {
+  const row = userId
+    ? (getDb()
+        .prepare("SELECT link FROM notifications WHERE id = ? AND user_id = ?")
+        .get(id, userId) as { link: string | null } | undefined)
+    : (getDb()
+        .prepare("SELECT link FROM notifications WHERE id = ?")
+        .get(id) as { link: string | null } | undefined);
+  return row?.link ?? null;
 }
 
 function enqueueNotificationEmail(

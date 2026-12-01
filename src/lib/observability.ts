@@ -138,6 +138,71 @@ export type RequestLog = {
 };
 
 /**
+ * Plantillas de las rutas que llevan un identificador en el camino.
+ *
+ * El registro no debe convertirse en un segundo grafo social: `/api/direct/usr_…`
+ * dice con quién habla la sesión que hizo la petición y `/u/usr_…` dice a quién
+ * estaba mirando. Se guarda la plantilla, nunca el valor. La lista es explícita
+ * para que una ruta nueva sin regla se vea en revisión, en vez de colarse por un
+ * reemplazo genérico que también borraría `login` o `register`.
+ */
+const PRIVATE_PATH_RULES: Array<[RegExp, string]> = [
+  [/^\/api\/direct\/[^/]+$/u, "/api/direct/:userId"],
+  [/^\/api\/direct\/[^/]+\/read$/u, "/api/direct/:userId/read"],
+  [
+    /^\/api\/users\/[^/]+\/devices\/[^/]+\/(claim|proof)$/u,
+    "/api/users/:userId/devices/:deviceId/$1",
+  ],
+  [/^\/api\/users\/[^/]+\/devices$/u, "/api/users/:userId/devices"],
+  [/^\/api\/users\/[^/]+\/follow$/u, "/api/users/:userId/follow"],
+  [
+    /^\/api\/requests\/[^/]+(\/events|\/incident|\/messages|\/read|\/review)?$/u,
+    "/api/requests/:requestId$1",
+  ],
+  [/^\/api\/books\/[^/]+\/(comments|reading-state|want)$/u, "/api/books/:bookId/$1"],
+  [/^\/api\/comments\/[^/]+(\/body|\/like)?$/u, "/api/comments/:commentId$1"],
+  [/^\/api\/listings\/[^/]+(\/favorite)?$/u, "/api/listings/:listingId$1"],
+  [/^\/api\/lists\/[^/]+(\/items)?$/u, "/api/lists/:listId$1"],
+  [/^\/api\/notifications\/[^/]+(\/go)?$/u, "/api/notifications/:notificationId$1"],
+  [/^\/api\/cover\/book\/[^/]+$/u, "/api/cover/book/:bookId"],
+  [/^\/api\/og\/werk\/[^/]+$/u, "/api/og/werk/:bookId"],
+  [/^\/api\/account\/devices\/[^/]+$/u, "/api/account/devices/:deviceId"],
+  [/^\/api\/admin\/(appeals|reports)\/[^/]+$/u, "/api/admin/$1/:id"],
+  // Comodines por familia: una subruta que no exista (404) no debe colar el id
+  // de la persona o del hilo solo porque no estaba en la lista de arriba.
+  [/^\/api\/direct\/[^/]+(\/.*)?$/u, "/api/direct/:userId$1"],
+  [/^\/api\/users\/[^/]+\/devices\/[^/]+(\/.*)?$/u, "/api/users/:userId/devices/:deviceId$1"],
+  [/^\/api\/users\/[^/]+(\/.*)?$/u, "/api/users/:userId$1"],
+  [/^\/api\/requests\/[^/]+(\/.*)?$/u, "/api/requests/:requestId$1"],
+  [/^\/api\/books\/[^/]+(\/.*)?$/u, "/api/books/:bookId$1"],
+  [/^\/api\/comments\/[^/]+(\/.*)?$/u, "/api/comments/:commentId$1"],
+  [/^\/api\/listings\/[^/]+(\/.*)?$/u, "/api/listings/:listingId$1"],
+  [/^\/api\/lists\/[^/]+(\/.*)?$/u, "/api/lists/:listId$1"],
+  [/^\/api\/notifications\/[^/]+(\/.*)?$/u, "/api/notifications/:notificationId$1"],
+  [/^\/api\/account\/devices\/[^/]+(\/.*)?$/u, "/api/account/devices/:deviceId$1"],
+  [/^\/(?:es|en|de)\/(u|libro|obra|werk|listas)\/[^/]+(\/.*)?$/u, "/:locale/$1/:id$2"],
+  [/^\/(u|libro|obra|werk|listas)\/[^/]+(\/.*)?$/u, "/$1/:id$2"],
+];
+
+/** Prefijos de los identificadores que emite la aplicación. */
+const ID_SEGMENT = /\/(?:usr|req|msg|dmt|dmm|evt|lst|bkm|bok|psh|rev|rep|apl|ntf)_[A-Za-z0-9-]+/gu;
+
+/** Ruta apta para el registro: plantilla si lleva un identificador. */
+export function privacySafePath(path: string): string {
+  const clean = path.split("?")[0] ?? path;
+  let result = clean;
+  for (const [pattern, replacement] of PRIVATE_PATH_RULES) {
+    if (pattern.test(clean)) {
+      result = clean.replace(pattern, replacement);
+      break;
+    }
+  }
+  // Red de seguridad: una ruta que no case con ninguna familia (o un resto con
+  // otro id) tampoco debe dejar un `usr_…` en el registro.
+  return result.replace(ID_SEGMENT, "/:id");
+}
+
+/**
  * Ventana en memoria de las últimas peticiones, para `/api/metrics`.
  *
  * Solo ve las rutas envueltas por `route()`: son las que llaman a
@@ -194,7 +259,10 @@ export function recordRequest(entry: RequestLog): void {
     at: new Date().toISOString(),
     id: entry.id,
     method: entry.method,
-    path: entry.path,
+    // La ruta concreta lleva ids de personas y conversaciones: al registro va
+    // la plantilla. El id de petición sigue permitiendo cruzar una respuesta
+    // concreta con su línea sin reconstruir el grafo social.
+    path: privacySafePath(entry.path),
     status: entry.status,
     ms: Math.round(entry.ms * 10) / 10,
     ...(slow ? { slow: true } : {}),

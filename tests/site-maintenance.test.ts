@@ -99,12 +99,25 @@ test("en producción avisa de una URL mal configurada, una sola vez", () => {
   assert.equal(siteModule.siteUrl(), "http://wanderbibliothek.org");
 });
 
-test("el mantenimiento devuelve un informe con recuentos y se puede repetir", () => {
+test("el mantenimiento devuelve un informe con recuentos y se puede repetir", async () => {
+  const { getDb } = await import("../src/lib/db/index.ts");
+  // Una fila de la cuota antigua del claim, que guardaba `llamante:destino`.
+  // El mantenimiento la borra sin esperar a que caduque por edad.
+  getDb()
+    .prepare(
+      "INSERT INTO throttle (bucket, throttle_key, created_at) VALUES ('device:claim:caller-target', 'usr_ana:usr_clara:dev_1', strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+    )
+    .run();
+
   const informe = repo.runMaintenance();
   assert.equal(typeof informe, "object");
   for (const [clave, valor] of Object.entries(informe as unknown as Record<string, unknown>)) {
     if (typeof valor === "number") assert.ok(valor >= 0, `${clave} no puede ser negativo`);
   }
+  const pareja = getDb()
+    .prepare("SELECT COUNT(*) AS n FROM throttle WHERE bucket = 'device:claim:caller-target'")
+    .get() as { n: number };
+  assert.equal(pareja.n, 0, "la cuota antigua no puede sobrevivir al mantenimiento");
   assert.equal(typeof repo.runMaintenance(), "object", "dos pasadas seguidas no rompen nada");
 });
 

@@ -382,6 +382,7 @@ function notifyDirectMessage(senderId: string, peerId: string): void {
     title: "Nuevo mensaje directo",
     body: `${sender?.name ?? "Alguien"} te ha escrito.`,
     link,
+    private: true,
   });
 }
 

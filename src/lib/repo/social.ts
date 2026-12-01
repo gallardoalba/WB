@@ -101,6 +101,7 @@ export function setFollow(
           title: `${author?.signAs === "community" ? "Comunidad" : (author?.name ?? "Alguien")} empezó a seguirte`,
           body: "Verás sus novedades en la pestaña «Siguiendo» de la comunidad.",
           link: `/u/${followerId}`,
+          private: true,
         });
       }
     } else {

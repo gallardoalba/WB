@@ -166,7 +166,10 @@ losing the device loses the history of that slot. This is the price of
 
 **D5 - Metadata is not protected.**
 Timestamps, participants, thread identifiers, envelope count and sizes are
-visible to the server.
+visible to the server. The implementation minimises the copies that reach logs
+and third parties (route templates, no `Referer`, generic email/push text and
+opaque links; see v2 §9.1), but the pair itself remains in `dm_threads` and
+`requests`.
 
 ## 7. Verification
 

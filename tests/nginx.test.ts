@@ -62,6 +62,27 @@ function bloquesDeLocation(): { nombre: string; texto: string }[] {
   return bloques;
 }
 
+test("el registro no deja ids de personas ni el Referer", () => {
+  // `$uri` conserva `/api/direct/usr_…` y `/u/usr_…`; el `Referer` añade el
+  // perfil desde el que se navega. Las dos cosas convierten el log en un grafo
+  // social, así que se registra la plantilla de `$wb_log_uri` y no el Referer.
+  assert.match(source, /map \$uri \$wb_log_uri \{/);
+  assert.ok(source.includes("~^(/api/direct/)[^/]+$"), "falta normalizar /api/direct/:userId");
+  assert.ok(
+    source.includes("~^(/api/direct/)[^/]+(/.*)?$"),
+    "falta el comodín para subrutas inexistentes",
+  );
+  assert.ok(
+    source.includes("~^/(u|libro|obra|werk|listas)/[^/]+(/.*)?$"),
+    "faltan las páginas con perfil o ficha",
+  );
+  assert.match(
+    source,
+    /log_format wb '\$remote_addr - \$remote_user \[\$time_local\] "\$request_method \$wb_log_uri \$server_protocol" '/,
+  );
+  assert.equal(/\$http_referer/.test(source), false, "el Referer no debe registrarse");
+});
+
 test("la zona de caché de imágenes se declara antes de usarse", () => {
   const zone = source.indexOf("proxy_cache_path /var/cache/nginx/wb_images");
   const firstUse = source.indexOf("proxy_cache wb_images;");

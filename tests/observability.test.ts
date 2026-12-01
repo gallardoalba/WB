@@ -5,6 +5,7 @@ import { z } from "zod";
 import { handleApiError, readJson } from "../src/lib/api.ts";
 import { ApiError } from "../src/lib/errors.ts";
 import {
+  privacySafePath,
   recordRequest,
   requestIdFrom,
   sanitizeRequestId,
@@ -69,6 +70,63 @@ test("cada petición deja una línea de registro con su id", () => {
   assert.equal(slow.level, "warn");
   assert.equal(slow.slow, true);
   assert.equal(slow.status, 429);
+});
+
+test("el registro guarda la plantilla, no el id de la persona ni del hilo", () => {
+  // Una línea `/api/direct/usr_ana` dice con quién habla la sesión; la misma
+  // ruta con `:userId` sirve para diagnosticar sin construir el grafo social.
+  assert.equal(privacySafePath("/api/direct/usr_ana"), "/api/direct/:userId");
+  assert.equal(privacySafePath("/api/direct/usr_ana/read"), "/api/direct/:userId/read");
+  assert.equal(
+    privacySafePath("/api/users/usr_ana/devices/dev_clara/claim"),
+    "/api/users/:userId/devices/:deviceId/claim",
+  );
+  assert.equal(
+    privacySafePath("/api/requests/req_123/messages"),
+    "/api/requests/:requestId/messages",
+  );
+  assert.equal(privacySafePath("/api/notifications/ntf_123/go"), "/api/notifications/:notificationId/go");
+  assert.equal(privacySafePath("/u/usr_ana"), "/u/:id");
+  assert.equal(privacySafePath("/es/u/usr_ana"), "/:locale/u/:id");
+  assert.equal(privacySafePath("/de/u/usr_ana"), "/:locale/u/:id");
+  assert.equal(privacySafePath("/obra/bok_1"), "/obra/:id");
+  // Una subruta inexistente (404) tampoco puede colar el id.
+  assert.equal(privacySafePath("/api/direct/usr_ana/no-existe"), "/api/direct/:userId/no-existe");
+  assert.equal(privacySafePath("/api/direct/usr_ana/usr_clara"), "/api/direct/:userId/:id");
+  assert.equal(privacySafePath("/api/users/usr_ana/no-existe"), "/api/users/:userId/no-existe");
+  assert.equal(
+    privacySafePath("/api/users/usr_ana/devices/dev_1/no-existe"),
+    "/api/users/:userId/devices/:deviceId/no-existe",
+  );
+  assert.equal(privacySafePath("/u/usr_ana/no-existe"), "/u/:id/no-existe");
+  assert.equal(privacySafePath("/es/u/usr_ana/no-existe"), "/:locale/u/:id/no-existe");
+  // Las rutas estáticas no se tocan: `informe-accesos.sh` las busca por nombre.
+  assert.equal(privacySafePath("/api/auth/login"), "/api/auth/login");
+  assert.equal(privacySafePath("/api/health"), "/api/health");
+  // La consulta nunca llega al registro, aunque el llamante la pase.
+  assert.equal(privacySafePath("/api/direct/usr_ana?x=1"), "/api/direct/:userId");
+});
+
+test("la línea de registro usa la ruta normalizada", () => {
+  const lines: string[] = [];
+  const original = { log: console.log, warn: console.warn };
+  console.log = (line: string) => void lines.push(line);
+  console.warn = (line: string) => void lines.push(line);
+  try {
+    recordRequest({
+      id: "abc12345",
+      method: "GET",
+      path: "/api/direct/usr_ana",
+      status: 200,
+      ms: 1,
+    });
+  } finally {
+    console.log = original.log;
+    console.warn = original.warn;
+  }
+  const entry = JSON.parse(lines[0]!.replace("[req] ", "")) as Record<string, unknown>;
+  assert.equal(entry.path, "/api/direct/:userId");
+  assert.equal(lines[0]!.includes("usr_ana"), false);
 });
 
 /* ---------------------------------- cuerpo --------------------------------- */

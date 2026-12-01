@@ -122,6 +122,7 @@ export function remindStaleAcceptedRequests(days = 7): number {
           listingId: request.listing_id,
           requestId: request.id,
           link: `/intercambios?t=${request.id}`,
+          private: true,
         });
       }
       if (!request.requester_confirmed_at) {
@@ -133,6 +134,7 @@ export function remindStaleAcceptedRequests(days = 7): number {
           listingId: request.listing_id,
           requestId: request.id,
           link: `/intercambios?t=${request.id}`,
+          private: true,
         });
       }
     }
@@ -178,6 +180,10 @@ export function runMaintenance(): MaintenanceReport {
     "DELETE FROM sessions WHERE expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now')",
   );
   const throttle = changes("DELETE FROM throttle WHERE created_at < ?", daysAgo(1));
+  // La cuota antigua del claim guardaba `llamante:destino` en la clave. Deja de
+  // escribirse, pero las filas que queden se borran ya en vez de esperar a que
+  // caduquen por edad.
+  changes("DELETE FROM throttle WHERE bucket = 'device:claim:caller-target'");
   const authAttempts = changes("DELETE FROM auth_attempts WHERE created_at < ?", daysAgo(1));
   // Avisos leídos > 90 días y cualquier aviso > 180 (aunque nunca se abriera),
   // más el rastro de actividad viejo.
