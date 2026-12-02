@@ -200,6 +200,25 @@ test("un mensaje que no cabe se rechaza antes de gastar el ratchet", async () =>
   assert.equal((await open(p, large)).text.length, 30_000);
 });
 
+test("el sobre se puede inspeccionar sin descifrarlo", async () => {
+  const p = await pair();
+  const message = seal(p, 0, "hola");
+  const inspected = v3.inspectV3Envelope(message.ciphertext);
+  assert.equal(inspected.type, message.type);
+  assert.equal(inspected.body, message.body);
+});
+
+test("la ventana anti-replay rechaza estados y tamaños inválidos", () => {
+  assert.throws(() => new format.V3ReplayWindow(0), /no es válida/);
+  assert.throws(() => format.V3ReplayWindow.fromSnapshot({ highest: -2, seen: [] }), /no es válido/);
+  assert.throws(
+    () => format.V3ReplayWindow.fromSnapshot({ highest: 3, seen: [1, 2, 4] }),
+    /no es válido/,
+  );
+  const window = new format.V3ReplayWindow(4);
+  assert.throws(() => window.accept(-1), /contador/);
+});
+
 test("el sobre sellado se guarda y se lee desde su buzón y solo desde él", async () => {
   const p = await pair();
   const message = seal(p, 0, "guardado");

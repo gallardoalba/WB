@@ -48,6 +48,8 @@ test("el buzón es determinista, direccional y rota por época", async () => {
   assert.equal(mailbox.isV3MailboxId(first), true);
   assert.equal(mailbox.isV3MailboxId(first.toUpperCase()), false);
   assert.equal(mailbox.isV3MailboxId("no-es-un-buzon"), false);
+  assert.equal(mailbox.isV3MailboxId(42 as unknown as string), false);
+  await assert.rejects(id(0, "device\0a", "device-b"), /identificador/);
 });
 
 test("la derivación rechaza secretos cortos, épocas inválidas y el mismo dispositivo", async () => {
@@ -132,6 +134,7 @@ test("los sobres caducados no se listan y el mantenimiento purga el buzón", asy
   assert.equal(repo.listV3Envelopes(mailboxId, { now }).length, 1);
   assert.equal(repo.listV3Envelopes(mailboxId, { now: new Date(now.getTime() + 2_000) }).length, 0);
   assert.equal(repo.purgeExpiredV3Mailboxes(new Date(now.getTime() + 2_000)), 1);
+  assert.equal(repo.purgeExpiredV3Mailboxes(), 0);
 });
 
 test("el servidor rechaza sobres vacíos o demasiado grandes", async () => {
