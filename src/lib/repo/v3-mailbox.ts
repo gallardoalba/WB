@@ -17,10 +17,9 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "../db";
 import { ApiError } from "../errors";
 import { isV3MailboxId } from "../e2e-v3-mailbox";
+import { V3_ENVELOPE_MAX_BYTES } from "../e2e-v3-format";
 
 export const V3_MAILBOX_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-export const V3_ENVELOPE_MAX_BYTES = 64 * 1024;
-export const V3_ENVELOPE_IV_BYTES = 12;
 export const V3_MAILBOX_MAX_FETCH = 100;
 
 export type V3MailboxEnvelope = {
@@ -29,7 +28,6 @@ export type V3MailboxEnvelope = {
   seq: number;
   mailboxId: string;
   ciphertext: Buffer;
-  iv: Buffer;
   size: number;
   createdAt: string;
   expiresAt: string;
@@ -39,7 +37,6 @@ export type AppendV3EnvelopeInput = {
   mailboxId: string;
   epoch: number;
   ciphertext: Uint8Array;
-  iv: Uint8Array;
   now?: Date;
   ttlMs?: number;
 };
@@ -90,11 +87,9 @@ export function ensureV3Mailbox(
 export function appendV3Envelope(input: AppendV3EnvelopeInput): V3MailboxEnvelope {
   const now = input.now ?? new Date();
   const ciphertext = Buffer.from(input.ciphertext);
-  const iv = Buffer.from(input.iv);
   if (ciphertext.length === 0 || ciphertext.length > V3_ENVELOPE_MAX_BYTES) {
     bad("El sobre supera el tamaño permitido.");
   }
-  if (iv.length !== V3_ENVELOPE_IV_BYTES) bad("El vector de inicialización no es válido.");
 
   const db = getDb();
   const id = randomUUID();
@@ -107,10 +102,10 @@ export function appendV3Envelope(input: AppendV3EnvelopeInput): V3MailboxEnvelop
     const result = db
       .prepare(
         `INSERT INTO v3_mailbox_envelopes
-           (id, mailbox_id, ciphertext, iv, size, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+           (id, mailbox_id, ciphertext, size, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, input.mailboxId, ciphertext, iv, ciphertext.length, createdAt, expiresAt);
+      .run(id, input.mailboxId, ciphertext, ciphertext.length, createdAt, expiresAt);
     seq = Number(result.lastInsertRowid);
   })();
 
@@ -119,7 +114,6 @@ export function appendV3Envelope(input: AppendV3EnvelopeInput): V3MailboxEnvelop
     seq,
     mailboxId: input.mailboxId,
     ciphertext,
-    iv,
     size: ciphertext.length,
     createdAt,
     expiresAt,
@@ -137,7 +131,7 @@ export function listV3Envelopes(
   const after = options.after ?? null;
   const rows = getDb()
     .prepare(
-      `SELECT rowid AS seq, id, mailbox_id, ciphertext, iv, size, created_at, expires_at
+      `SELECT rowid AS seq, id, mailbox_id, ciphertext, size, created_at, expires_at
          FROM v3_mailbox_envelopes
         WHERE mailbox_id = ? AND expires_at > ?
           AND (? IS NULL OR created_at > ? OR (created_at = ? AND rowid > ?))
@@ -157,7 +151,6 @@ export function listV3Envelopes(
     id: string;
     mailbox_id: string;
     ciphertext: Buffer;
-    iv: Buffer;
     size: number;
     created_at: string;
     expires_at: string;
@@ -168,7 +161,6 @@ export function listV3Envelopes(
     seq: row.seq,
     mailboxId: row.mailbox_id,
     ciphertext: row.ciphertext,
-    iv: row.iv,
     size: row.size,
     createdAt: row.created_at,
     expiresAt: row.expires_at,

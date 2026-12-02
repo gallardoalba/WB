@@ -213,7 +213,7 @@ export const EN: TechnicalDocument = {
             "Deleting the account anonymises the profile, withdraws its copies, deletes its device keys, direct conversations, reviews, book comments (leaving an empty placeholder when they had replies), reading lists, favourites, follows, votes and notifications; it keeps the exchange history without breaking other people's threads.",
             "An encrypted message is rejected when the envelope for one of the recipient's active devices is missing: that device could not read it and the failure would only show up days later.",
             "Notifications that identify another person keep their text in the in-app inbox, but the email and push copies use a generic text and an opaque `/api/notifications/<id>/go` link: the mail provider and the push service never receive the sender or the direct link. This removes copies of the graph from logs and third parties; it does **not** remove `dm_threads(user_a, user_b)` or `requests(requester_id, owner_id)`, which is the remaining limit described in `docs/e2e-protocol-v2.md` §9.1.",
-            "Protocol v3 is a draft: migration v77 adds opaque mailboxes and envelopes with no identity columns, with `E2E_V3` off. Routes, unlinkable tokens, sealed sender and anonymous transport are still missing, so v3 is not available to users.",
+            "Protocol v3 is a draft: migration v77 adds opaque mailboxes and envelopes with no identity columns, and the client already seals and verifies the sender inside the ciphertext (Ed25519 signature, pinned identity and anti-replay window), with `E2E_V3` off. Routes, unlinkable tokens, a prekey mailbox and anonymous transport are still missing, so v3 is not available to users.",
           ],
         },
       ],

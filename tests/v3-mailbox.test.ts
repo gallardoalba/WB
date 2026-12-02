@@ -23,7 +23,6 @@ before(async () => {
 });
 
 const SECRET = new Uint8Array(32).fill(7);
-const IV = new Uint8Array(12).fill(3);
 const CIPHERTEXT = new Uint8Array(48).fill(9);
 
 async function id(epoch = 0, fromDevice = "device-a", toDevice = "device-b"): Promise<string> {
@@ -89,7 +88,6 @@ test("un sobre se guarda y se lee solo desde su buzón", async () => {
     mailboxId: aToB,
     epoch: 2,
     ciphertext: CIPHERTEXT,
-    iv: IV,
     now,
   });
   assert.equal(stored.mailboxId, aToB);
@@ -101,13 +99,11 @@ test("un sobre se guarda y se lee solo desde su buzón", async () => {
 
   const listed = repo.listV3Envelopes(aToB, { now })[0]!;
   assert.equal(listed.id, stored.id);
-  assert.equal(listed.iv.toString("hex"), Buffer.from(IV).toString("hex"));
 
   const second = repo.appendV3Envelope({
     mailboxId: aToB,
     epoch: 2,
     ciphertext: new Uint8Array(16).fill(4),
-    iv: IV,
     now,
   });
   const page = repo.listV3Envelopes(aToB, {
@@ -130,7 +126,6 @@ test("los sobres caducados no se listan y el mantenimiento purga el buzón", asy
     mailboxId,
     epoch: 3,
     ciphertext: CIPHERTEXT,
-    iv: IV,
     ttlMs: 1_000,
     now,
   });
@@ -139,15 +134,14 @@ test("los sobres caducados no se listan y el mantenimiento purga el buzón", asy
   assert.equal(repo.purgeExpiredV3Mailboxes(new Date(now.getTime() + 2_000)), 1);
 });
 
-test("el servidor rechaza sobres demasiado grandes o con IV inválido", async () => {
+test("el servidor rechaza sobres vacíos o demasiado grandes", async () => {
   const mailboxId = await id(4);
   assert.throws(
     () =>
       repo.appendV3Envelope({
         mailboxId,
         epoch: 4,
-        ciphertext: new Uint8Array(repo.V3_ENVELOPE_MAX_BYTES + 1),
-        iv: IV,
+        ciphertext: new Uint8Array(65537),
       }),
     /tamaño permitido/,
   );
@@ -156,9 +150,8 @@ test("el servidor rechaza sobres demasiado grandes o con IV inválido", async ()
       repo.appendV3Envelope({
         mailboxId,
         epoch: 4,
-        ciphertext: CIPHERTEXT,
-        iv: new Uint8Array(11),
+        ciphertext: new Uint8Array(0),
       }),
-    /vector de inicialización/,
+    /tamaño permitido/,
   );
 });

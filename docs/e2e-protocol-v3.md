@@ -1,8 +1,9 @@
 # Wanderbibliothek v3 — opaque mailboxes (draft)
 
 Status: **draft, not deployed**. The feature flag `E2E_V3` is off by default.
-This document describes the first, storage-level slice. It does **not** claim
-that v3 is available to users yet, and it does not change the v2 wire format.
+This document describes the storage layer and the sealed-sender envelope. It
+does **not** claim that v3 is available to users yet, and it does not change the
+v2 wire format.
 
 ## 1. The problem
 
@@ -23,7 +24,9 @@ one can be reviewed before the next one is exposed:
 5. batching, delay and cover traffic.
 
 This repository currently contains **layer 1** (the tables, the mailbox id
-derivation and the tests) and the feature flag. Layers 2–5 are not implemented.
+derivation and the tests), **layer 2** (the sealed-sender envelope format and
+its client-side sealing/verification) and the feature flag. Layers 3–5 are not
+implemented.
 
 ## 2. Threat model
 
@@ -97,7 +100,6 @@ v3_mailbox_envelopes (
   id TEXT PRIMARY KEY,
   mailbox_id TEXT NOT NULL REFERENCES v3_mailboxes(id) ON DELETE CASCADE,
   ciphertext BLOB NOT NULL,
-  iv BLOB NOT NULL,
   size INTEGER NOT NULL CHECK (size > 0 AND size <= 65536),
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL
@@ -106,8 +108,10 @@ v3_mailbox_envelopes (
 
 There is deliberately **no** `user_id`, `sender_id`, `recipient_id`,
 `device_id` or `account_id`. The envelope is opaque: the server does not parse
-it, decrypt it, or infer its conversation. The `id` of the envelope is random
-and is not used for routing.
+it, decrypt it, or infer its conversation. `ciphertext` is the libolm body with
+a one-byte type prefix; there is no separate IV because libolm carries its own
+nonce and MAC inside the body. The `id` of the envelope is random and is not
+used for routing.
 
 The initial TTL is 30 days for the mailbox and the envelope. Expired envelopes
 are not returned and `purgeExpiredV3Mailboxes()` removes the mailbox; the
@@ -115,15 +119,81 @@ cascade removes its envelopes.
 
 Repository: `src/lib/repo/v3-mailbox.ts`.
 
-## 5. What is still missing before an endpoint
+## 5. Sealed sender
 
-The storage layer is internal on purpose. Exposing a mailbox endpoint now would
-create an unauthenticated capability URL with no abuse control. The next layers
-must land first:
+The sealed envelope is built by `src/lib/e2e-v3-envelope.ts` and its canonical
+format lives in `src/lib/e2e-v3-format.ts`. The content inside the libolm
+ciphertext is:
 
-- **Sealed sender.** The envelope content must carry the sender identity,
-  device key, counters and conversation inside the ciphertext, authenticated by
-  the sender. The server must have no `sender_id`.
+```json
+{
+  "v": 3,
+  "mailboxId": "<64 hex>",
+  "epoch": 0,
+  "counter": 0,
+  "conversation": "request:rq_...",
+  "sender": {
+    "deviceId": "...",
+    "identityKey": "<curve25519, base64>",
+    "signingKey": "<ed25519, base64>"
+  },
+  "signature": "<ed25519, base64>",
+  "text": "..."
+}
+```
+
+The sender signs a canonical JSON array prefixed with
+`wanderbibliothek:v3:sealed\0`. The array contains the version, mailbox id,
+epoch, counter, conversation, sender device id, identity key, signing key and
+text. Because it is a JSON array, a NUL or a quote in the text cannot move a
+field. The signature is inside the ciphertext, so the server never sees the
+sender identity or the signing key.
+
+On read, the client:
+
+1. decrypts with the established libolm session;
+2. validates the payload shape and checks the mailbox, epoch and conversation;
+3. compares the sender keys with the pinned pair, if there is one (TOFU plus a
+   security number shown by the client);
+4. verifies the Ed25519 signature against the pinned signing key;
+5. accepts the counter through a sliding anti-replay window (256 entries) and
+   only then returns the text.
+
+A failed signature, a different pinned key, a payload moved to another mailbox
+or conversation, or a repeated/out-of-window counter produces an error and no
+text. This matters because libolm can decrypt a replayed ciphertext after a
+client-state rollback; the counter window is the second line of defence.
+
+The plaintext is padded to 256-byte blocks. Before signing, the **serialized
+canonical message** is capped at 32 KiB, not just the raw text: JSON escaping can
+grow quotes and control characters up to six times, and libolm's signer and
+verifier are not reliable near 64 KiB. The conversation, device id, public keys
+and signature also have small fixed caps. That leaves room for base64 and libolm
+inside the 64 KiB envelope and keeps oversized input away from the WASM signer.
+The size check runs before the ratchet, so an oversized message does not consume
+a session key.
+
+Limits of this layer:
+
+- it assumes an established libolm session; first contact and the prekey mailbox
+  are not implemented;
+- it protects the sender identity and content from the server, but the server
+  still sees the mailbox id, the deposit time and the envelope size;
+- it does not hide the account session or the client IP: layers 3 and 4 are
+  still required;
+- `V3ReplayWindow` is client state; persisting and restoring it is the caller's
+  responsibility until the client state module exists.
+
+Tests: `tests/v3-envelope.test.ts` cover opacity, pinned identity, tampering,
+mailbox/epoch/conversation binding, replay and out-of-order counters, oversized
+messages and storage round-trips.
+
+## 6. What is still missing before an endpoint
+
+The storage and envelope layers are internal on purpose. Exposing a mailbox
+endpoint now would create an unauthenticated capability URL with no abuse
+control. The next layers must land first:
+
 - **Initial contact.** A prekey mailbox or handshake must let a new pair learn
   the first mailbox id without publishing the pair.
 - **Unlinkable tokens.** Issuance must be account-bound and redemption
@@ -148,18 +218,19 @@ POST /api/v3/mailbox/handshake              (prekey mailbox)
 POST /api/v3/tokens/issue                   (authenticated)
 ```
 
-## 6. Rollout
+## 7. Rollout
 
 - Migration v77 is additive; v2 and v1 continue to work.
 - `E2E_V3` defaults to off. There is no route or UI that reads the v3 tables.
 - The tests check determinism, direction, epoch rotation, validation, isolation
-  between mailboxes, expiry, purge and the absence of identity columns.
+  between mailboxes, expiry, purge, the absence of identity columns, sealed
+  sender opacity, pinned identity, tampering and replay.
 - A mailbox id is a secret in practice: do not log it, put it in analytics, or
   expose it in a URL until layers 3 and 4 are in place.
 - Historical v2 pairs remain until the v2 sunset. Importing posts or pairing
   accounts does not rewrite those rows.
 
-## 7. Open questions
+## 8. Open questions
 
 1. Which shared secret does the client use for the first mailbox, given that v2
    uses libolm sessions and v3 must survive a device change?
@@ -173,7 +244,7 @@ POST /api/v3/tokens/issue                   (authenticated)
    the recovery story?
 6. What is the retention period for mailbox rows and backups?
 
-## 8. References
+## 9. References
 
 - v2 metadata limits: [`docs/e2e-protocol-v2.md`](./e2e-protocol-v2.md) §9 and
   §9.1.
@@ -181,4 +252,5 @@ POST /api/v3/tokens/issue                   (authenticated)
 - Migration: `src/lib/db/migrations.ts` (`migrateToV77`).
 - Derivation and storage: `src/lib/e2e-v3-mailbox.ts`,
   `src/lib/repo/v3-mailbox.ts`.
-- Tests: `tests/v3-mailbox.test.ts`.
+- Sealed sender: `src/lib/e2e-v3-format.ts`, `src/lib/e2e-v3-envelope.ts`.
+- Tests: `tests/v3-mailbox.test.ts`, `tests/v3-envelope.test.ts`.

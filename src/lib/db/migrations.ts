@@ -2450,7 +2450,6 @@ function migrateToV77(db: Db) {
       id TEXT PRIMARY KEY,
       mailbox_id TEXT NOT NULL REFERENCES v3_mailboxes(id) ON DELETE CASCADE,
       ciphertext BLOB NOT NULL,
-      iv BLOB NOT NULL,
       size INTEGER NOT NULL CHECK (size > 0 AND size <= 65536),
       created_at TEXT NOT NULL,
       expires_at TEXT NOT NULL
