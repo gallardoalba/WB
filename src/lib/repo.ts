@@ -37,4 +37,5 @@ export * from "./repo/stats";
 export * from "./repo/totp";
 export * from "./repo/totp-recovery";
 export * from "./repo/users";
+export * from "./repo/v3-mailbox";
 export * from "./repo/wants";

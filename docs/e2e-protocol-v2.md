@@ -499,6 +499,11 @@ to third parties (the mail provider, the push service, the journal) and to
 anyone reading a log. They do not remove the two tables above: an operator with
 access to the database still sees the pair. That is the honest limit of v2.
 
+The first v3 slice is now in the tree: migration v77 adds opaque mailbox
+storage and a client-side HKDF derivation, with no identity columns. It is
+behind `E2E_V3` and has no route or client yet; see
+[`e2e-protocol-v3.md`](./e2e-protocol-v3.md).
+
 ## 10. Migration
 
 0. While both protocols coexist, a client **tries v2 first**. If the peer has

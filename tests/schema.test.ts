@@ -66,6 +66,8 @@ const EXPECTED_TABLES = [
   "transparency_snapshots",
   "user_keys",
   "users",
+  "v3_mailbox_envelopes",
+  "v3_mailboxes",
   "works",
 ] as const;
 

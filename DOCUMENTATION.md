@@ -22,14 +22,14 @@ src/
     proxy.ts           CSP with nonce and security headers
   components/          server shell and interactive islands
   lib/
-    db/                connection, base schema (v2), migrations (v3–v76), seed
+    db/                connection, base schema (v2), migrations (v3–v77), seed
     repo/              SQL queries per domain; `repo.ts` only re-exports
     validation.ts      Zod schemas with translated messages
     secret-box.ts      reversible encryption with a key ring (TOTP)
     e2e.ts             end-to-end encryption (ECDH + HKDF + AES-GCM)
     e2e-v2*.ts         device identity, ratchet, key directory and safety numbers
     route.ts           route wrapper: session, body, quota, errors
-tests/                 998 unit and integration tests (135 files)
+tests/                 1004 unit and integration tests (136 files)
 e2e/                   67 browser tests in Chromium with Playwright (+ WebCrypto smoke in Firefox and WebKit)
 deploy/                systemd, nginx, environment template and guide
 ```
@@ -102,7 +102,7 @@ The API has 79 route files under `src/app/api`. `route()` (`src/lib/route.ts`) a
 - `appeals` keeps a snapshot of the sanction (reason, date and sanctioner), the appeal text and its review, including whether it was reviewed by the team or by an external reviewer and that person's name; a partial unique index allows only one open appeal per sanction.
 - Provenance: every copy created by closing an exchange keeps `from_listing_id` (where it came from) and `from_request_id` (which exchange; unique, so a retry cannot duplicate the copy). `getCopyJourney()` walks that chain and returns an **aggregate** journey — ordered cities, month and year, and accumulated kilometres — with no names or identifiers; a stop whose owner hides their city (v48) carries no city and does not add kilometres. `users.show_journey` (v56, on by default) lets the current owner hide the whole journey: it then returns nothing for everyone else and stays visible to them, marked as hidden.
 
-Migrations are versioned with `PRAGMA user_version` (currently v76). A new installation starts from `SCHEMA_V2` and its indexes and runs the 74 steps up to v76; existing ones climb the ladder in `src/lib/db/migrations.ts`, which keeps the data. Twenty-five of them matter for reading today's code:
+Migrations are versioned with `PRAGMA user_version` (currently v77). A new installation starts from `SCHEMA_V2` and its indexes and runs the 75 steps up to v77; existing ones climb the ladder in `src/lib/db/migrations.ts`, which keeps the data. Twenty-seven of them matter for reading today's code:
 
 - **v40** — One key slot per device and one encrypted envelope per key.
 - **v44** — When an exchange closes, the receiver gets a copy of their own.
@@ -129,6 +129,8 @@ Migrations are versioned with `PRAGMA user_version` (currently v76). A new insta
 - **v73** — The key directory becomes an append-only log (`key_directory_log`): snapshots are built from it, so a new root is an extension of the previous one and a consistency proof exists.
 - **v74** — The device leaf in the key directory includes the Ed25519 signing key, so the operator commitment binds both device keys; existing v73 leaves are followed by a new-format line.
 - **v75** — Claimed one-time keys leave a tombstone (`device_one_time_keys_used`), so a lost publication response cannot republish a key that was already handed out.
+- **v76** — Email changes wait for a confirmation link sent to the new address, and TOTP recovery codes are stored hashed and single-use.
+- **v77** — The first v3 storage layer: opaque mailboxes and envelopes with no `user_id`, sender, recipient or device columns; the feature flag is off.
 
 The detail of every step lives in that file and in its git history.
 
@@ -151,6 +153,7 @@ Messages within an exchange and direct messages are encrypted end to end (see **
 - Passwords with asynchronous `scrypt` and a unique salt, with the parameters stored in the hash itself (`scrypt$N,r,p$salt$hash`) so they can be raised later without locking anyone out; the previous format is still verified and rehashed at the next sign-in; sign-in always verifies a hash (against a decoy when the account does not exist), so response time does not reveal which addresses are registered.
 - Exchange and direct messages are end-to-end encrypted (ECDH P-256 + HKDF-SHA256 + AES-GCM). Each account publishes **one key per device slot** (the browser uses the `web` slot); the sender stores one envelope per recipient key, so several devices of the same account can read the same message. Only the first key of an account is published without confirmation (TOFU): as soon as any slot exists, both replacing a key and **adding a device** require the account password, and every change raises a security notification. The protocol, its threat model and the accepted limitations are in [`docs/e2e-protocol.md`](docs/e2e-protocol.md).
 - Protocol **v2** is implemented ([`docs/e2e-protocol-v2.md`](docs/e2e-protocol-v2.md)): identity **per device** instead of per platform slot, one-time keys handed out only once, and a Double Ratchet from libolm. It gives forward secrecy and authenticates the sender inside the session. First contact remains TOFU.
+- Protocol **v3** is a draft foundation ([`docs/e2e-protocol-v3.md`](docs/e2e-protocol-v3.md)): migration v77 adds opaque mailbox storage and a client-side HKDF derivation, with no identity columns and `E2E_V3` off. Tokens, sealed sender, anonymous transport and the client are not implemented yet, so v3 is not available to users.
 - Each device signs its bundle and every one-time key. The server verifies the signature before storing it and the client before opening a session. A claimed one-time key is recorded in `device_one_time_keys_used` (v75) and cannot be republished; an interrupted publication discards its unpublished batch.
 - Messages travel in per-device envelopes. The conversation is inside the ciphertext and the text is padded to 256-byte blocks, so moving an envelope to another thread makes decryption fail and the size only reveals a block bucket.
 - A valid `revoked:<date>` proof prunes the device on send. On receive, a pending message may still open with the existing session, but a pre-key cannot establish a new session with a revoked or omitted device.
@@ -255,7 +258,7 @@ The canonical template is `deploy/env.example`: every variable — the ones in t
 
 ## Tests and continuous integration
 
-`npm test` runs 998 unit and integration tests in 135 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 67 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
+`npm test` runs 1004 unit and integration tests in 136 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 67 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
 
 `npm run test:coverage` enforces minimum thresholds of 92 % lines, 80 % branches and 88 % functions. Two of the browser tests are guards rather than features: `e2e/accesibilidad.spec.ts` runs **axe** (WCAG 2.0/2.1 A and AA) on the home page, the catalogue, a copy page and the sign-in dialog and fails on `serious` or `critical` findings, and `e2e/rendimiento.spec.ts` checks that a catalogue visit stays under a **byte budget** and that no single image goes over 250 KB — the guard against covers going back to the 1.3 MB originals. The budget is measured against the production build, so it only runs in CI. Continuous integration (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, `test`, `test:coverage`, `build`, `npm audit --omit=dev`, the browser tests and a build of the Docker image, which is then scanned with Trivy: the job only fails on **critical vulnerabilities that have a fix**, because an advisory with no available patch cannot be solved at that moment but is still recorded.
 
@@ -325,7 +328,9 @@ APP_ENCRYPTION_KEY=<new> APP_ENCRYPTION_OLD_KEYS=<old> \
 - [`README.md`](README.md) — what the project is, its principles and how to run it.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — environment, quality commands, commit conventions and migration rules.
 - [`GOVERNANCE.md`](GOVERNANCE.md) — roles, moderation, sanctions and appeals.
-- [`docs/e2e-protocol.md`](docs/e2e-protocol.md) — messaging protocol, threat model and the accepted limitations (no forward secrecy, TOFU keys, no sender signatures).
+- [`docs/e2e-protocol.md`](docs/e2e-protocol.md) — v1 messaging protocol, threat model and the accepted limitations (no forward secrecy, TOFU keys, no sender signatures).
+- [`docs/e2e-protocol-v2.md`](docs/e2e-protocol-v2.md) — v2 protocol, its metadata limits and the migration from v1.
+- [`docs/e2e-protocol-v3.md`](docs/e2e-protocol-v3.md) — v3 draft: opaque mailboxes and the layers still missing before an endpoint exists.
 - [`SECURITY.md`](SECURITY.md) — how to report a vulnerability and self-hosting notes.
 - [`deploy/README.md`](deploy/README.md) — step-by-step deployment with systemd, nginx and TLS.
 - [`LICENSE`](LICENSE) — AGPL-3.0.

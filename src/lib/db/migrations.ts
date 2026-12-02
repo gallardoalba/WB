@@ -2428,6 +2428,44 @@ function migrateToV76(db: Db) {
   db.pragma("user_version = 76");
 }
 
+/**
+ * v77: buzones opacos del protocolo v3.
+ *
+ * El servidor guarda un identificador de buzón derivado por los clientes y
+ * sobres cifrados. No hay `user_id`, `sender_id`, `recipient_id` ni
+ * `device_id`: la relación entre dos cuentas no vive aquí. La autenticación de
+ * lectura y los tokens no forman parte de esta migración; las rutas v3 siguen
+ * detrás de `E2E_V3` y no se exponen todavía.
+ */
+function migrateToV77(db: Db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS v3_mailboxes (
+      id TEXT PRIMARY KEY CHECK (length(id) = 64),
+      epoch INTEGER NOT NULL CHECK (epoch >= 0),
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS v3_mailbox_envelopes (
+      id TEXT PRIMARY KEY,
+      mailbox_id TEXT NOT NULL REFERENCES v3_mailboxes(id) ON DELETE CASCADE,
+      ciphertext BLOB NOT NULL,
+      iv BLOB NOT NULL,
+      size INTEGER NOT NULL CHECK (size > 0 AND size <= 65536),
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS v3_mailbox_envelopes_mailbox
+      ON v3_mailbox_envelopes(mailbox_id, created_at, id);
+    CREATE INDEX IF NOT EXISTS v3_mailbox_envelopes_expiry
+      ON v3_mailbox_envelopes(expires_at);
+    CREATE INDEX IF NOT EXISTS v3_mailboxes_expiry
+      ON v3_mailboxes(expires_at);
+  `);
+  db.pragma("user_version = 77");
+}
+
 export function migrate(db: Db) {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
@@ -2573,6 +2611,7 @@ export function migrate(db: Db) {
   if (userVersion(db) < 74) migrateToV74(db);
   if (userVersion(db) < 75) migrateToV75(db);
   if (userVersion(db) < 76) migrateToV76(db);
+  if (userVersion(db) < 77) migrateToV77(db);
 
   backfillSearchKeys(db);
 }
