@@ -33,7 +33,14 @@ function warn(userId: string, change: PublishChange): void {
   };
   if (change === "keys") return;
   const texto = textos[change];
-  notify({ userId, type: "security", title: texto.title, body: texto.body, link: "/u/" + userId });
+  notify({
+    userId,
+    type: "security",
+    title: texto.title,
+    body: texto.body,
+    link: "/u/" + userId,
+    private: true,
+  });
 
   // Una identidad nueva invalida la clave que los pares tenían fijada: hay que
   // decirles que confirmen la huella antes de seguir enviando.
@@ -45,6 +52,7 @@ function warn(userId: string, change: PublishChange): void {
         title: "Cambio de clave de cifrado",
         body: "La persona con la que hablabas ha cambiado la clave de un dispositivo. Confirma la nueva huella antes de enviar mensajes.",
         link: "/u/" + userId,
+        private: true,
       });
     }
   }
@@ -79,8 +87,12 @@ export const PUT = route<typeof publishDeviceSchema, "user", { deviceId: string 
         "El directorio de claves no está firmado. Configura TRANSPARENCY_SIGNING_KEY antes de activar el cifrado v2.",
       );
     }
-    const { password, ...bundle } = body;
-    const { device, change } = await publishDevice(user.id, { deviceId, ...bundle }, { password });
+    const { password, code, ...bundle } = body;
+    const { device, change } = await publishDevice(
+      user.id,
+      { deviceId, ...bundle },
+      { password, code },
+    );
     warn(user.id, change);
     // Se comprueba siempre: una reposición normal no cambia la hoja, pero si
     // la instantánea aún no incluía el estado actual (por ejemplo, un alta
@@ -127,6 +139,7 @@ export const DELETE = route<undefined, "user", { deviceId: string }>(
         title: "Se ha retirado un dispositivo de cifrado",
         body: "Ese dispositivo ya no recibe claves nuevas. Si no has sido tú, cambia la contraseña.",
         link: "/u/" + user.id,
+        private: true,
       });
     }
     if (snapshotError) {

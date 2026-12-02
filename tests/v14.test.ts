@@ -100,6 +100,64 @@ test("restablecer un ejemplar devuelve el estado que tenía antes", () => {
   assert.equal(repo.getListing(listing.id, "usr_clara")?.status, "paused");
 });
 
+test("restaurar un ejemplar reservado no lo deja bloqueado sin intercambio", () => {
+  const listing = repo.createListing("usr_clara", {
+    title: "Libro reservado y moderado",
+    author: "Prueba",
+    category: "Humanidades",
+    condition: "Buen estado",
+    isbn: null,
+    city: "Stuttgart",
+    tags: [],
+  });
+  const request = repo.createRequest("usr_diego", listing.id);
+  repo.updateRequestStatus(request.id, "usr_clara", "accepted");
+  assert.equal(repo.getListing(listing.id, "usr_clara")?.status, "reserved");
+
+  repo.moderateTarget("usr_admin", {
+    action: "hide_listing",
+    targetType: "listing",
+    targetId: listing.id,
+  });
+  repo.moderateTarget("usr_admin", {
+    action: "restore_listing",
+    targetType: "listing",
+    targetId: listing.id,
+  });
+
+  // El intercambio se canceló al ocultarlo: el ejemplar debe volver disponible
+  // y su dueña poder gestionarlo.
+  assert.equal(repo.getListing(listing.id, "usr_clara")?.status, "available");
+  repo.setListingStatus("usr_clara", listing.id, "paused");
+  assert.equal(repo.getListing(listing.id, "usr_clara")?.status, "paused");
+});
+
+test("restaurar la moderación no republica un ejemplar retirado por su dueño", () => {
+  const listing = repo.createListing("usr_clara", {
+    title: "Libro retirado antes de moderar",
+    author: "Prueba",
+    category: "Humanidades",
+    condition: "Buen estado",
+    isbn: null,
+    city: "Stuttgart",
+    tags: [],
+  });
+  repo.removeListing("usr_clara", listing.id);
+
+  repo.moderateTarget("usr_admin", {
+    action: "hide_listing",
+    targetType: "listing",
+    targetId: listing.id,
+  });
+  repo.moderateTarget("usr_admin", {
+    action: "restore_listing",
+    targetType: "listing",
+    targetId: listing.id,
+  });
+
+  assert.equal(repo.getListing(listing.id, "usr_clara"), null, "sigue retirado");
+});
+
 test("la moderación cancela el intercambio aceptado y no se puede completar", () => {
   const listing = repo.createListing("usr_clara", {
     title: "Libro con intercambio y denuncia",

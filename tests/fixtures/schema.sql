@@ -30,6 +30,7 @@ index key_directory_log_slot :: CREATE INDEX key_directory_log_slot ON key_direc
 index key_snapshots_created :: CREATE INDEX key_snapshots_created ON key_snapshots(created_at)
 index listing_tags_tag :: CREATE INDEX listing_tags_tag ON listing_tags(tag, listing_id)
 index listings_book :: CREATE INDEX listings_book ON listings(book_id, status)
+index listings_city_status :: CREATE INDEX listings_city_status ON listings(city, status)
 index listings_from_request :: CREATE UNIQUE INDEX listings_from_request ON listings(from_request_id) WHERE from_request_id IS NOT NULL
 index listings_owner :: CREATE INDEX listings_owner ON listings(owner_id, status)
 index listings_search :: CREATE INDEX listings_search ON listings(search_key)
@@ -62,6 +63,7 @@ index throttle_lookup :: CREATE INDEX throttle_lookup ON throttle(bucket, thrott
 index totp_recovery_codes_user :: CREATE INDEX totp_recovery_codes_user ON totp_recovery_codes(user_id, used_at)
 index transparency_snapshots_created :: CREATE INDEX transparency_snapshots_created ON transparency_snapshots(created_at DESC)
 index user_keys_user :: CREATE INDEX user_keys_user ON user_keys(user_id)
+index users_city :: CREATE INDEX users_city ON users(city)
 table account_tokens :: CREATE TABLE account_tokens ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, purpose TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT NOT NULL )
 table admin_audit :: CREATE TABLE admin_audit ( id TEXT PRIMARY KEY, admin_id TEXT NOT NULL REFERENCES users(id), action TEXT NOT NULL, target_type TEXT NOT NULL, target_id TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL )
 table appeals :: CREATE TABLE appeals ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, audit_id TEXT NOT NULL, sanctioner_id TEXT, sanction_reason TEXT NOT NULL DEFAULT '', sanction_at TEXT, message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', reviewer_id TEXT REFERENCES users(id), resolution TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, resolved_at TEXT , reviewed_by_kind TEXT NOT NULL DEFAULT 'staff', reviewed_by_name TEXT)
@@ -71,7 +73,7 @@ table blocks :: CREATE TABLE blocks ( blocker_id TEXT NOT NULL REFERENCES users(
 table book_comment_likes :: CREATE TABLE book_comment_likes ( comment_id TEXT NOT NULL REFERENCES book_comments(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY (comment_id, user_id) )
 table book_comments :: CREATE TABLE book_comments ( id TEXT PRIMARY KEY, book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE, author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, parent_id TEXT REFERENCES book_comments(id) ON DELETE CASCADE, body TEXT NOT NULL, spoiler INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'visible', created_at TEXT NOT NULL )
 table book_wants :: CREATE TABLE book_wants ( user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE, created_at TEXT NOT NULL, last_notified_at TEXT, PRIMARY KEY (user_id, book_id) )
-table books :: CREATE TABLE books ( id TEXT PRIMARY KEY, title TEXT NOT NULL, title_key TEXT NOT NULL, author TEXT NOT NULL, isbn TEXT UNIQUE, category TEXT NOT NULL, cover_url TEXT, created_at TEXT NOT NULL , language TEXT NOT NULL DEFAULT 'No especificado', work_key TEXT, publisher TEXT, year TEXT, series TEXT, description TEXT, pages INTEGER, work_id TEXT REFERENCES works(id))
+table books :: CREATE TABLE books ( id TEXT PRIMARY KEY, title TEXT NOT NULL, title_key TEXT NOT NULL, author TEXT NOT NULL, isbn TEXT UNIQUE, category TEXT NOT NULL, cover_url TEXT, -- Quién dio de alta la obra: solo esa persona (o la administración) puede -- corregir la ficha y la portada, que se comparten entre todas las copias. created_by TEXT REFERENCES users(id), created_at TEXT NOT NULL , language TEXT NOT NULL DEFAULT 'No especificado', work_key TEXT, publisher TEXT, year TEXT, series TEXT, description TEXT, pages INTEGER, work_id TEXT REFERENCES works(id))
 table books_fts :: CREATE VIRTUAL TABLE books_fts USING fts5( title, author, content='books', content_rowid='rowid', tokenize='unicode61 remove_diacritics 2' )
 table books_fts_config :: CREATE TABLE 'books_fts_config'(k PRIMARY KEY, v) WITHOUT ROWID
 table books_fts_data :: CREATE TABLE 'books_fts_data'(id INTEGER PRIMARY KEY, block BLOB)

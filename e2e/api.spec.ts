@@ -74,18 +74,31 @@ test("las métricas piden administración y se publican también en formato Prom
   expect((await request.get("/api/metrics")).status()).toBe(403);
   expect((await request.get("/api/metrics?format=prometheus")).status()).toBe(403);
 
-  // La administración sí, en los dos formatos.
+  // La administración sí, en los dos formatos. En producción (CI) exige 2FA,
+  // y la cuenta demo no lo tiene: ahí se usa el token de operación.
   await request.post("/api/auth/login", {
     data: { email: "admin@wanderbibliothek.test", password: "demo1234" },
   });
 
-  const json = await request.get("/api/metrics");
+  const adminJson = await request.get("/api/metrics");
+  expect(adminJson.status()).toBe(process.env.CI ? 403 : 200);
+  if (process.env.CI) {
+    expect((await request.get("/api/metrics?format=prometheus")).status()).toBe(403);
+  }
+
+  // Con el token de operación no hace falta sesión ni 2FA.
+  const token = !process.env.PLAYWRIGHT_BASE_URL
+    ? { authorization: "Bearer token-e2e" }
+    : undefined;
+  if (!token) return;
+
+  const json = await request.get("/api/metrics", { headers: token });
   expect(json.status()).toBe(200);
   const body = await json.json();
   expect(body.scope).toBe("route()");
   expect(body.jobs.mail.pending).toBeGreaterThanOrEqual(0);
 
-  const texto = await request.get("/api/metrics?format=prometheus");
+  const texto = await request.get("/api/metrics?format=prometheus", { headers: token });
   expect(texto.status()).toBe(200);
   expect(texto.headers()["content-type"]).toContain("text/plain; version=0.0.4");
   const lineas = await texto.text();

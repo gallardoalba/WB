@@ -184,10 +184,18 @@ export function resolveAppeal(
   const db = getDb();
   const appeal = db
     .prepare(
-      `SELECT id, user_id, sanctioner_id, status FROM appeals WHERE id = ?`,
+      `SELECT id, user_id, audit_id, sanctioner_id, sanction_reason, status
+         FROM appeals WHERE id = ?`,
     )
     .get(appealId) as
-    | { id: string; user_id: string; sanctioner_id: string | null; status: AppealStatus }
+    | {
+        id: string;
+        user_id: string;
+        audit_id: string;
+        sanctioner_id: string | null;
+        sanction_reason: string;
+        status: AppealStatus;
+      }
     | undefined;
   if (!appeal) throw new ApiError(404, "La apelación no existe.");
   if (appeal.status !== "open") throw new ApiError(409, "La apelación ya está resuelta.");
@@ -224,13 +232,40 @@ export function resolveAppeal(
     if (claimed.changes !== 1) throw new ApiError(409, "La apelación ya está resuelta.");
 
     if (outcome === "upheld") {
-      liftSuspension(appeal.user_id);
-      notify({
-        userId: appeal.user_id,
-        type: "moderation",
-        title: "Tu cuenta vuelve a estar activa",
-        body: "Tu apelación se ha estimado y la suspensión se ha levantado.",
-      });
+      // Estimar una apelación antigua no puede levantar una sanción posterior:
+      // solo se toca la suspensión activa si sigue siendo la que se apeló.
+      const latest = db
+        .prepare(
+          `SELECT id FROM admin_audit
+            WHERE action = 'suspend_user' AND target_id = ?
+            ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+        )
+        .get(appeal.user_id) as { id: string } | undefined;
+      const current = db
+        .prepare("SELECT is_suspended, suspension_reason FROM users WHERE id = ?")
+        .get(appeal.user_id) as
+        | { is_suspended: number; suspension_reason: string | null }
+        | undefined;
+      const sameSanction = latest
+        ? latest.id === appeal.audit_id
+        : (current?.suspension_reason ?? "") === appeal.sanction_reason;
+
+      if (current?.is_suspended && sameSanction) {
+        liftSuspension(appeal.user_id);
+        notify({
+          userId: appeal.user_id,
+          type: "moderation",
+          title: "Tu cuenta vuelve a estar activa",
+          body: "Tu apelación se ha estimado y la suspensión se ha levantado.",
+        });
+      } else if (current?.is_suspended) {
+        notify({
+          userId: appeal.user_id,
+          type: "moderation",
+          title: "Apelación resuelta",
+          body: "La sanción que apelaste ya no es la vigente: tu cuenta mantiene la sanción actual.",
+        });
+      }
     }
 
     writeAudit(

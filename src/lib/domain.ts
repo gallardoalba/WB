@@ -421,6 +421,8 @@ export type DirectThreadView = {
   canMessage: boolean;
   reason: "ok" | "mutual" | "blocked" | "no-key";
   messages: DirectMessageView[];
+  /** Hay mensajes más antiguos que los de esta página. */
+  hasMore: boolean;
 };
 
 export type NotificationView = {

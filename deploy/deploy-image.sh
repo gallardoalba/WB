@@ -80,7 +80,7 @@ health_ok() {
 # ── Rollback ───────────────────────────────────────────────────────────────
 if [ "$ROLLBACK" -eq 1 ]; then
   [ -f "$PREVIOUS" ] || fail "no hay imagen anterior en $PREVIOUS"
-  log "Volver a la imagen anterior"
+  log "Volver a la imagen anterior (si la base ya se migró a una versión más nueva, restaura la copia previa al despliegue)"
   if [ "$DRY_RUN" -eq 1 ]; then
     grep -E '^WANDERBIBLIOTHEK_IMAGE=' "$PREVIOUS" || true
     exit 0

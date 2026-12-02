@@ -53,7 +53,15 @@ function authorKey(author: string): string {
 
 /** Clave derivada del título y la autoría, para cuando no hay obra externa. */
 export function workKeyFromTitle(title: string, author: string): string {
-  const payload = `${titleKey(title)}|${authorKey(author)}`;
+  const titlePart = titleKey(title);
+  const authorPart = authorKey(author);
+  // Si ni el título ni la autoría aportan letras o números (por ejemplo, un
+  // título formado solo por signos), no se usa una clave vacía que agruparía
+  // obras sin relación: se parte del texto original, que sí las distingue.
+  const payload =
+    titlePart || authorPart
+      ? `${titlePart}|${authorPart}`
+      : `${title.trim().toLowerCase()}|${author.trim().toLowerCase()}`;
   const digest = createHash("sha1").update(payload).digest("hex").slice(0, 16);
   return `t:${digest}`;
 }

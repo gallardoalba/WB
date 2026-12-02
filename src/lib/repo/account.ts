@@ -6,11 +6,24 @@ import { getReaderJourney } from "./journey";
 import { cancelExchangesForAccount } from "./requests";
 import { nowIso } from "./shared";
 import { getUserById } from "./users";
+import { pseudonymizeEmail } from "../throttle";
+import { removeUploadedCover } from "../covers";
 
 export function deleteAccount(userId: string): void {
   const db = getDb();
   const account = getUserById(userId);
+  const pendingEmail =
+    (
+      db.prepare("SELECT pending_email FROM users WHERE id = ?").get(userId) as
+        | { pending_email: string | null }
+        | undefined
+    )?.pending_email ?? null;
   const anonymousEmail = `deleted-${randomUUID()}@wanderbibliothek.invalid`;
+  // Obras de las que esta cuenta era titular: si no queda ninguna copia activa,
+  // la portada subida deja de tener sentido y se borra tras el commit.
+  const ownedBooks = db
+    .prepare("SELECT DISTINCT book_id FROM listings WHERE owner_id = ?")
+    .all(userId) as { book_id: string }[];
 
   db.transaction(() => {
     // El ejemplar no se borra (las solicitudes lo referencian), pero sus notas
@@ -20,9 +33,21 @@ export function deleteAccount(userId: string): void {
     // Cancelar sin más dejaría los ejemplares de la otra parte en `reserved`
     // para siempre; el helper reutiliza la misma transición que la UI.
     cancelExchangesForAccount(userId);
-    if (account?.email) {
-      // Los enlaces pendientes contienen tokens y el correo de la persona.
-      db.prepare("DELETE FROM jobs WHERE kind = 'mail' AND target = ?").run(account.email);
+    // Los enlaces pendientes contienen tokens y el correo de la persona. Hay
+    // que borrar también los dirigidos a una dirección nueva aún sin confirmar:
+    // de lo contrario la baja conservaría el correo pendiente en la cola.
+    for (const email of [account?.email, pendingEmail]) {
+      if (email) {
+        db.prepare("DELETE FROM jobs WHERE kind = 'mail' AND target = ?").run(email);
+        // Los limitadores guardan un pseudónimo diario del correo: se borra el
+        // del día para que la baja no deje ni ese rastro.
+        const key = pseudonymizeEmail(email);
+        db.prepare("DELETE FROM throttle WHERE throttle_key = ?").run(key);
+        db.prepare("DELETE FROM auth_attempts WHERE attempt_key IN (?, ?)").run(
+          key,
+          `${key}|totp`,
+        );
+      }
     }
     // La ciudad no sobrevive a la baja: junto con las fechas del historial que
     // sí se conserva, identifica a la persona en un pueblo. El nombre y el
@@ -30,6 +55,8 @@ export function deleteAccount(userId: string): void {
     db.prepare(
       `UPDATE users
           SET name = 'Cuenta eliminada', email = ?, bio = '', city = '', is_suspended = 1,
+              pending_email = NULL, email_verified_at = NULL, email_notifications = 0,
+              suspended_until = NULL, suspension_reason = NULL,
               password_hash = ?, public_key = NULL, public_key_id = NULL,
               totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL
         WHERE id = ?`,
@@ -42,6 +69,8 @@ export function deleteAccount(userId: string): void {
     // sentidos y marcas de lectura.
     db.prepare("DELETE FROM notifications WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM account_tokens WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM totp_recovery_codes WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM request_archives WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM availability_alerts WHERE user_id = ?").run(userId);
     // Los dispositivos suscritos a los avisos apuntan a esta cuenta: fuera.
     db.prepare("DELETE FROM push_subscriptions WHERE user_id = ?").run(userId);
@@ -120,6 +149,17 @@ export function deleteAccount(userId: string): void {
     db.prepare("DELETE FROM user_keys WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM public_key_history WHERE user_id = ?").run(userId);
   })();
+
+  // Fuera de la transacción: borrar ficheros no se puede deshacer. Solo se
+  // retira la portada si la obra ya no tiene ninguna copia publicada.
+  for (const { book_id } of ownedBooks) {
+    const stillListed = db
+      .prepare("SELECT 1 FROM listings WHERE book_id = ? AND status <> 'removed' LIMIT 1")
+      .get(book_id);
+    if (stillListed) continue;
+    removeUploadedCover(book_id);
+    db.prepare("UPDATE books SET cover_url = NULL WHERE id = ?").run(book_id);
+  }
 }
 
 function hashPlaceholder(): string {
@@ -175,19 +215,28 @@ export function exportAccountData(userId: string) {
   // dirigidos a sus propias claves; los de la otra parte no son suyos.
   const messageEnvelopes = db
     .prepare(
-      `SELECT e.message_id, e.key_id, e.ciphertext, e.iv
+      `SELECT e.message_id, e.key_id, e.ciphertext, e.iv, e.protocol, e.type
          FROM message_envelopes e
          JOIN messages m ON m.id = e.message_id
          JOIN requests r ON r.id = m.request_id
         WHERE (r.requester_id = ? OR r.owner_id = ?)
-          AND e.key_id IN (
-            SELECT key_id FROM user_keys WHERE user_id = ?
-            UNION SELECT key_id FROM public_key_history WHERE user_id = ?
-            UNION SELECT public_key_id FROM users WHERE id = ? AND public_key_id IS NOT NULL
+          AND (
+            e.key_id IN (
+              SELECT key_id FROM user_keys WHERE user_id = ?
+              UNION SELECT key_id FROM public_key_history WHERE user_id = ?
+              UNION SELECT public_key_id FROM users WHERE id = ? AND public_key_id IS NOT NULL
+            )
+            -- En v2 el sobre se indexa por el dispositivo destinatario, no por
+            -- una huella de user_keys: hay que incluir los del propio usuario
+            -- o la exportación perdería todos los mensajes cifrados nuevos.
+            OR (
+              e.protocol = 2
+              AND e.key_id IN (SELECT device_id FROM device_keys WHERE user_id = ?)
+            )
           )
         ORDER BY e.message_id`,
     )
-    .all(userId, userId, userId, userId, userId);
+    .all(userId, userId, userId, userId, userId, userId);
 
   const favorites = db
     .prepare(
@@ -335,18 +384,24 @@ export function exportAccountData(userId: string) {
 
   const directEnvelopes = db
     .prepare(
-      `SELECT e.message_id, e.key_id, e.ciphertext, e.iv
+      `SELECT e.message_id, e.key_id, e.ciphertext, e.iv, e.protocol, e.type
          FROM dm_message_envelopes e
          JOIN dm_messages m ON m.id = e.message_id
          JOIN dm_threads t ON t.id = m.thread_id
         WHERE (t.user_a = ? OR t.user_b = ?)
-          AND e.key_id IN (
-            SELECT key_id FROM user_keys WHERE user_id = ?
-            UNION SELECT key_id FROM public_key_history WHERE user_id = ?
-            UNION SELECT public_key_id FROM users WHERE id = ? AND public_key_id IS NOT NULL
+          AND (
+            e.key_id IN (
+              SELECT key_id FROM user_keys WHERE user_id = ?
+              UNION SELECT key_id FROM public_key_history WHERE user_id = ?
+              UNION SELECT public_key_id FROM users WHERE id = ? AND public_key_id IS NOT NULL
+            )
+            OR (
+              e.protocol = 2
+              AND e.key_id IN (SELECT device_id FROM device_keys WHERE user_id = ?)
+            )
           )`,
     )
-    .all(userId, userId, userId, userId, userId);
+    .all(userId, userId, userId, userId, userId, userId);
 
   // Una dirección pendiente de confirmar también está guardada: la exportación
   // la incluye (no llega a ser la del perfil, así que no va dentro de `user`).

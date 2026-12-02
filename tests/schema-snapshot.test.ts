@@ -45,7 +45,9 @@ test("cada escalón definido se ejecuta en migrate()", () => {
     Number(match[1]),
   );
   const called = [
-    ...source.matchAll(/if \(userVersion\(db\) < (\d+)\) migrateToV(\d+)\(db\);/g),
+    ...source.matchAll(
+      /if \(userVersion\(db\) < (\d+)\) db\.transaction\(\(\) => migrateToV(\d+)\(db\)\)\(\);/g,
+    ),
   ].map((match) => {
     assert.equal(match[1], match[2], `el pasillo compara v${match[1]} y ejecuta v${match[2]}`);
     return Number(match[2]);

@@ -57,7 +57,7 @@ export function getStats(): StatsView {
     cities: one(
       `SELECT COUNT(DISTINCT l.city) AS value FROM listings l
        JOIN users u ON u.id = l.owner_id
-       WHERE l.status <> 'removed' AND u.is_suspended = 0`,
+       WHERE l.status = 'available' AND u.is_suspended = 0`,
     ),
     // Cuántos títulos distintos hay en circulación: «5 libros» dice menos que
     // «5 ejemplares de 4 títulos».

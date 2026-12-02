@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cachedIsbnMetadata, fetchIsbnMetadata } from "../src/lib/isbn-metadata.ts";
+import { cachedIsbnMetadata, fetchIsbnMetadata, safeWorkId } from "../src/lib/isbn-metadata.ts";
 
 type Llamada = { url: string };
 
@@ -223,4 +223,13 @@ test("un registro MARC sin campos útiles se trata como «sin datos»", async ()
       assert.equal(await fetchIsbnMetadata(isbn, tagsFor), null);
     },
   );
+});
+
+test("solo se acepta una clave de obra canónica de Open Library", () => {
+  assert.equal(safeWorkId("/works/OL123W"), "/works/OL123W");
+  assert.equal(safeWorkId("OL123W"), null);
+  assert.equal(safeWorkId("/works/OL123W@evil.example"), null);
+  assert.equal(safeWorkId("/authors/OL123A"), null);
+  assert.equal(safeWorkId("https://evil.example/works/OL123W"), null);
+  assert.equal(safeWorkId(null), null);
 });

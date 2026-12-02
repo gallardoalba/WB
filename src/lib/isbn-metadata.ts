@@ -21,6 +21,16 @@ import { BOOK_LANGUAGES } from "./domain";
  * Las peticiones las hace el servidor: el navegador no habla con terceros.
  */
 
+/**
+ * Acepta solo una clave de obra de Open Library con la forma canónica
+ * (`/works/OL123W`). Cualquier otro valor se descarta antes de concatenarlo en
+ * una URL, para que una respuesta upstream comprometida no pueda desviar la
+ * petición.
+ */
+export function safeWorkId(value: string | null): string | null {
+  return value && /^\/works\/OL\d+W$/.test(value) ? value : null;
+}
+
 export type IsbnMetadata = {
   title: string;
   authors: string[];
@@ -552,6 +562,9 @@ async function fromOpenLibrary(isbn: string): Promise<PartialMetadata | null> {
   // La sinopsis casi nunca está en la edición: vive en la obra, así que se pide
   // una consulta más **solo** cuando hace falta y se conoce la obra. Si tampoco
   // la hay, la ficha sale sin sinopsis.
+  // El `workId` viene de la respuesta de Open Library: se exige la forma
+  // exacta de una obra (`/works/OL123W`) antes de concatenarlo en una URL.
+  workId = safeWorkId(workId);
   if (!description && workId) {
     const work = await fetchText(`https://openlibrary.org${workId}.json`, "application/json");
     if (work) {

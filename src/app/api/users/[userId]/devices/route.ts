@@ -1,5 +1,6 @@
 import { json } from "@/lib/api";
-import { listDevices } from "@/lib/repo";
+import { ApiError } from "@/lib/errors";
+import { canExchangeKeys, listDevices } from "@/lib/repo";
 import { route } from "@/lib/route";
 
 /**
@@ -13,13 +14,19 @@ import { route } from "@/lib/route";
  */
 export const GET = route<undefined, "user", { userId: string }>(
   { limit: { bucket: "device:list", limit: 120, windowMs: 60 * 60 * 1000 } },
-  ({ params }) =>
-    json({
+  ({ user, params }) => {
+    // No es un directorio abierto: solo la propia cuenta, quien podría
+    // escribirle o quien tiene un intercambio con ella necesita sus dispositivos.
+    if (params.userId !== user.id && !canExchangeKeys(user.id, params.userId)) {
+      throw new ApiError(404, "Esa cuenta no existe.");
+    }
+    return json({
       devices: listDevices(params.userId).map((device) => ({
         deviceId: device.deviceId,
         identityKey: device.identityKey,
         signingKey: device.signingKey,
         bundleSignature: device.bundleSignature,
       })),
-    }),
+    });
+  },
 );

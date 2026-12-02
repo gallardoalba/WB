@@ -524,7 +524,7 @@ export function setPublicKey(
 export async function changePublicKey(
   userId: string,
   jwk: JsonWebKey,
-  options: { password?: string; platform?: KeyPlatform } = {},
+  options: { password?: string; platform?: KeyPlatform; code?: string } = {},
 ): Promise<PublicKeyRecord & { previousKeyId: string | null; changed: boolean }> {
   const platform = options.platform ?? "web";
   const keyId = keyIdFromJwk(jwk);
@@ -560,6 +560,25 @@ export async function changePublicKey(
     const valid = row ? await verifyPassword(options.password, row.password_hash) : false;
     if (!valid) {
       throw new ApiError(403, "La contraseña no es correcta.");
+    }
+  }
+
+  // El segundo factor protege la confidencialidad futura: con una sesión
+  // robada y la contraseña, inscribir una clave del atacante permitiría leer
+  // los mensajes que se cifren a partir de ahí. Se comprueba después de la
+  // contraseña para no gastar un código válido en un intento con contraseña
+  // incorrecta.
+  const { getTotpState, verifySecondFactor } = await import("./totp");
+  if (getTotpState(userId).enabled) {
+    if (!options.code) {
+      throw new ApiError(
+        428,
+        "Confirma el código de verificación en dos pasos para cambiar la clave de cifrado.",
+        { details: { totpRequired: true } },
+      );
+    }
+    if (!verifySecondFactor(userId, options.code)) {
+      throw new ApiError(403, "El código de verificación no es válido o ha caducado.");
     }
   }
 

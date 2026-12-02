@@ -32,6 +32,23 @@ test("matchesQuery con consulta vacía devuelve true", () => {
   assert.equal(matchesQuery("Cualquier libro", "   "), true);
 });
 
+test("normalizeText conserva alfabetos no latinos", () => {
+  assert.equal(normalizeText("战争与和平"), "战争与和平");
+  // La NFD descompone la hamza y los acentos: se quitan las marcas y quedan
+  // las letras, que es lo que hace que la búsqueda coincida con o sin ellas.
+  assert.equal(normalizeText("مئة عام من العزلة"), "مية عام من العزلة");
+  assert.equal(normalizeText("Преступление и наказание"), "преступление и наказание");
+  assert.equal(normalizeText("Ο Δράκος"), "ο δρακος");
+  // Sigue quitando diacríticos latinos y signos.
+  assert.equal(normalizeText("  Ça, déjà  "), "ca deja");
+});
+
+test("matchesQuery funciona con consultas no latinas", () => {
+  assert.equal(matchesQuery("战争与和平", "战争"), true);
+  assert.equal(matchesQuery("战争与和平", "安娜"), false);
+  assert.equal(matchesQuery("مئة عام من العزلة", "العزلة"), true);
+});
+
 test("initialsOf usa como máximo dos iniciales", () => {
   assert.equal(initialsOf("Ana María López"), "AM");
   assert.equal(initialsOf("clara"), "C");

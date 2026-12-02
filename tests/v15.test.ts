@@ -88,3 +88,39 @@ test("activar, verificar y desactivar la verificación en dos pasos", () => {
 test("no se puede activar sin generar el secreto", () => {
   assert.throws(() => repo.enableTotp("usr_diego", "123456"), /Genera primero/);
 });
+
+test("cambiar la clave de cifrado exige el segundo factor si está activo", async () => {
+  const { hashPasswordSync } = await import("../src/lib/password.ts");
+  const user = repo.createUser({
+    name: "Claves Dos Pasos",
+    email: "claves-dos-pasos@wanderbibliothek.test",
+    passwordHash: hashPasswordSync("clave-larga-123"),
+    city: "Stuttgart",
+  });
+  const jwk = (seed: string) => ({
+    kty: "EC" as const,
+    crv: "P-256" as const,
+    x: seed.repeat(43).slice(0, 43),
+    y: seed.repeat(43).slice(0, 43).replace(/a/g, "b").slice(0, 43),
+  });
+
+  await repo.changePublicKey(user.id, jwk("a"));
+  const setup = repo.startTotpSetup(user.id);
+  repo.enableTotp(user.id, totp.totpCode(setup.secret, totp.totpStep()));
+
+  await assert.rejects(
+    () => repo.changePublicKey(user.id, jwk("b"), { password: "clave-larga-123" }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "status" in error &&
+      (error as { status: number }).status === 428 &&
+      (error as { details?: { totpRequired?: boolean } }).details?.totpRequired === true,
+  );
+
+  const code = totp.totpCode(setup.secret, totp.totpStep() + 1);
+  const changed = await repo.changePublicKey(user.id, jwk("b"), {
+    password: "clave-larga-123",
+    code,
+  });
+  assert.equal(changed.changed, true);
+});

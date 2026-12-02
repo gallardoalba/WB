@@ -1,5 +1,6 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { getDb } from "../db";
+import { deriveSecretKey, deriveSecretKeys } from "../secret-box";
 import { base32Encode } from "../totp";
 import { nowIso } from "./shared";
 
@@ -17,22 +18,42 @@ import { nowIso } from "./shared";
  */
 
 export const RECOVERY_CODE_COUNT = 10;
-/** Diez caracteres del alfabeto base32: 50 bits de entropía por código. */
-const CODE_LENGTH = 10;
+/** Dieciséis caracteres base32: 80 bits de entropía por código. */
+const CODE_LENGTH = 16;
+/** Los códigos anteriores medían diez caracteres; siguen valiendo hasta regenerar. */
+const LEGACY_CODE_LENGTH = 10;
 
 /**
  * Hash del código.
  *
  * No incluye el identificador de la cuenta: la consulta ya filtra por
- * `user_id`, así que un código de otra persona no puede valer aquí, y con 50
- * bits de entropía (10 caracteres de base32) una tabla precalculada es
- * inviable. Codificar el identificador en el digest hacía que el análisis
- * estático leyera esto como un «hash de contraseña con poco esfuerzo», cuando
- * lo que se guarda no es una contraseña sino un testigo aleatorio de un solo
- * uso.
+ * `user_id`, así que un código de otra persona no puede valer aquí. Se usa
+ * HMAC con una subclave de la instancia (pepper) cuando hay
+ * `APP_ENCRYPTION_KEY`; sin ella, se mantiene SHA-256 para los códigos
+ * heredados. Lo que se guarda no es una contraseña sino un testigo aleatorio
+ * de un solo uso.
  */
 function hashCode(code: string): string {
-  return createHash("sha256").update(code).digest("hex");
+  const pepper = deriveSecretKey("totp-recovery-codes");
+  return pepper
+    ? createHmac("sha256", pepper).update(code).digest("hex")
+    : createHash("sha256").update(code).digest("hex");
+}
+
+/**
+ * Hashes que pueden corresponder a un código: el actual (HMAC con el pepper de
+ * la instancia) y el SHA-256 de las versiones anteriores, para que los códigos
+ * ya entregados sigan funcionando hasta que se regeneren.
+ */
+function hashCandidates(code: string): string[] {
+  const peppers = deriveSecretKeys("totp-recovery-codes");
+  return [
+    ...new Set([
+      hashCode(code),
+      ...peppers.map((pepper) => createHmac("sha256", pepper).update(code).digest("hex")),
+      createHash("sha256").update(code).digest("hex"),
+    ]),
+  ];
 }
 
 /**
@@ -96,14 +117,16 @@ export function countRecoveryCodes(userId: string): number {
  */
 export function verifyRecoveryCode(userId: string, raw: string): boolean {
   const normalized = normalizeRecoveryCode(raw);
-  if (normalized.length !== CODE_LENGTH) return false;
+  if (normalized.length !== CODE_LENGTH && normalized.length !== LEGACY_CODE_LENGTH) return false;
+  const hashes = hashCandidates(normalized);
+  const marks = hashes.map(() => "?").join(", ");
   const { changes } = getDb()
     .prepare(
       `UPDATE totp_recovery_codes
           SET used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-        WHERE user_id = ? AND code_hash = ? AND used_at IS NULL`,
+        WHERE user_id = ? AND code_hash IN (${marks}) AND used_at IS NULL`,
     )
-    .run(userId, hashCode(normalized));
+    .run(userId, ...hashes);
   return changes === 1;
 }
 

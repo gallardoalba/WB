@@ -14,4 +14,28 @@ export async function register() {
 
   const { assertEnv } = await import("./lib/env-check");
   assertEnv();
+  // Migrar durante el arranque, no en la primera petición: así el healthcheck
+  // no compite con una migración larga y una base más nueva falla en seguida.
+  const { getDb } = await import("./lib/db");
+  getDb();
 }
+
+/**
+ * Errores de servidor no capturados por el envoltorio de rutas: render de
+ * páginas, componentes de servidor, SSE y tareas. Se mandan al mismo sistema
+ * de alertas que los errores de API, con la ruta ya privacy-safe del contexto.
+ */
+export const onRequestError = async (
+  error: unknown,
+  request: { path: string; method: string },
+  context: { routePath?: string; routeType?: string },
+): Promise<void> => {
+  const { privacySafePath, reportError } = await import("./lib/observability");
+  reportError(error, {
+    source: "request",
+    path: privacySafePath(request.path),
+    method: request.method,
+    routePath: context.routePath,
+    routeType: context.routeType,
+  });
+};

@@ -380,3 +380,10 @@ test("la v65 retira los grupos de lectura y sus datos", () => {
   assert.deepEqual(avisos, ["ntf_listing"], "el aviso que enlazaba al club se va; el del intercambio, no");
   db.close();
 });
+
+test("una base más nueva que el código se rechaza en vez de leerse a medias", () => {
+  const db = new Database(":memory:");
+  db.pragma(`user_version = ${SCHEMA_VERSION + 1}`);
+  assert.throws(() => migrate(db), /más nueva que la que entiende este código/);
+  assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION + 1, "no se toca");
+});

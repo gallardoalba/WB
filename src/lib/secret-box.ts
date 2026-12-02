@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { ApiError } from "./errors";
 
 /**
@@ -97,6 +97,30 @@ function keyRing(): Ring | null {
 /** Solo para pruebas: olvida el anillo cacheado tras cambiar el entorno. */
 export function resetSecretBoxCache(): void {
   cachedRing = null;
+}
+
+/**
+ * Deriva una subclave de la clave de aplicación para un uso concreto (por
+ * ejemplo, el pepper de los códigos de recuperación). Devuelve `null` si no hay
+ * clave configurada, para que el llamador pueda decidir su respaldo de
+ * desarrollo.
+ */
+export function deriveSecretKey(label: string): Buffer | null {
+  const ring = keyRing();
+  if (!ring) return null;
+  return createHmac("sha256", ring.active).update(`wanderbibliothek:${label}`).digest();
+}
+
+/**
+ * Subclaves activa y antiguas para verificar datos hasheados con un pepper.
+ * Al rotar `APP_ENCRYPTION_KEY`, los códigos ya emitidos siguen valiendo.
+ */
+export function deriveSecretKeys(label: string): Buffer[] {
+  const ring = keyRing();
+  if (!ring) return [];
+  return [ring.active, ...ring.old.values()].map((key) =>
+    createHmac("sha256", key).update(`wanderbibliothek:${label}`).digest(),
+  );
 }
 
 export function encryptSecret(plain: string, context = ""): string {

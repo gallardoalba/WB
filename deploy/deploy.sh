@@ -160,7 +160,7 @@ if [ "$DO_ROLLBACK" -eq 1 ]; then
     fail "no hay otra release en $RELEASES_DIR"
     exit 1
   fi
-  step "Volver a $(basename "$target")"
+  step "Volver a $(basename "$target") (si la base ya se migró a una versión más nueva, restaura la copia previa al despliegue)"
   activate "$target"
   if [ "$DRY_RUN" -eq 0 ] && health_ok "$HEALTH_TRIES"; then
     ok "servicio sano en la versión anterior"

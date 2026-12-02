@@ -200,7 +200,7 @@ export function seed(db: Db) {
     }
 
     const insertBook = db.prepare(
-      "INSERT INTO books (id, title, title_key, author, isbn, category, language, cover_url, work_key, work_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO books (id, title, title_key, author, isbn, category, language, cover_url, work_key, work_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     );
     const insertListing = db.prepare(
       `INSERT INTO listings (id, book_id, owner_id, condition, city, distance_km, status, search_key, created_at)
@@ -228,6 +228,7 @@ export function seed(db: Db) {
         null,
         workKey,
         workId,
+        book.ownerId,
         createdAt,
       );
       insertListing.run(

@@ -94,15 +94,27 @@ export function setFollow(
         .run(followerId, followedId, nowIso());
       created = result.changes > 0;
       if (created) {
-        const author = getUserById(followerId);
-        notify({
-          userId: followedId,
-          type: "follow",
-          title: `${author?.signAs === "community" ? "Comunidad" : (author?.name ?? "Alguien")} empezó a seguirte`,
-          body: "Verás sus novedades en la pestaña «Siguiendo» de la comunidad.",
-          link: `/u/${followerId}`,
-          private: true,
-        });
+        // Alternar seguir/dejar de seguir no puede convertirse en una máquina
+        // de avisos: como mucho uno por persona y día.
+        const recent = db
+          .prepare(
+            `SELECT 1 FROM notifications
+              WHERE user_id = ? AND type = 'follow' AND link = ?
+                AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')
+              LIMIT 1`,
+          )
+          .get(followedId, `/u/${followerId}`);
+        if (!recent) {
+          const author = getUserById(followerId);
+          notify({
+            userId: followedId,
+            type: "follow",
+            title: `${author?.signAs === "community" ? "Comunidad" : (author?.name ?? "Alguien")} empezó a seguirte`,
+            body: "Verás sus novedades en la pestaña «Siguiendo» de la comunidad.",
+            link: `/u/${followerId}`,
+            private: true,
+          });
+        }
       }
     } else {
       db.prepare("DELETE FROM follows WHERE follower_id = ? AND followed_id = ?").run(

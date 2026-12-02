@@ -192,7 +192,7 @@ function hasAnyIdentity(userId: string, db: Db): boolean {
 export async function publishDevice(
   userId: string,
   input: PublishDeviceInput,
-  options: { password?: string } = {},
+  options: { password?: string; code?: string } = {},
   db: Db = getDb(),
 ): Promise<PublishDeviceResult> {
   assertSigned(input);
@@ -211,6 +211,26 @@ export async function publishDevice(
     await assertPassword(userId, options.password, change, db);
   }
 
+  // Con 2FA activo, añadir/rotar/reactivar un dispositivo exige también el
+  // segundo factor. Reponer claves de un solo uso (`keys`) es rutinario y no
+  // da acceso a mensajes, así que no lo pide.
+  const { getTotpState, verifySecondFactor } = await import("./totp");
+  const totpEnabled = getTotpState(userId).enabled;
+  let totpVerified = !totpEnabled;
+  if (change !== "keys" && totpEnabled) {
+    if (!options.code) {
+      throw new ApiError(
+        428,
+        "Confirma el código de verificación en dos pasos para cambiar el dispositivo de cifrado.",
+        { details: { totpRequired: true } },
+      );
+    }
+    if (!verifySecondFactor(userId, options.code)) {
+      throw new ApiError(403, "El código de verificación no es válido o ha caducado.");
+    }
+    totpVerified = true;
+  }
+
   const now = new Date().toISOString();
   let appliedChange = change;
   db.transaction(() => {
@@ -224,6 +244,12 @@ export async function publishDevice(
     const currentChange = classifyChange(current, input, hasAnyIdentity(userId, db));
     appliedChange = currentChange;
     if (requiresPassword(currentChange) && !passwordChecked) {
+      throw new ApiError(
+        409,
+        "El dispositivo cambió mientras se publicaba la clave. Vuelve a intentarlo.",
+      );
+    }
+    if (currentChange !== "keys" && !totpVerified) {
       throw new ApiError(
         409,
         "El dispositivo cambió mientras se publicaba la clave. Vuelve a intentarlo.",

@@ -69,6 +69,10 @@ export function AccountSettings({
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
+  /** Código 2FA compartido por las acciones sensibles de esta página. */
+  const [accountCode, setAccountCode] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [privacy, setPrivacy] = useState({
     profileVisibility: user.profileVisibility,
     cityPrecision: user.cityPrecision,
@@ -642,10 +646,11 @@ export function AccountSettings({
     try {
       await api("/api/account/password", {
         method: "PATCH",
-        body: { currentPassword, newPassword },
+        body: { currentPassword, newPassword, code: accountCode },
       });
       setCurrentPassword("");
       setNewPassword("");
+      setAccountCode("");
       setAccountMsg(t("Contraseña actualizada. Se cerraron las demás sesiones."));
     } catch (caught) {
       setAccountError(caught instanceof Error ? caught.message : t("No se pudo cambiar la contraseña."));
@@ -654,12 +659,39 @@ export function AccountSettings({
     }
   }
 
+  async function downloadExport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setExportBusy(true);
+    setExportError("");
+    try {
+      const data = await api<unknown>("/api/account/export", {
+        method: "POST",
+        body: { code: accountCode },
+      });
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `wanderbibliothek-${user.id}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setAccountCode("");
+    } catch (caught) {
+      setExportError(caught instanceof Error ? caught.message : t("No se pudieron descargar tus datos."));
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   async function removeAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusyAccount(true);
     setAccountError("");
     try {
-      await api("/api/account/delete", { method: "POST", body: { password: deletePassword } });
+      await api("/api/account/delete", {
+        method: "POST",
+        body: { password: deletePassword, code: accountCode },
+      });
       router.replace(localePath(locale, "/"));
       router.refresh();
     } catch (caught) {
@@ -824,6 +856,19 @@ export function AccountSettings({
               onChange={(event) => setNewPassword(event.target.value)}
               required
             />
+            {totp?.enabled && (
+              <>
+                <label htmlFor="password-code">{t("Código de verificación o de recuperación")}</label>
+                <input
+                  id="password-code"
+                  type="text"
+                  autoComplete="one-time-code"
+                  value={accountCode}
+                  onChange={(event) => setAccountCode(event.target.value)}
+                  required
+                />
+              </>
+            )}
             <button className="primary-button small" type="submit" disabled={busyAccount}>
               {t("Guardar contraseña")}
             </button>
@@ -1464,9 +1509,30 @@ export function AccountSettings({
           <p className="form-hint">
             {t("Descarga un archivo JSON con los datos de tu cuenta.")}
           </p>
-          <a className="secondary-button small" href="/api/account/export" download>
-            <Download size={14} /> {t("Descargar mis datos")}
-          </a>
+          <form onSubmit={downloadExport}>
+            {totp?.enabled && (
+              <>
+                <label htmlFor="export-code">{t("Código de verificación o de recuperación")}</label>
+                <input
+                  id="export-code"
+                  type="text"
+                  autoComplete="one-time-code"
+                  value={accountCode}
+                  onChange={(event) => setAccountCode(event.target.value)}
+                  required
+                />
+              </>
+            )}
+            {exportError && (
+              <p className="form-error" role="alert">
+                {exportError}
+              </p>
+            )}
+            <button className="secondary-button small" type="submit" disabled={exportBusy}>
+              <Download size={14} />{" "}
+              {exportBusy ? t("Descargando…") : t("Descargar mis datos")}
+            </button>
+          </form>
 
           <div className="danger-zone">
             <h3>{t("Eliminar cuenta")}</h3>
@@ -1482,6 +1548,19 @@ export function AccountSettings({
                 onChange={(event) => setDeletePassword(event.target.value)}
                 required
               />
+              {totp?.enabled && (
+                <>
+                  <label htmlFor="delete-code">{t("Código de verificación o de recuperación")}</label>
+                  <input
+                    id="delete-code"
+                    type="text"
+                    autoComplete="one-time-code"
+                    value={accountCode}
+                    onChange={(event) => setAccountCode(event.target.value)}
+                    required
+                  />
+                </>
+              )}
               <button className="secondary-button small danger" type="submit" disabled={busyAccount}>
                 {t("Eliminar mi cuenta")}
               </button>

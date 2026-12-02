@@ -5,6 +5,8 @@ After=wanderbibliothek.service
 
 [Service]
 Type=oneshot
+# 50 correos con timeout de 5 s pueden superar el minuto y medio por defecto.
+TimeoutStartSec=600
 User=wanderbibliothek
 Group=wanderbibliothek
 EnvironmentFile=/etc/wanderbibliothek/env

@@ -20,12 +20,13 @@ export default defineConfig({
   timeout: process.env.CI ? 45_000 : 30_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
-  // Una sola instancia en CI: cada contexto de navegador tiene su propia clave
-  // E2E y la publica en la ranura `web` de la cuenta. Con dos workers, otra
-  // prueba que entre con la misma cuenta publica la suya entre medias, el
+  // Una sola instancia siempre: cada contexto de navegador tiene su propia
+  // clave E2E y la publica en la ranura `web` de la cuenta. Con dos workers,
+  // otra prueba que entre con la misma cuenta publica la suya entre medias, el
   // diálogo pasa a «este navegador tiene otra clave» y el envío queda
-  // deshabilitado (`e2e/direct.spec.ts` agotaba los 120 s).
-  workers: process.env.CI ? 1 : undefined,
+  // deshabilitado (la suite de mensajería agotaba los 120 s). En serie tarda
+  // menos que con reintentos y es reproducible.
+  workers: 1,
   reporter: process.env.CI ? "github" : "list",
   use: {
     // Next dev bloquea HMR para orígenes distintos de su host de arranque.
@@ -81,6 +82,9 @@ export default defineConfig({
         env: {
           SEED_DEMO: "1",
           NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
+          // Token de operación para probar `/api/metrics` sin depender de una
+          // sesión de administración con 2FA. Es de pruebas, no un secreto.
+          MAINTENANCE_TOKEN: "token-e2e",
           // Clave de 32 bytes para cifrar el secreto TOTP. Sin ella, activar la
           // verificación en dos pasos responde 500 (es justo lo que protege
           // `checkEnv()` en producción). Es una clave de pruebas, no un secreto.

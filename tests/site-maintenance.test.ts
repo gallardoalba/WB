@@ -108,10 +108,13 @@ test("el mantenimiento devuelve un informe con recuentos y se puede repetir", as
       "INSERT INTO throttle (bucket, throttle_key, created_at) VALUES ('device:claim:caller-target', 'usr_ana:usr_clara:dev_1', strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
     )
     .run();
-  // La tabla de intentos guardaba `cuenta|IP`; tampoco debe sobrevivir.
+  // La tabla de intentos guardaba `cuenta|IP`; tampoco debe sobrevivir. El
+  // contador vigente del segundo factor (`cuenta|totp`) sí se conserva.
   getDb()
     .prepare(
-      "INSERT INTO auth_attempts (attempt_key, created_at) VALUES ('hash_cuenta|203.0.113.7', strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+      `INSERT INTO auth_attempts (attempt_key, created_at) VALUES
+         ('hash_cuenta|203.0.113.7', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+         ('hash_cuenta|totp', strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
     )
     .run();
 
@@ -125,9 +128,13 @@ test("el mantenimiento devuelve un informe con recuentos y se puede repetir", as
     .get() as { n: number };
   assert.equal(pareja.n, 0, "la cuota antigua no puede sobrevivir al mantenimiento");
   const intento = getDb()
-    .prepare("SELECT COUNT(*) AS n FROM auth_attempts WHERE instr(attempt_key, '|') > 0")
+    .prepare("SELECT COUNT(*) AS n FROM auth_attempts WHERE attempt_key = 'hash_cuenta|203.0.113.7'")
     .get() as { n: number };
   assert.equal(intento.n, 0, "la clave cuenta|IP antigua no puede sobrevivir");
+  const totpIntento = getDb()
+    .prepare("SELECT COUNT(*) AS n FROM auth_attempts WHERE attempt_key = 'hash_cuenta|totp'")
+    .get() as { n: number };
+  assert.equal(totpIntento.n, 1, "el contador del segundo factor se conserva");
   assert.equal(typeof repo.runMaintenance(), "object", "dos pasadas seguidas no rompen nada");
 });
 

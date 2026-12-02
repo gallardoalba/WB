@@ -5,6 +5,7 @@ import { bearerToken, safeEqual } from "@/lib/ops-auth";
 import { processOutbox, purgeOutbox } from "@/lib/outbox";
 import { runMaintenance } from "@/lib/repo";
 import { hit } from "@/lib/throttle";
+import { reportError } from "@/lib/observability";
 import { ensureDailyKeySnapshot, ensureDailySnapshot } from "@/lib/transparency";
 import { route } from "@/lib/route";
 
@@ -21,14 +22,12 @@ export const POST = route<undefined, "none">(
     const token = process.env.MAINTENANCE_TOKEN;
     if (!token) throw new ApiError(404, "No encontrado.");
 
-    if (!safeEqual(bearerToken(request), token)) throw new ApiError(401, "Token no válido.");
-
-    // El timer dispara cada 15 minutos (4 pasadas por hora). El tope anterior
-    // era 6/h y se agotaba en cuanto un despliegue o una prueba manual llamaba
-    // al endpoint: la pasada se perdía con un 429 y la unidad quedaba `failed`
-    // sin que nada estuviera roto. 20/h deja margen para cinco veces el ritmo
-    // normal y sigue impidiendo que el endpoint sea un amplificador.
+    // La cuota se cuenta antes de comparar el token: si alguien prueba claves
+    // a ciegas, esos intentos también consumen ventana. El timer dispara cada
+    // 15 minutos; 20/h deja margen para cinco veces el ritmo normal.
     hit({ bucket: "cron:maintenance", key: "all", limit: 20, windowMs: 60 * 60 * 1000 });
+
+    if (!safeEqual(bearerToken(request), token)) throw new ApiError(401, "Token no válido.");
 
     // Cada tarea va aislada: un fallo en una (base bloqueada un instante, un
     // proveedor que devuelve algo inesperado) no puede impedir que se ejecuten
@@ -39,7 +38,7 @@ export const POST = route<undefined, "none">(
         return await task();
       } catch (error) {
         failed.push(name);
-        console.error(`[cron] ${name} falló`, error);
+        reportError(error, { source: "cron", task: name });
         return null;
       }
     };

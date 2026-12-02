@@ -39,12 +39,15 @@ export function expireStaleRequests(days = 14): number {
   if (stale.length === 0) return 0;
 
   db.transaction(() => {
+    // La condición de estado se repite en el UPDATE: entre el SELECT y la
+    // escritura otra conexión puede haber aceptado la solicitud, y expirarla
+    // dejaría el ejemplar reservado sin un intercambio que lo sostenga.
     const update = db.prepare(
       `UPDATE requests SET status = 'expired', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-        WHERE id = ?`,
+        WHERE id = ? AND status = 'pending'`,
     );
     for (const request of stale) {
-      update.run(request.id);
+      if (update.run(request.id).changes !== 1) continue;
       notify({
         userId: request.requester_id,
         type: "expired",
@@ -186,8 +189,11 @@ export function runMaintenance(): MaintenanceReport {
   changes("DELETE FROM throttle WHERE bucket = 'device:claim:caller-target'");
   const authAttempts = changes("DELETE FROM auth_attempts WHERE created_at < ?", daysAgo(1));
   // Antes de 1.1.6 la clave era `cuenta|IP`, que vinculaba ambos datos. Las
-  // filas nuevas ya no lo hacen; las antiguas se borran sin esperar a caducar.
-  changes("DELETE FROM auth_attempts WHERE instr(attempt_key, '|') > 0");
+  // nuevas no lo hacen; las antiguas se borran sin esperar a caducar, pero sin
+  // tocar `cuenta|totp`, que es el contador vigente del segundo factor.
+  changes(
+    "DELETE FROM auth_attempts WHERE instr(attempt_key, '|') > 0 AND attempt_key NOT LIKE '%|totp'",
+  );
   // Avisos leídos > 90 días y cualquier aviso > 180 (aunque nunca se abriera),
   // más el rastro de actividad viejo.
   const notifications =

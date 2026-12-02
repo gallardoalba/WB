@@ -148,8 +148,7 @@ let cachedSalt = { day: "", key: "" };
  * un valor fijo) y del día: sin la clave no se puede volver a la IP, y la misma
  * dirección deja de ser reconocible al día siguiente.
  */
-export function pseudonymizeIp(ip: string): string {
-  if (ip === "direct") return "direct";
+function dailyThrottleKey(): string {
   const day = new Date().toISOString().slice(0, 10);
   if (cachedSalt.day !== day) {
     // La clave maestra no se usa directamente como clave HMAC: se deriva una
@@ -162,7 +161,24 @@ export function pseudonymizeIp(ip: string): string {
       key: createHmac("sha256", subkey).update(`throttle:${day}`).digest("hex"),
     };
   }
-  return createHmac("sha256", cachedSalt.key).update(ip).digest("hex").slice(0, 32);
+  return cachedSalt.key;
+}
+
+export function pseudonymizeIp(ip: string): string {
+  if (ip === "direct") return "direct";
+  return createHmac("sha256", dailyThrottleKey()).update(ip).digest("hex").slice(0, 32);
+}
+
+/**
+ * Pseudónimo del correo para los contadores. Igual que la IP, va con HMAC y
+ * sal diaria: un volcado de `throttle`/`auth_attempts` no permite comprobar por
+ * diccionario si una dirección concreta tiene cuenta.
+ */
+export function pseudonymizeEmail(email: string): string {
+  return createHmac("sha256", dailyThrottleKey())
+    .update(`email:${email.trim().toLowerCase()}`)
+    .digest("hex")
+    .slice(0, 32);
 }
 
 /** Igual que `clientIpFrom`, pero devolviendo el pseudónimo que se guarda. */

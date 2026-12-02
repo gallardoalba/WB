@@ -93,6 +93,40 @@ export function consumeAccountToken(
   })();
 }
 
+/**
+ * Consume el token y ejecuta `action` en la **misma** transacción.
+ *
+ * Si la acción falla (por ejemplo, la sanción ya no existe), el consumo se
+ * deshace y el enlace sigue siendo válido para reintentar. Al revés —consumir
+ * antes de crear la apelación— el token se gastaba aunque nada se hubiera
+ * guardado.
+ */
+export function consumeAccountTokenThen<T>(
+  raw: string,
+  purpose: TokenPurpose,
+  action: (userId: string) => T,
+): { userId: string; value: T } | null {
+  const db = getDb();
+  const tokenHash = hashToken(raw);
+  return db.transaction(() => {
+    const { changes } = db
+      .prepare(
+        `UPDATE account_tokens
+            SET used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+          WHERE token_hash = ? AND purpose = ? AND used_at IS NULL
+            AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
+      )
+      .run(tokenHash, purpose);
+    if (changes !== 1) return null;
+
+    const row = db
+      .prepare("SELECT user_id FROM account_tokens WHERE token_hash = ?")
+      .get(tokenHash) as { user_id: string } | undefined;
+    if (!row) return null;
+    return { userId: row.user_id, value: action(row.user_id) };
+  })();
+}
+
 /** Encola el enlace de verificación; el outbox lo entrega con reintentos. */
 export async function sendVerificationEmail(userId: string, email: string): Promise<void> {
   const token = issueAccountToken(userId, "verify_email");

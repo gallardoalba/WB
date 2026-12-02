@@ -58,7 +58,7 @@ test("activar el segundo factor entrega diez códigos distintos y bien formados"
   assert.equal(codes.length, 10);
   assert.equal(new Set(codes).size, 10, "no se repiten");
   for (const code of codes) {
-    assert.match(code, /^[A-Z2-7]{5}-[A-Z2-7]{5}$/, code);
+    assert.match(code, /^[A-Z2-7]{8}-[A-Z2-7]{8}$/, code);
   }
   assert.equal(repo.countRecoveryCodes(user.id), 10);
 });
@@ -157,4 +157,21 @@ test("un código inventado no entra ni gasta la tanda", () => {
   assert.equal(repo.verifySecondFactor(user.id, "AAAAA-BBBBB"), false);
   assert.equal(repo.verifySecondFactor(user.id, "123456"), false);
   assert.equal(repo.countRecoveryCodes(user.id), 10);
+});
+
+test("rotar la clave de la instancia no invalida los códigos ya emitidos", async () => {
+  const user = cuenta();
+  const [code] = repo.generateRecoveryCodes(user.id);
+  const anterior = process.env.APP_ENCRYPTION_KEY;
+  const { resetSecretBoxCache } = await import("../src/lib/secret-box.ts");
+  try {
+    process.env.APP_ENCRYPTION_KEY = "d".repeat(64);
+    process.env.APP_ENCRYPTION_OLD_KEYS = anterior;
+    resetSecretBoxCache();
+    assert.equal(repo.verifyRecoveryCode(user.id, code!), true);
+  } finally {
+    process.env.APP_ENCRYPTION_KEY = anterior;
+    delete process.env.APP_ENCRYPTION_OLD_KEYS;
+    resetSecretBoxCache();
+  }
 });

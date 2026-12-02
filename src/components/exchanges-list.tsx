@@ -17,9 +17,14 @@ import { useI18n } from "./i18n-provider";
 import { localePath } from "@/lib/locale";
 import { EmptyState } from "./empty-state";
 
-/** Un intercambio cerrado, cancelado o completado, se puede archivar. */
+/** Cualquier intercambio terminado —también rechazado o caducado— se archiva. */
 function canArchive(request: RequestView): boolean {
-  return request.status === "completed" || request.status === "cancelled";
+  return (
+    request.status === "completed" ||
+    request.status === "cancelled" ||
+    request.status === "declined" ||
+    request.status === "expired"
+  );
 }
 
 /**

@@ -6,7 +6,7 @@
  * que lleva a las instalaciones antiguas hasta ese mismo estado.
  */
 
-export const SCHEMA_VERSION = 76;
+export const SCHEMA_VERSION = 77;
 
 /** Hash fijo de "demo1234": evita ejecutar scrypt al sembrar la base. */
 export const DEMO_PASSWORD_HASH =
@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS books (
   isbn TEXT UNIQUE,
   category TEXT NOT NULL,
   cover_url TEXT,
+  -- Quién dio de alta la obra: solo esa persona (o la administración) puede
+  -- corregir la ficha y la portada, que se comparten entre todas las copias.
+  created_by TEXT REFERENCES users(id),
   created_at TEXT NOT NULL
 );
 

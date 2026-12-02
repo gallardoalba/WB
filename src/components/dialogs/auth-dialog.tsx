@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { Dialog } from "../dialog";
@@ -38,13 +38,18 @@ export function AuthDialog({
   const [pending, setPending] = useState(false);
   // Credenciales ya verificadas a la espera del segundo factor.
   const [pendingLogin, setPendingLogin] = useState<{ email: string; password: string } | null>(null);
-  const startedAt = useRef(0);
+  const [challenge, setChallenge] = useState("");
 
-  // Sello de tiempo del formulario (anti-bot) y widget opcional de Turnstile.
+  // Reto firmado por el servidor (anti-bot) y widget opcional de Turnstile.
   useEffect(() => {
     if (!open || mode !== "register") return;
-    startedAt.current = Date.now();
-    if (!turnstileSiteKey) return;
+    let cancelled = false;
+    api<{ token: string }>("/api/auth/challenge")
+      .then(({ token }) => {
+        if (!cancelled) setChallenge(token);
+      })
+      .catch(() => undefined);
+    if (!turnstileSiteKey) return () => { cancelled = true; };
 
     const script = document.createElement("script");
     script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
@@ -52,6 +57,7 @@ export function AuthDialog({
     script.defer = true;
     document.body.appendChild(script);
     return () => {
+      cancelled = true;
       script.remove();
     };
   }, [open, mode, turnstileSiteKey]);
@@ -129,7 +135,7 @@ export function AuthDialog({
                   // formulario: el servidor exige que sea explícito.
                   ageConfirmed: form.get("ageConfirmed") === "on",
                   website: form.get("website") ?? "",
-                  startedAt: startedAt.current,
+                  challenge,
                   turnstileToken: form.get("cf-turnstile-response") ?? undefined,
                 }
               : {}),
@@ -157,6 +163,9 @@ export function AuthDialog({
       setPending(false);
     }
   }
+
+  // Sin Turnstile, el registro necesita el reto firmado ya cargado.
+  const registerReady = mode !== "register" || Boolean(turnstileSiteKey) || Boolean(challenge);
 
   return (
     <Dialog
@@ -329,7 +338,7 @@ export function AuthDialog({
           </p>
         )}
 
-        <button className="primary-button form-submit" type="submit" disabled={pending}>
+        <button className="primary-button form-submit" type="submit" disabled={pending || !registerReady}>
           {pending
             ? t("Un momento…")
             : mode === "login"

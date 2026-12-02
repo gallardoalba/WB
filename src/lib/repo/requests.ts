@@ -626,10 +626,27 @@ export function updateRequestStatus(
       if (reserved.changes !== 1) {
         throw new ApiError(409, "Este ejemplar ya está reservado o entregado.");
       }
-      // Las demás solicitudes pendientes dejan de tener sentido.
+      // Las demás solicitudes pendientes dejan de tener sentido; se avisa a
+      // quien las envió para que no se quede esperando una respuesta.
+      const rivals = db
+        .prepare(
+          "SELECT id, requester_id FROM requests WHERE listing_id = ? AND status = 'pending' AND id <> ?",
+        )
+        .all(row.listing_id, requestId) as { id: string; requester_id: string }[];
       db.prepare(
         "UPDATE requests SET status = 'expired', updated_at = ? WHERE listing_id = ? AND status = 'pending' AND id <> ?",
       ).run(now, row.listing_id, requestId);
+      for (const rival of rivals) {
+        notify({
+          userId: rival.requester_id,
+          type: "expired",
+          title: "Tu solicitud ha expirado",
+          body: `«${listingTitle(row.listing_id)}» se ha reservado a otra persona.`,
+          listingId: row.listing_id,
+          requestId: rival.id,
+          private: true,
+        });
+      }
     }
 
     {
@@ -700,9 +717,10 @@ export function updateRequestStatus(
  * Archiva o devuelve a la lista un intercambio cerrado, solo para quien lo pide.
  *
  * Archivar no borra ni cambia el estado: es un cajón personal. Por eso se exige
- * que el intercambio haya terminado —cancelado o completado— y que quien lo
- * pide sea una de sus dos partes. Devolverlo a la lista es la misma operación
- * con `archived: false`, para que el arrepentimiento no necesite otra ruta.
+ * que el intercambio haya terminado —completado, cancelado, rechazado o
+ * caducado— y que quien lo pide sea una de sus dos partes. Devolverlo a la
+ * lista es la misma operación con `archived: false`, para que el arrepentimiento
+ * no necesite otra ruta.
  */
 export function setRequestArchived(
   requestId: string,
@@ -717,8 +735,11 @@ export function setRequestArchived(
     )
     .get(requestId, userId, userId) as { status: RequestStatus } | undefined;
   if (!row) throw new ApiError(404, "La solicitud no existe.");
-  if (row.status !== "completed" && row.status !== "cancelled") {
-    throw new ApiError(409, "Solo se archivan los intercambios cancelados o completados.");
+  // Todos los estados terminales se pueden apartar; `declined` y `expired`
+  // también aparecen en el historial y antes no había forma de archivarlos.
+  const terminal = new Set<RequestStatus>(["completed", "cancelled", "declined", "expired"]);
+  if (!terminal.has(row.status)) {
+    throw new ApiError(409, "Solo se archivan los intercambios terminados.");
   }
 
   if (archived) {

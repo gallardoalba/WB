@@ -9,7 +9,11 @@ export const GET = route<undefined, "user", { userId: string }>(
     auth: "user",
     limit: { bucket: "dm:read", limit: 600, windowMs: 60_000 },
   },
-  ({ user, params }) => json(directThread(user.id, params.userId)),
+  ({ request, user, params }) => {
+    // Cursor de paginación: id del mensaje más antiguo ya cargado.
+    const before = new URL(request.url).searchParams.get("before") ?? undefined;
+    return json(directThread(user.id, params.userId, { before: before || undefined }));
+  },
 );
 
 /**

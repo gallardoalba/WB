@@ -218,17 +218,87 @@ test("borrar la cuenta limpia clave, TOTP, alertas y correo pendiente", () => {
   repo.notify({ userId: user.id, type: "message", title: "Aviso", body: "Texto" });
   assert.equal(countMailTo(dbModule.getDb(), "temporal@wanderbibliothek.test"), 1);
 
+  // Una dirección a medio confirmar y códigos de recuperación también son
+  // datos personales: no pueden sobrevivir a la baja.
+  repo.requestEmailChange(user.id, "temporal-nueva@wanderbibliothek.test");
+  repo.generateRecoveryCodes(user.id);
+  // Una portada subida por la cuenta tampoco debe quedar si no hay más copias.
+  const libro = repo.createListing(user.id, {
+    title: "Libro con portada temporal",
+    author: "Prueba",
+    category: "Ficción",
+    condition: "Buen estado",
+    isbn: null,
+    city: "Stuttgart",
+    tags: [],
+  });
+  repo.setBookCoverUrl(libro.bookId, "/api/cover/book/bok_temporal?v=1");
+  // Un correo pendiente y un archivado personal tampoco pueden sobrevivir.
+  dbModule
+    .getDb()
+    .prepare(
+      `INSERT INTO jobs (id, kind, target, payload, status, attempts, next_attempt_at, created_at)
+       VALUES ('job_pendiente', 'mail', 'temporal-nueva@wanderbibliothek.test', '{}', 'pending', 0,
+               strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
+    )
+    .run();
+  dbModule
+    .getDb()
+    .prepare(
+      `INSERT INTO request_archives (request_id, user_id, archived_at)
+       VALUES ('req_seed_1', ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
+    )
+    .run(user.id);
+
   repo.deleteAccount(user.id);
   const row = dbModule
     .getDb()
-    .prepare("SELECT email, public_key, public_key_id, totp_secret FROM users WHERE id = ?")
+    .prepare(
+      "SELECT email, pending_email, email_verified_at, public_key, public_key_id, totp_secret FROM users WHERE id = ?",
+    )
     .get(user.id) as {
     email: string;
+    pending_email: string | null;
+    email_verified_at: string | null;
     public_key: string | null;
     public_key_id: string | null;
     totp_secret: string | null;
   };
   assert.match(row.email, /^deleted-/);
+  assert.equal(row.pending_email, null, "el correo pendiente no sobrevive a la baja");
+  assert.equal(row.email_verified_at, null);
+  assert.equal(
+    (dbModule
+      .getDb()
+      .prepare("SELECT COUNT(*) AS count FROM totp_recovery_codes WHERE user_id = ?")
+      .get(user.id) as { count: number }).count,
+    0,
+    "los códigos de recuperación no sobreviven a la baja",
+  );
+  assert.equal(
+    (dbModule
+      .getDb()
+      .prepare("SELECT COUNT(*) AS count FROM request_archives WHERE user_id = ?")
+      .get(user.id) as { count: number }).count,
+    0,
+    "los archivados personales no sobreviven a la baja",
+  );
+  assert.equal(
+    (dbModule
+      .getDb()
+      .prepare("SELECT COUNT(*) AS count FROM jobs WHERE target = ?")
+      .get("temporal-nueva@wanderbibliothek.test") as { count: number }).count,
+    0,
+    "los correos al buzón pendiente no sobreviven a la baja",
+  );
+  assert.equal(
+    (dbModule
+      .getDb()
+      .prepare("SELECT cover_url FROM books WHERE id = ?")
+      .get(libro.bookId) as { cover_url: string | null }).cover_url,
+    null,
+    "la portada de una obra sin copias activas se retira",
+  );
   assert.equal(row.public_key, null);
   assert.equal(row.public_key_id, null);
   assert.equal(row.totp_secret, null);

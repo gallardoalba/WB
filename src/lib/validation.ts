@@ -54,6 +54,7 @@ export const registerSchema = z.object({
   // Campo trampa: si llega relleno, el alta se descarta en silencio.
   website: z.string().max(200, "El campo oculto no puede superar 200 caracteres.").optional().default(""),
   startedAt: z.coerce.number().int().optional(),
+  challenge: z.string().max(200, "La prueba de humanidad ha caducado.").optional(),
   turnstileToken: z.string().max(4_000, "La prueba de humanidad ha caducado.").optional(),
   // El RGPD (art. 8) exige 16 años para consentir el tratamiento por sí mismo.
   // No se verifica la edad: se deja constancia de que la persona lo declara.
@@ -457,10 +458,19 @@ export const passwordChangeSchema = z.object({
     .min(10, "La nueva contraseña debe tener al menos 10 caracteres.")
     .max(200, "La contraseña es demasiado larga.")
     .refine((value) => !isCommonPassword(value), "Esa contraseña es demasiado habitual."),
+  // Con 2FA activo, cambiar la contraseña exige también el segundo factor.
+  code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
 });
 
 export const deleteAccountSchema = z.object({
   password: z.string().min(1, "Escribe tu contraseña para confirmar."),
+  // Con 2FA activo, borrar la cuenta exige también el segundo factor.
+  code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
+});
+
+export const accountExportSchema = z.object({
+  // Con 2FA activo, la exportación completa exige el segundo factor.
+  code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
 });
 
 export const tokenSchema = z.object({
@@ -716,5 +726,7 @@ export const publishDeviceSchema = z.object({
    * de un solo uso, que es la operación corriente.
    */
   password: z.string().max(200, "La contraseña es demasiado larga.").optional(),
+  /** Segundo factor cuando la cuenta lo tiene activo. */
+  code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
 });
 

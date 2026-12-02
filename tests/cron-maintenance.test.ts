@@ -46,3 +46,16 @@ test("ocho pasadas seguidas no se topan con el limitador", async () => {
     "el doble del ritmo del timer tiene que caber en la ventana",
   );
 });
+
+test("los intentos con token incorrecto también gastan la cuota", async () => {
+  let bloqueado = false;
+  for (let intento = 0; intento < 20; intento += 1) {
+    const response = await llamada("token-que-no-vale");
+    if (response.status === 429) {
+      bloqueado = true;
+      break;
+    }
+    assert.equal(response.status, 401, "un token incorrecto no ejecuta el mantenimiento");
+  }
+  assert.equal(bloqueado, true, "probar tokens a ciegas no puede ser gratis");
+});

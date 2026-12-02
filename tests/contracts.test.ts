@@ -21,13 +21,13 @@ const TOKEN_ONLY = new Set(["cron/maintenance/route.ts"]);
  * se escriba a mano rompe la prueba, y envolver una existente deja margen para
  * bajar el tope. Completa la migración sin exigir un cambio de golpe.
  */
-const MANUAL_HANDLERS = 88;
+const MANUAL_HANDLERS = 0;
 
 /**
  * Ficheros con handlers a mano que tampoco llaman a `recordRequest()`. Solo
  * puede bajar: una ruta nueva sin `route()` ni registro rompe la prueba.
  */
-const UNLOGGED_ROUTE_FILES = 66;
+const UNLOGGED_ROUTE_FILES = 0;
 
 function routeFiles(dir: string): string[] {
   const found: string[] = [];

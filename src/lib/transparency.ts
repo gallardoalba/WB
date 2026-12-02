@@ -37,7 +37,7 @@ export {
   revokedSlotDirectoryLine,
   slotDirectoryLine,
 } from "./key-directory-format";
-import { listPublicWorks } from "./repo";
+import { listPublicWorks } from "./repo/public-works";
 
 /** Cabecera del mensaje firmado: si cambia el formato, sube la versión. */
 const MESSAGE_VERSION = "wanderbibliothek-transparency-v1";
