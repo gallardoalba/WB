@@ -56,7 +56,7 @@ cargar_publicas() {
   done < "$ENV_FILE"
 }
 # ── Configuración ──────────────────────────────────────────────────────────
-REPO_URL="${REPO_URL:-https://github.com/gallardoalba/wanderbibliothek.git}"
+REPO_URL="${REPO_URL:-https://github.com/gallardoalba/WB.git}"
 BRANCH="${BRANCH:-main}"
 PROJECT_ROOT="${PROJECT_ROOT:-/srv/wanderbibliothek}"
 RELEASES_DIR="${RELEASES_DIR:-$PROJECT_ROOT/releases}"
@@ -103,6 +103,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+case "$KEEP" in
+  ""|*[!0-9]*) fail "--keep necesita un número entero (por ejemplo, --keep 3)"; exit 1 ;;
+esac
+[ "$KEEP" -ge 1 ] || { fail "--keep debe ser al menos 1"; exit 1; }
+
 # ── Utilidades ─────────────────────────────────────────────────────────────
 # `run` es el único sitio que ejecuta cosas que cambian el sistema: con
 # --dry-run solo las imprime.
@@ -129,6 +134,7 @@ previous_release() {
   ls -1dt "$RELEASES_DIR"/*/ 2>/dev/null | while read -r candidate; do
     candidate="${candidate%/}"
     [ "$candidate" = "$active" ] && continue
+    [ -e "$candidate/.failed" ] && continue
     printf '%s\n' "$candidate"
     break
   done
@@ -359,6 +365,7 @@ elif health_ok "$HEALTH_TRIES"; then
 else
   fail "$HEALTH_URL no responde tras $HEALTH_TRIES s"
   if [ -n "$ACTIVE_BEFORE" ]; then
+    touch "$RELEASE_DIR/.failed" 2>/dev/null || true
     printf '    %sVolviendo a %s%s\n' "$YELLOW" "$(basename "$ACTIVE_BEFORE")" "$NC"
     activate "$ACTIVE_BEFORE"
     if health_ok 10; then

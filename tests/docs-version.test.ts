@@ -58,3 +58,18 @@ test("DOCUMENTATION.md coincide con el código", () => {
 
   assert.equal(countMigrationSteps(), STEPS, "hay escalones definidos que no cuadran con la versión");
 });
+
+test("la documentación técnica coincide en rutas, E2E, exportación y modelo de obra", () => {
+  const technical = (["es", "de", "en"] as const).map((locale) =>
+    JSON.stringify(technicalDocument(locale)),
+  );
+  const all = [readFileSync(path.join(ROOT, "DOCUMENTATION.md"), "utf8"), ...technical];
+  const joined = all.join("\n");
+
+  assert.match(joined, /80 (?:rutas|Routen|route files)/);
+  assert.match(joined, /14 (?:ficheros|Dateien|spec files)/);
+  assert.match(joined, /POST \/api\/account\/export/);
+  assert.match(joined, /work_id/);
+  assert.doesNotMatch(joined, /75 Routen|13 (?:ficheros|Dateien|spec files)/);
+  assert.doesNotMatch(joined, /books\.work_key (?:agrupa|bündelt|groups)/);
+});

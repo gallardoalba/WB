@@ -92,7 +92,8 @@ Publishing is gated:
 
 | Operation | Requires |
 |---|---|
-| First device of an account | Nothing (trust on first use, like v1) |
+| First device of an account with no identity at all | Nothing (trust on first use, like v1), unless 2FA is active: then the code is required |
+| First v2 device of an account that already published a v1 key | Password (there is already an identity to protect); plus the 2FA code when active |
 | Replenishing one-time keys | Nothing: the bundle signature proves the device |
 | Adding another device | Password |
 | Changing an existing device's identity | Password |
@@ -158,8 +159,10 @@ peer to publish more; there is no fallback to an unauthenticated handshake.
 type: 0 | 1            # pre-key message | normal message
 body: base64           # libolm ciphertext (includes its own MAC and header)
 recipientDeviceId: string  # device the envelope is for
-conversation: string   # "request:<id>" | "dm:<threadId>"
 ```
+
+The conversation (`request:<id>` or `dm:<idA>:<idB>`) is **not** a field on the
+wire: it is passed separately to the ratchet and sealed inside the plaintext.
 
 An envelope travels **inside the message it belongs to**, not in a separate
 mailbox: `message_envelopes` and `dm_message_envelopes` gained `protocol` (1 =
@@ -232,8 +235,11 @@ ciphertext.
 
 - libolm rejects a message key that was already used (replay).
 - The envelope is part of the message, not a mailbox: it is deleted with the
-  message (the foreign key cascades) and with the account, and there is no
-  separate retention. **Acknowledging is not required to delete anything.**
+  message (the foreign key cascades). Deleting an account removes its direct
+  messages/threads and their envelopes; exchange history is anonymised and kept,
+  so exchange envelopes remain part of that retained history. There is no
+  separate mailbox retention. **Acknowledging is not required to delete
+  anything.**
 - The client keys its session, pin and verification tables by
   `account:device`, not by the bare device id: the id is chosen by the client
   and public, so two accounts can publish the same one, and a bare id would let
@@ -249,9 +255,11 @@ ciphertext.
   compromised device that holds the local history.
 - The WASM session object is freed after each operation, but its pickled ratchet
   stays in the device state and is reused across reloads. Closing a dialog does
-  **not** delete the session. Sessions and pins are forgotten only when the user
-  explicitly resets trust for that peer (`forgetPeerV2`) or removes the device
-  (`forgetV2Device`); after a reset, the next send establishes a new session.
+  **not** delete the session. Sessions and pins are forgotten when the user
+  explicitly resets trust for that peer (`forgetPeerV2`), removes the device
+  (`forgetV2Device`), when a device is pruned after revocation, or when a peer's
+  device keys change (the old session is dropped before blocking). After that,
+  the next send establishes a new session.
 - The local plaintext cache keeps the last **500** messages
   (`DECRYPTED_CACHE_LIMIT`). Older entries are dropped as new ones arrive, so
   after a reload a thread is rebuilt from that recent cache. The server keeps
@@ -291,7 +299,7 @@ separate signed snapshot of the key directory (`/api/transparency/keys`), a
 Merkle root, a hash chain, and per-account inclusion proofs
 (`/api/account/keys/proof`).
 
-The list is an **append-only log** (`key_directory_log`, v73–v75) and the snapshot is
+The list is an **append-only log** (`key_directory_log`, v73–v74) and the snapshot is
 built from it in insertion order. That is not an implementation detail: a
 consistency proof can only show that a new tree extends an old one if the leaves
 that were already published stay where they were. While the list was rebuilt from
@@ -369,8 +377,10 @@ already used, the client will refuse to continue with that peer and say so
 the device again in that browser, which starts the anchor from scratch — the same
 trust-on-first-use it had the first time.
 
-The snapshot is created once a day, and **any directory change refreshes it** at
-that moment: a new device, a different identity, a reactivation and a revocation.
+The snapshot is created once a day, and **device-directory changes refresh it**
+at that moment: a new device, a different identity, a reactivation and a
+revocation. A v1 slot rotation appends a log line but does not force a new
+snapshot; it becomes visible with the next daily one.
 Without that, the latest snapshot kept the old line and peers could not verify
 the new one until the next day. The witness now exists, but it is the operator's
 own: because the signature is theirs, one operator can sign two coherent
@@ -397,16 +407,14 @@ detects substitution only the day somebody diffs two roots; §2's bundle
 signature is what makes a substitution visible to a client that checks it.
 
 What does exist is the out-of-band check: `v2SafetyNumber` hashes every device
-of both sides **and the two account ids** (`user|device|identity|signing`,
-sorted, iterated SHA-512 5200 times) into the 60 digits the interface shows. Adding a device changes the
+of both sides **and the two account ids**. Each side is a header with the account
+id followed by NUL-separated `deviceId|identityKey|signingKey` lines (sorted by
+device id); the two sides are joined by a NUL and iterated SHA-512 5200 times
+into the 60 digits the interface shows. Adding a device changes the
 number, so a comparison made before stops being valid — which is the point.
 The first comparison is still trust-on-first-use: a server that substitutes the
 list before anyone compares is not detected by the number alone. The interface
 stores the last compared value per person and blocks when it changes.
-
-Until the last one exists, the transparency log detects a substitution only the
-day someone diffs two roots; the bundle signature (§2) is what makes the
-substitution visible to a client that checks it.
 
 ## 8. Client trust
 
@@ -477,7 +485,7 @@ protocol change, not a hardening pass. What the implementation does reduce:
    with the account); there is no separate mailbox with its own clock.
 2. Message size: padded to 256-byte blocks inside the sealed record (§4),
    so the length only narrows the message to a bucket.
-3. Opaque conversation ids: `request:` and `dm:` ids are already random.
+3. Conversation ids: `request:` uses the request id; `dm:` is derived from the two account ids (sorted), not random. Logs store the route template, not the ids.
 4. Request logs store the route template (`/api/direct/:userId`), not the id;
    nginx does the same with `$wb_log_uri` and does not log the `Referer` (§9.1).
 5. The one-time-key claim keeps two independent quotas (caller and target)
@@ -508,8 +516,9 @@ access to the database still sees the pair. That is the honest limit of v2.
    has not activated v2 or the peer has no device; the server refuses a v1-only
    message once the peer has a v2 device. This keeps the rollout non-breaking
    without keeping the weaker copy around.
-1. Clients publish a device bundle on first use; v1 `user_keys` rows become a
-   read-only `web` device for existing accounts.
+1. Clients publish a device bundle on first use. v1 `user_keys` rows are **not**
+   converted into v2 devices: they remain v1 slots until the account activates a
+   real v2 device.
 2. A thread uses v2 as soon as the other person has a device (0); while nobody
    on the other side has one, it stays on v1. Both formats coexist; the server
    stores and returns either.
@@ -536,8 +545,9 @@ history after a seizure. Therefore:
   no v2 device, including new threads; there is no per-thread age gate. Once the
   peer has a device, the server refuses a v1-only message, and the client never
   falls back to v1 after a missing or invalid directory proof;
-- a client that receives a v1 envelope in a v2 thread refuses it and reports it
-  as an attack, not as a compatibility gap.
+- the server refuses v1-only messages once the peer has a device. The client
+  still decrypts v1 envelopes for threads that legitimately have them; the
+  anti-downgrade enforcement lives on the server, not in the receiving client.
 
 ## 11. Acceptance tests
 

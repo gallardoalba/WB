@@ -5,13 +5,13 @@
   "description": "Intercambio de libros físicos entre lectores: catálogo por ciudad y mensajería cifrada de extremo a extremo.",
   "license": "AGPL-3.0-only",
   "author": "gallardoalba",
-  "homepage": "https://github.com/gallardoalba/wanderbibliothek",
+  "homepage": "https://github.com/gallardoalba/WB",
   "repository": {
     "type": "git",
-    "url": "https://github.com/gallardoalba/wanderbibliothek.git"
+    "url": "https://github.com/gallardoalba/WB.git"
   },
   "bugs": {
-    "url": "https://github.com/gallardoalba/wanderbibliothek/issues"
+    "url": "https://github.com/gallardoalba/WB/issues"
   },
   "keywords": [
     "books",
@@ -56,6 +56,10 @@
     "test:coverage": "node --enable-source-maps --import tsx --test --experimental-test-coverage --test-coverage-lines=92 --test-coverage-functions=88 --test-coverage-branches=80 \"tests/*.test.ts\"",
     "audit:dev": "node --import tsx scripts/audit-dev.ts",
     "db:works": "node --import tsx scripts/works-report.ts",
+    "impact": "node --import tsx scripts/impact.ts",
+    "validate": "node --import tsx scripts/validate.ts",
+    "docs:map": "node --import tsx scripts/architecture-map.ts",
+    "docs:map:check": "node --import tsx scripts/architecture-map.ts --check",
     "predev": "node --import tsx scripts/olm-assets.ts",
     "prebuild": "node --import tsx scripts/olm-assets.ts",
     "olm:assets": "node --import tsx scripts/olm-assets.ts"

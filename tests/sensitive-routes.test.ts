@@ -67,3 +67,32 @@ test("los errores de render no llevan la query a los registros", () => {
   assert.match(code, /privacySafePath\(request\.path\)/);
   assert.match(code, /onRequestError/);
 });
+
+test("el borrado de cuenta limpia los datos personales que no dependen de cascadas", () => {
+  const code = source("src/lib/repo/account.ts");
+  for (const marker of [
+    "pending_email = NULL",
+    "DELETE FROM totp_recovery_codes",
+    "DELETE FROM request_archives",
+    "removeUploadedCover",
+  ]) {
+    assert.ok(code.includes(marker), `account.ts debería contener ${marker}`);
+  }
+});
+
+test("la rotación de claves y dispositivos exige 2FA en la capa de datos", () => {
+  const users = source("src/lib/repo/users.ts");
+  const devices = source("src/lib/repo/devices.ts");
+  for (const code of [users, devices]) {
+    assert.match(code, /getTotpState/);
+    assert.match(code, /verifySecondFactor/);
+    assert.match(code, /totpRequired/);
+  }
+});
+
+test("la ficha compartida se autoriza por created_by, no por publicar un ISBN", () => {
+  const code = source("src/lib/repo/catalog.ts");
+  assert.match(code, /canEditBook/);
+  assert.match(code, /SELECT created_by FROM books/);
+  assert.match(code, /created_by === userId/);
+});

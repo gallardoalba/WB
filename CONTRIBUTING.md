@@ -13,12 +13,12 @@ can be reviewed and merged quickly.
 
 ## Before opening a pull request
 
-All of this has to pass; CI runs the same:
+CI runs lint, typecheck, tests, coverage, build, dependency audit and the browser suites. The commands below are the local gate; `db:works`, `mail:health`, `impact`, `validate` and `docs:map:check` are extra local checks, not all of them run in CI:
 
 ```bash
 npm run typecheck   # next typegen + tsc
 npm run lint
-npm test            # 1039 unit and integration tests (139 files)
+npm test            # 1052 unit and integration tests (141 files)
 npm run build
 npm run test:e2e    # Playwright: 73 cases in 14 files (Chromium); first time:
                     # npx playwright install chromium
@@ -26,6 +26,9 @@ npm run test:e2e:smoke  # WebCrypto/IndexedDB on Firefox and WebKit
                     # npx playwright install firefox webkit
 npm run db:works    # works-grouping report (editions, collisions)
 npm run mail:health # SPF, DKIM, DMARC and the mail-queue state
+npm run impact      # impacted domains, tests and commands for the current diff
+npm run validate    # lint, typecheck and the tests selected by impact
+npm run docs:map:check  # fails if docs/architecture-map.md is stale
 ```
 
 `npm run test:e2e` starts its own server on `localhost:3100`. If you already have
@@ -44,8 +47,8 @@ directory).
   El servidor lo comprobaba, pero la interfaz seguía mostrando «Aceptar»
   hasta que llegaba el 409.
 
-  Validado: tsc, eslint, 1039 pruebas unitarias y de integración (139 ficheros),
-  build y 67 casos E2E en Chromium, con los omitidos que correspondan, y el humo en Firefox/WebKit.
+  Validado: tsc, eslint, 1052 pruebas unitarias y de integración (141 ficheros),
+  build y 73 casos E2E en Chromium, con los omitidos que correspondan, y el humo en Firefox/WebKit.
   ```
 
 - **UI language**: strings are written in Spanish, and the German and English
