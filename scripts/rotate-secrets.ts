@@ -113,26 +113,37 @@ for (const usuario of usuarios) {
 }
 
 // --- Datos de envío ---------------------------------------------------------
-const solicitudes = db
-  .prepare(`SELECT id, ${CAMPOS_ENVIO.join(", ")} FROM requests`)
-  .all() as ({ id: string } & Record<(typeof CAMPOS_ENVIO)[number], string | null>)[];
+// v61 eliminó las columnas de envío. La rotación sigue soportando bases
+// antiguas, pero solo toca las columnas que existen de verdad: leer una columna
+// ausente hacía fallar siempre la rotación en una instalación actual.
+const columnas = new Set(
+  (db.pragma("table_info(requests)") as { name: string }[]).map((column) => column.name),
+);
+const camposEnvio = CAMPOS_ENVIO.filter((campo) => columnas.has(campo));
 
-for (const solicitud of solicitudes) {
-  for (const campo of CAMPOS_ENVIO) {
-    const valor = solicitud[campo];
-    if (!valor || !necesitaRotar(valor)) continue;
-    rotar(
-      `${solicitud.id}.${campo}`,
-      valor,
-      shipContext(solicitud.id, campo),
-      (nuevo) => db.prepare(`UPDATE requests SET ${campo} = ? WHERE id = ?`).run(nuevo, solicitud.id),
-      () => {
-        const fila = db
-          .prepare(`SELECT ${campo} AS valor FROM requests WHERE id = ?`)
-          .get(solicitud.id) as { valor: string };
-        decryptSecret(fila.valor, shipContext(solicitud.id, campo));
-      },
-    );
+if (camposEnvio.length > 0) {
+  const solicitudes = db
+    .prepare(`SELECT id, ${camposEnvio.join(", ")} FROM requests`)
+    .all() as ({ id: string } & Record<(typeof CAMPOS_ENVIO)[number], string | null>)[];
+
+  for (const solicitud of solicitudes) {
+    for (const campo of camposEnvio) {
+      const valor = solicitud[campo];
+      if (!valor || !necesitaRotar(valor)) continue;
+      rotar(
+        `${solicitud.id}.${campo}`,
+        valor,
+        shipContext(solicitud.id, campo),
+        (nuevo) =>
+          db.prepare(`UPDATE requests SET ${campo} = ? WHERE id = ?`).run(nuevo, solicitud.id),
+        () => {
+          const fila = db
+            .prepare(`SELECT ${campo} AS valor FROM requests WHERE id = ?`)
+            .get(solicitud.id) as { valor: string };
+          decryptSecret(fila.valor, shipContext(solicitud.id, campo));
+        },
+      );
+    }
   }
 }
 

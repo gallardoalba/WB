@@ -131,6 +131,7 @@ test("los avisos que identifican a otra persona salen siempre como privados", ()
     "moderation.ts",
     "social.ts",
     "reviews.ts",
+    "comments.ts",
   ]) {
     for (const bloque of bloques(source(`src/lib/repo/${archivo}`))) {
       const dePar =
@@ -154,6 +155,11 @@ test("el limitador guarda un pseudónimo diario, no la dirección IP", () => {
   assert.notEqual(first, "203.0.113.7", "no se guarda la IP en claro");
   assert.notEqual(first, throttle.pseudonymizeIp("203.0.113.8"), "dos IP no colisionan");
   assert.equal(throttle.pseudonymizeIp("direct"), "direct");
+  // El correo sigue la misma regla: HMAC con sal diaria, no SHA-256 a secas.
+  const email = throttle.pseudonymizeEmail("Lectora@Example.test");
+  assert.equal(email, throttle.pseudonymizeEmail(" lectora@example.test "), "se normaliza");
+  assert.equal(email.includes("lectora"), false);
+  assert.notEqual(email, throttle.pseudonymizeEmail("otra@example.test"));
 });
 
 test("sin proxy de confianza no se guarda ninguna dirección", () => {

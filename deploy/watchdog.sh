@@ -15,7 +15,10 @@ BACKUP_DIR="${BACKUP_DIR:-${WANDERBIBLIOTHEK_HOST_BACKUPS:-${WANDERBIBLIOTHEK_BA
 MAX_BACKUP_AGE_H="${MAX_BACKUP_AGE_H:-12}"
 MAX_DISK_PCT="${MAX_DISK_PCT:-85}"
 MIN_CERT_DAYS="${MIN_CERT_DAYS:-14}"
-CERT="${CERT:-/etc/letsencrypt/live/wanderbibliothek.org/cert.pem}"
+SITE_HOST="${NEXT_PUBLIC_SITE_URL:-}"
+SITE_HOST="${SITE_HOST#*://}"
+SITE_HOST="${SITE_HOST%%/*}"
+CERT="${CERT:-/etc/letsencrypt/live/${SITE_HOST:-wanderbibliothek.org}/cert.pem}"
 # Serie histórica: sin ella no se ve una fuga de memoria ni el crecimiento del
 # disco hasta que duele. Una línea por pasada (cada 15 min).
 METRICS_CSV="${METRICS_CSV:-/var/lib/wanderbibliothek/watchdog.csv}"
@@ -157,6 +160,8 @@ if [ -f "$CERT" ]; then
   else
     problemas+=("no se pudo leer la fecha del certificado")
   fi
+else
+  problemas+=("no se encontró el certificado en $CERT")
 fi
 
 # 6. Serie histórica (una línea por pasada; se recorta sola).

@@ -85,7 +85,7 @@ test("el directorio de lectores no tiene barreras de accesibilidad", async ({ pa
 test("la ventana de acceso no tiene barreras de accesibilidad", async ({ page }) => {
   await page.goto("/");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.locator("header").getByRole("button", { name: "Entrar", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   // Solo el diálogo: el fondo sigue en el árbol, pero está inerte.

@@ -4,7 +4,8 @@ import { purgeMetricsSamples, recordMetricsSample } from "@/lib/metrics-history"
 import { bearerToken, safeEqual } from "@/lib/ops-auth";
 import { processOutbox, purgeOutbox } from "@/lib/outbox";
 import { runMaintenance } from "@/lib/repo";
-import { hit } from "@/lib/throttle";
+import { clientKey, hasClientIp, hit } from "@/lib/throttle";
+import { reportError } from "@/lib/observability";
 import { ensureDailyKeySnapshot, ensureDailySnapshot } from "@/lib/transparency";
 import { route } from "@/lib/route";
 
@@ -21,13 +22,18 @@ export const POST = route<undefined, "none">(
     const token = process.env.MAINTENANCE_TOKEN;
     if (!token) throw new ApiError(404, "No encontrado.");
 
-    if (!safeEqual(bearerToken(request), token)) throw new ApiError(401, "Token no válido.");
-
-    // El timer dispara cada 15 minutos (4 pasadas por hora). El tope anterior
-    // era 6/h y se agotaba en cuanto un despliegue o una prueba manual llamaba
-    // al endpoint: la pasada se perdía con un 429 y la unidad quedaba `failed`
-    // sin que nada estuviera roto. 20/h deja margen para cinco veces el ritmo
-    // normal y sigue impidiendo que el endpoint sea un amplificador.
+    // Los intentos fallidos se limitan en su propio cubo: probar tokens a
+    // ciegas no puede consumir la ventana del cron legítimo y bloquear las
+    // purgas. El cubo válido mantiene 20/h (cinco veces el ritmo del timer).
+    if (!safeEqual(bearerToken(request), token)) {
+      hit({
+        bucket: "cron:maintenance:bad",
+        key: hasClientIp() ? clientKey(request) : "all",
+        limit: 60,
+        windowMs: 60 * 60 * 1000,
+      });
+      throw new ApiError(401, "Token no válido.");
+    }
     hit({ bucket: "cron:maintenance", key: "all", limit: 20, windowMs: 60 * 60 * 1000 });
 
     // Cada tarea va aislada: un fallo en una (base bloqueada un instante, un
@@ -39,7 +45,7 @@ export const POST = route<undefined, "none">(
         return await task();
       } catch (error) {
         failed.push(name);
-        console.error(`[cron] ${name} falló`, error);
+        reportError(error, { source: "cron", task: name });
         return null;
       }
     };

@@ -80,7 +80,7 @@ health_ok() {
 # ── Rollback ───────────────────────────────────────────────────────────────
 if [ "$ROLLBACK" -eq 1 ]; then
   [ -f "$PREVIOUS" ] || fail "no hay imagen anterior en $PREVIOUS"
-  log "Volver a la imagen anterior"
+  log "Volver a la imagen anterior (si la base ya se migró a una versión más nueva, restaura la copia previa al despliegue)"
   if [ "$DRY_RUN" -eq 1 ]; then
     grep -E '^WANDERBIBLIOTHEK_IMAGE=' "$PREVIOUS" || true
     exit 0
@@ -169,6 +169,21 @@ install -d -m 700 -o "$RUN_UID" -g "$RUN_GID" "$CACHE_DIR"
 ok "caché escribible en $CACHE_DIR"
 
 # ── Activar y comprobar ───────────────────────────────────────────────────
+# La migración ocurre al arrancar. Sin copia previa, un fallo de la imagen nueva
+# deja la base en una versión que la imagen anterior puede no entender.
+log "Copia de seguridad previa"
+if systemctl cat wanderbibliothek-backup.service >/dev/null 2>&1; then
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '   → systemctl start wanderbibliothek-backup.service\n'
+  elif systemctl start wanderbibliothek-backup.service; then
+    ok "copia previa completada"
+  else
+    fail "la copia previa falló; no se reinicia"
+  fi
+else
+  warn "no hay wanderbibliothek-backup.service: se continúa sin copia previa"
+fi
+
 log "Reiniciar $SERVICE"
 systemctl restart "$SERVICE"
 

@@ -1,8 +1,13 @@
 import { json, readJson } from "@/lib/api";
 import { destroyUserSessions } from "@/lib/auth";
 import { ApiError } from "@/lib/errors";
-import { verifyPassword } from "@/lib/password";
-import { disableTotp, getTotpState, getUserWithPassword, verifySecondFactor } from "@/lib/repo";
+import {
+  disableTotp,
+  getTotpState,
+  getUserWithPassword,
+  verifyPasswordWithLockout,
+  verifySecondFactorWithLockout,
+} from "@/lib/repo";
 import { totpDisableSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
 
@@ -13,7 +18,7 @@ export const POST = route(
     const input = totpDisableSchema.parse(await readJson(request));
 
     const account = getUserWithPassword(user.email);
-    if (!account || !(await verifyPassword(input.password, account.passwordHash))) {
+    if (!account || !(await verifyPasswordWithLockout(user.id, account.passwordHash, input.password))) {
       throw new ApiError(401, "La contraseña no es correcta.");
     }
 
@@ -23,7 +28,7 @@ export const POST = route(
       }
       // Se acepta también un código de recuperación: quien perdió el teléfono
       // tiene que poder desactivarlo (y volver a activarlo con el nuevo).
-      if (!verifySecondFactor(user.id, input.code)) {
+      if (!(await verifySecondFactorWithLockout(user.id, input.code))) {
         throw new ApiError(422, "El código no es válido o ha caducado.");
       }
     }

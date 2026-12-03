@@ -6,16 +6,16 @@
  * versiones se mantengan en paralelo. Solo se traduce la prosa; rutas, ficheros,
  * variables, identificadores y fragmentos de código son idénticos en las tres.
  *
- * La fecha `updated` repite el literal de `ES` (`UPDATED` no se exporta).
  */
 
 import { REPOSITORY } from "./brand";
 import { SCHEMA_VERSION } from "./db/schema";
 import type { TechnicalDocument } from "./technical";
+import { TECH_DOC_UPDATED } from "./technical-meta";
 
 export const EN: TechnicalDocument = {
   title: "Technical documentation",
-  updated: "2026-12-01",
+  updated: TECH_DOC_UPDATED,
   intro: [
     "How Wanderbibliothek is built: architecture, routes, data, security and operations. It is meant for anyone who is going to read the code, deploy it or audit what it stores.",
     "Everything described here is in the repository. If the code changes, this page changes with it.",
@@ -48,12 +48,12 @@ export const EN: TechnicalDocument = {
           lines: [
             "src/",
             "  app/                 pages and route handlers (App Router)",
-            "    api/               79 route files grouped by domain",
+            "    api/               80 route files grouped by domain",
             "    styles/            tokens, typography, structure, cards, dialogs, detail pages",
             "    proxy.ts           CSP with nonce and security headers",
             "  components/          server shell and client islands",
             "  lib/",
-            "    db/                connection, base schema (v2), migrations (v3–v76), seed",
+            "    db/                connection, base schema (v2), migrations (v3–v79), seed",
             "    repo/              SQL queries per domain; repo.ts only re-exports",
             "    validation.ts      Zod schemas with translated messages",
             "    secret-box.ts      reversible encryption with a key ring (TOTP)",
@@ -61,7 +61,7 @@ export const EN: TechnicalDocument = {
             "    e2e-v2*.ts         device identity, ratchet, key directory and safety numbers",
             "    route.ts           route wrapper: session, body, quota, errors",
             "tests/                 unit and integration test suite",
-            "e2e/                   browser tests with Playwright (13 spec files; the WebCrypto/IndexedDB smoke also runs in Firefox and WebKit)",
+            "e2e/                   browser tests with Playwright (14 spec files; the WebCrypto/IndexedDB smoke also runs in Firefox and WebKit)",
             "deploy/                systemd, nginx, environment template and guide",
           ],
         },
@@ -115,7 +115,7 @@ export const EN: TechnicalDocument = {
         },
         {
           kind: "p",
-          text: "The API has 79 route files under `src/app/api`, and every one of them goes through `route()` (`src/lib/route.ts`). The wrapper applies the session, the Zod schema for the body, the quota, the origin guard for mutations, the translation of errors into JSON (`handleApiError()`) and the trace headers in a single place. `tests/route.test.ts` checks against the files that no route stays outside the wrapper, drops the JSON error translation or skips the origin check on writes.",
+          text: "The API has 80 route files under `src/app/api`, and every one of them goes through `route()` (`src/lib/route.ts`). The wrapper applies the session, the Zod schema for the body, the quota, the origin guard for mutations, the translation of errors into JSON (`handleApiError()`) and the trace headers in a single place. `tests/route.test.ts` checks against the files that no route stays outside the wrapper, drops the JSON error translation or skips the origin check on writes.",
         },
         {
           kind: "list",
@@ -143,7 +143,7 @@ export const EN: TechnicalDocument = {
         {
           kind: "list",
           items: [
-            "`books` is the edition (unique ISBN) and `listings` the specific copy; `books.work_key` groups the editions of one and the same work, so they share the conversation and the list of copies.",
+            "`books` is the edition (unique ISBN) and `listings` the specific copy; `works` is the work and `books.work_id` points at it, so editions share the page, the conversation and the list of copies. `books.work_key` keeps the derived key used to find the work.",
             "Copy states: `available`, `reserved`, `given`, `paused`, `removed`.",
             "Request states: `pending`, `accepted`, `declined`, `cancelled`, `completed`, `expired`.",
             "Search with FTS5 maintained by triggers: `listings_fts` for the catalogue and `books_fts` for works; `unaccent()` folds accents so that “Lucía” is found by typing “lucia”.",
@@ -209,7 +209,7 @@ export const EN: TechnicalDocument = {
             "Directory `0700` and database `0600`; `npm run db:backup` uses the `.backup()` API of SQLite and encrypts with AES-256-GCM if `WANDERBIBLIOTHEK_BACKUP_KEY` is present.",
             "Registration with a honeypot, a minimum elapsed time and optional Cloudflare Turnstile; a generic message so that registered email addresses are not revealed.",
             "Single-use account tokens, hashed and with an expiry; changing the password revokes every session.",
-            "`GET /api/account/export` delivers all data as JSON, **envelopes included**: without them nothing could be decrypted outside the app.",
+            "`POST /api/account/export` delivers account data and activity as JSON, **envelopes included**: without them nothing could be decrypted outside the app. With 2FA active it requires the code; `GET` remains only as compatibility for accounts without 2FA.",
             "Deleting the account anonymises the profile, withdraws its copies, deletes its device keys, direct conversations, reviews, book comments (leaving an empty placeholder when they had replies), reading lists, favourites, follows, votes and notifications; it keeps the exchange history without breaking other people's threads.",
             "An encrypted message is rejected when the envelope for one of the recipient's active devices is missing: that device could not read it and the failure would only show up days later.",
             "Notifications that identify another person keep their text in the in-app inbox, but the email and push copies use a generic text and an opaque `/api/notifications/<id>/go` link: the mail provider and the push service never receive the sender or the direct link. This removes copies of the graph from logs and third parties; it does **not** remove `dm_threads(user_a, user_b)` or `requests(requester_id, owner_id)`, which is the remaining limit described in `docs/e2e-protocol-v2.md` §9.1.",
@@ -314,7 +314,7 @@ export const EN: TechnicalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "`npm test` runs the unit and integration suite with the Node test runner on SQLite in memory; `npm run test:e2e` adds 67 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto and IndexedDB smoke in Firefox and WebKit.",
+          text: "`npm test` runs the unit and integration suite with the Node test runner on SQLite in memory; `npm run test:e2e` adds 76 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto and IndexedDB smoke in Firefox and WebKit.",
         },
         {
           kind: "p",

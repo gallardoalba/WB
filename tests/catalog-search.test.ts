@@ -130,6 +130,18 @@ test("el buscador encuentra por título y por autoría sin acentos", () => {
   assert.ok(conAcento.some((book) => book.title === "El infinito en un junco"));
 });
 
+test("los títulos no latinos no se fusionan y se pueden buscar", () => {
+  const user = nuevaCuenta("Unicode", "unicode@example.test");
+  const primero = publicar(user.id, "战争与和平", "托尔斯泰", null);
+  const segundo = publicar(user.id, "安娜·卡列尼娜", "托尔斯泰", null);
+  assert.notEqual(primero.bookId, segundo.bookId, "dos obras chinas distintas no comparten ficha");
+
+  const resultados = repo.catalogPage(null, catalogParams({ q: "战争" }));
+  assert.equal(resultados.total, 1, "la consulta china filtra, no devuelve todo el catálogo");
+  assert.equal(resultados.items[0]?.title, "战争与和平");
+  assert.equal(resultados.items[0]?.bookId, primero.bookId);
+});
+
 test("el buscador devuelve primero los títulos que empiezan por el término", () => {
   const user = nuevaCuenta("Orden", "orden@example.test");
   publicar(user.id, "Der Vorleser", "Bernhard Schlink", null);
@@ -213,6 +225,81 @@ test("corregir el título actualiza la búsqueda de todas las copias", () => {
   for (const fila of claves) {
     assert.match(fila.search_key, /titulo corregido/, "sin tildes, como busca el catálogo");
   }
+});
+
+test("quien solo comparte ISBN no puede editar la ficha ni la portada de la obra", () => {
+  const creadora = nuevaCuenta("Creadora", "creadora@example.test");
+  const copia = nuevaCuenta("Copia", "copia@example.test");
+  const original = publicar(creadora.id, "Obra original", "Autora Original", "9783000000099");
+  const ajena = publicar(copia.id, "Obra original", "Autora Original", "9783000000099");
+  assert.equal(ajena.bookId, original.bookId, "comparten la misma obra por ISBN");
+
+  assert.throws(
+    () =>
+      repo.editListing(copia.id, ajena.id, {
+        condition: "Buen estado",
+        city: "Leipzig",
+        notes: "",
+        tags: [],
+        title: "Ficha secuestrada",
+      }),
+    /Solo quien dio de alta la obra/,
+  );
+  assert.equal(repo.getListing(original.id, creadora.id)?.title, "Obra original");
+
+  // Enviar la ficha sin cambiarla no cuenta como intento de edición.
+  repo.editListing(copia.id, ajena.id, {
+    condition: "Como nuevo",
+    city: "Leipzig",
+    notes: "",
+    tags: [],
+    title: "Obra original",
+    author: "Autora Original",
+    publisher: "",
+    year: "",
+    series: "",
+  });
+  assert.equal(repo.getListing(ajena.id, copia.id)?.condition, "Como nuevo");
+
+  assert.equal(repo.canManageBookCover(original.bookId, copia.id), false);
+  assert.equal(repo.canManageBookCover(original.bookId, creadora.id), true);
+});
+
+test("la estantería guardada respeta los bloqueos", () => {
+  const lectora = nuevaCuenta("Lectora Bloqueo", "lectora-bloqueo@example.test");
+  const autora = nuevaCuenta("Autora Bloqueo", "autora-bloqueo@example.test");
+  const listing = publicar(autora.id, "Libro bloqueado", "Autora Bloqueo", null);
+  repo.setFavorite(lectora.id, listing.id, true);
+  assert.ok(
+    repo.shelfListings(lectora.id, "saved").items.some((item) => item.id === listing.id),
+    "el guardado se ve antes de bloquear",
+  );
+
+  repo.blockUser(lectora.id, autora.id);
+  assert.equal(
+    repo.shelfListings(lectora.id, "saved").items.some((item) => item.id === listing.id),
+    false,
+    "un bloqueo también lo saca de la estantería",
+  );
+});
+
+test("una obra antigua sin created_by deja editar a quien publicó la primera copia", () => {
+  const primera = nuevaCuenta("Primera Copia", "primera-copia@example.test");
+  const segunda = nuevaCuenta("Segunda Copia", "segunda-copia@example.test");
+  const db = dbModule.getDb();
+  db.prepare(
+    "INSERT INTO books (id, title, title_key, author, category, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run("bok_sin_dueno", "Obra antigua", "obra antigua", "Autora", "Ficción", "2020-01-01T00:00:00Z");
+  db.prepare(
+    "INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at) VALUES (?, ?, ?, ?, ?, 'available', ?, ?)",
+  ).run("lst_antigua_1", "bok_sin_dueno", primera.id, "Buen estado", "Leipzig", "", "2020-01-01T00:00:00Z");
+  db.prepare(
+    "INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at) VALUES (?, ?, ?, ?, ?, 'available', ?, ?)",
+  ).run("lst_antigua_2", "bok_sin_dueno", segunda.id, "Buen estado", "Leipzig", "", "2020-02-01T00:00:00Z");
+
+  assert.equal(repo.canEditBook("bok_sin_dueno", primera.id), true);
+  assert.equal(repo.canEditBook("bok_sin_dueno", segunda.id), false);
+  assert.equal(repo.canManageBookCover("bok_sin_dueno", primera.id), true);
 });
 
 test("no se edita la ficha de un ejemplar ajeno ni de uno retirado", () => {
@@ -435,4 +522,28 @@ test("republicar un ISBN no reagrupa la obra aunque el título se escriba distin
     .prepare("SELECT COUNT(*) AS count FROM books WHERE isbn = ?")
     .get(isbn) as { count: number };
   assert.equal(books.count, 1, "no se ha creado una edición nueva");
+});
+
+test("ocultar la ciudad la quita del índice de búsqueda y no la revela por q", () => {
+  const user = nuevaCuenta("Ciudad Reservada", "ciudad-reservada@example.test");
+  const listing = publicar(user.id, "Libro de ciudad reservada", "Autora Reservada");
+  const db = dbModule.getDb();
+  db.prepare("UPDATE listings SET city = 'Zzyzx', search_key = ? WHERE id = ?").run(
+    "libro de ciudad reservada autora reservada zzyzx",
+    listing.id,
+  );
+  repo.setUserPrivacy(user.id, {
+    profileVisibility: "members",
+    cityPrecision: "hidden",
+    signAs: "name",
+    dmPolicy: "mutual",
+  });
+
+  const resultados = repo.catalogPage(null, catalogParams({ q: "zzyzx" }));
+  assert.equal(resultados.items.some((item) => item.id === listing.id), false);
+  const guardado = dbModule
+    .getDb()
+    .prepare("SELECT search_key FROM listings WHERE id = ?")
+    .get(listing.id) as { search_key: string };
+  assert.doesNotMatch(guardado.search_key, /zzyzx/);
 });

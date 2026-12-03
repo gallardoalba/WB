@@ -13,11 +13,14 @@ import { before, test } from "node:test";
 process.env.WANDERBIBLIOTHEK_DB = ":memory:";
 
 type RepoModule = typeof import("../src/lib/repo.ts");
+type DbModule = typeof import("../src/lib/db/index.ts");
 
 let repo: RepoModule;
+let dbModule: DbModule;
 
 before(async () => {
   repo = await import("../src/lib/repo.ts");
+  dbModule = await import("../src/lib/db/index.ts");
 });
 
 const errorDe = (action: () => unknown): Error & { status?: number } => {
@@ -29,11 +32,22 @@ const errorDe = (action: () => unknown): Error & { status?: number } => {
   assert.fail("se esperaba un error y no lo hubo");
 };
 
-test("solo se archiva un intercambio cancelado o completado", () => {
+test("una solicitud pendiente no se archiva", () => {
   // `req_seed_2` sigue pendiente: archivarla escondería trabajo por hacer.
   const error = errorDe(() => repo.setRequestArchived("req_seed_2", "usr_clara", true));
   assert.equal(error.status, 409);
-  assert.match(error.message, /cancelados o completados/);
+  assert.match(error.message, /terminados/);
+});
+
+test("los estados rechazado y caducado también se archivan", () => {
+  const db = dbModule.getDb();
+  // `req_seed_2` está pendiente entre Clara y Diego.
+  db.prepare("UPDATE requests SET status = 'declined' WHERE id = 'req_seed_2'").run();
+  assert.equal(repo.setRequestArchived("req_seed_2", "usr_clara", true).archived, true);
+
+  db.prepare("UPDATE requests SET status = 'expired' WHERE id = 'req_seed_2'").run();
+  assert.equal(repo.setRequestArchived("req_seed_2", "usr_clara", false).archived, false);
+  assert.equal(repo.setRequestArchived("req_seed_2", "usr_clara", true).archived, true);
 });
 
 test("un tercero no puede archivar ni ver el cajón de otra persona", () => {

@@ -2428,6 +2428,83 @@ function migrateToV76(db: Db) {
   db.pragma("user_version = 76");
 }
 
+/**
+ * v77: propiedad de la obra e índices por ciudad.
+ *
+ * La ficha (`books`) y la portada se comparten entre todas las copias, así que
+ * no puede editarlas cualquiera que publique un ejemplar con el mismo ISBN:
+ * `created_by` fija quién dio de alta la obra. Las bases antiguas se rellenan
+ * con quien publicó la primera copia, que es la regla que se aplicaba hasta
+ * ahora. Se añaden además índices para los filtros frecuentes por ciudad.
+ */
+function migrateToV77(db: Db) {
+  const columns = (db.pragma("table_info(books)") as { name: string }[]).map((column) => column.name);
+  if (!columns.includes("created_by")) {
+    db.exec("ALTER TABLE books ADD COLUMN created_by TEXT REFERENCES users(id)");
+  }
+  db.exec(`
+    UPDATE books
+       SET created_by = (
+         SELECT owner_id FROM listings
+          WHERE listings.book_id = books.id
+          ORDER BY listings.created_at ASC, listings.rowid ASC
+          LIMIT 1
+       )
+     WHERE created_by IS NULL
+       AND EXISTS (SELECT 1 FROM listings WHERE listings.book_id = books.id);
+    CREATE INDEX IF NOT EXISTS users_city ON users(city);
+    CREATE INDEX IF NOT EXISTS listings_city_status ON listings(city, status);
+  `);
+  db.pragma("user_version = 77");
+}
+
+/**
+ * v78: idempotencia de mensajes.
+ *
+ * El cliente puede mandar un `clientMessageId`; si el envío se reintenta tras
+ * un timeout, el servidor devuelve el mensaje ya guardado en vez de duplicarlo.
+ * El índice es parcial para no afectar a los clientes antiguos, que no lo envían.
+ */
+function migrateToV78(db: Db) {
+  for (const table of ["messages", "dm_messages"]) {
+    const columns = (db.pragma(`table_info(${table})`) as { name: string }[]).map(
+      (column) => column.name,
+    );
+    if (!columns.includes("client_message_id")) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN client_message_id TEXT`);
+    }
+  }
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS messages_sender_client_id
+      ON messages(sender_id, client_message_id)
+      WHERE client_message_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS dm_messages_sender_client_id
+      ON dm_messages(sender_id, client_message_id)
+      WHERE client_message_id IS NOT NULL;
+  `);
+  db.pragma("user_version = 78");
+}
+
+/**
+ * v79: idempotencia acotada a la conversación.
+ *
+ * Un `client_message_id` debe ser único por remitente **dentro de un hilo**: dos
+ * conversaciones pueden reutilizar el mismo id sin devolver el mensaje ajeno.
+ */
+function migrateToV79(db: Db) {
+  db.exec(`
+    DROP INDEX IF EXISTS messages_sender_client_id;
+    DROP INDEX IF EXISTS dm_messages_sender_client_id;
+    CREATE UNIQUE INDEX IF NOT EXISTS messages_request_sender_client_id
+      ON messages(request_id, sender_id, client_message_id)
+      WHERE client_message_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS dm_messages_thread_sender_client_id
+      ON dm_messages(thread_id, sender_id, client_message_id)
+      WHERE client_message_id IS NOT NULL;
+  `);
+  db.pragma("user_version = 79");
+}
+
 export function migrate(db: Db) {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
@@ -2443,7 +2520,26 @@ export function migrate(db: Db) {
   // base es pequeña.
   db.pragma("secure_delete = ON");
 
-  if (userVersion(db) >= SCHEMA_VERSION) return;
+  const version = userVersion(db);
+  // Una base más nueva que el código no se toca: es lo que ocurre tras un
+  // rollback de imagen y seguir leyendo produciría errores de columnas. Fallar
+  // aquí obliga a restaurar el backup o a volver a la imagen que corresponde.
+  if (version > SCHEMA_VERSION) {
+    throw new Error(
+      `La base de datos está en la versión ${version}, más nueva que la que entiende este código (${SCHEMA_VERSION}). ` +
+        "Restaura una copia anterior o vuelve a desplegar la imagen que migró la base.",
+    );
+  }
+  if (version === SCHEMA_VERSION) {
+    // Una base que ya está en la versión actual puede tener filas restauradas o
+    // escritas sin `search_key` (intervención manual, backup, corte a mitad del
+    // backfill). Se repara de forma barata sin repetir la escalera.
+    const missing = db
+      .prepare("SELECT 1 FROM listings WHERE search_key = '' LIMIT 1")
+      .get();
+    if (missing) backfillSearchKeys(db);
+    return;
+  }
 
   renameLegacyCityColumns(db);
 
@@ -2499,80 +2595,83 @@ export function migrate(db: Db) {
   }
   }
 
-  if (userVersion(db) < 3) migrateToV3(db);
-  if (userVersion(db) < 4) migrateToV4(db);
-  if (userVersion(db) < 5) migrateToV5(db);
-  if (userVersion(db) < 6) migrateToV6(db);
-  if (userVersion(db) < 7) migrateToV7(db);
-  if (userVersion(db) < 8) migrateToV8(db);
-  if (userVersion(db) < 9) migrateToV9(db);
-  if (userVersion(db) < 10) migrateToV10(db);
-  if (userVersion(db) < 11) migrateToV11(db);
-  if (userVersion(db) < 12) migrateToV12(db);
-  if (userVersion(db) < 13) migrateToV13(db);
-  if (userVersion(db) < 14) migrateToV14(db);
-  if (userVersion(db) < 15) migrateToV15(db);
-  if (userVersion(db) < 16) migrateToV16(db);
-  if (userVersion(db) < 17) migrateToV17(db);
-  if (userVersion(db) < 18) migrateToV18(db);
-  if (userVersion(db) < 19) migrateToV19(db);
-  if (userVersion(db) < 20) migrateToV20(db);
-  if (userVersion(db) < 21) migrateToV21(db);
-  if (userVersion(db) < 22) migrateToV22(db);
-  if (userVersion(db) < 23) migrateToV23(db);
-  if (userVersion(db) < 24) migrateToV24(db);
-  if (userVersion(db) < 25) migrateToV25(db);
-  if (userVersion(db) < 26) migrateToV26(db);
-  if (userVersion(db) < 27) migrateToV27(db);
-  if (userVersion(db) < 28) migrateToV28(db);
-  if (userVersion(db) < 29) migrateToV29(db);
-  if (userVersion(db) < 30) migrateToV30(db);
-  if (userVersion(db) < 31) migrateToV31(db);
-  if (userVersion(db) < 32) migrateToV32(db);
-  if (userVersion(db) < 33) migrateToV33(db);
-  if (userVersion(db) < 34) migrateToV34(db);
-  if (userVersion(db) < 35) migrateToV35(db);
-  if (userVersion(db) < 36) migrateToV36(db);
-  if (userVersion(db) < 37) migrateToV37(db);
-  if (userVersion(db) < 38) migrateToV38(db);
-  if (userVersion(db) < 39) migrateToV39(db);
-  if (userVersion(db) < 40) migrateToV40(db);
-  if (userVersion(db) < 41) migrateToV41(db);
-  if (userVersion(db) < 42) migrateToV42(db);
-  if (userVersion(db) < 43) migrateToV43(db);
-  if (userVersion(db) < 44) migrateToV44(db);
-  if (userVersion(db) < 45) migrateToV45(db);
-  if (userVersion(db) < 46) migrateToV46(db);
-  if (userVersion(db) < 47) migrateToV47(db);
-  if (userVersion(db) < 48) migrateToV48(db);
-  if (userVersion(db) < 49) migrateToV49(db);
-  if (userVersion(db) < 50) migrateToV50(db);
-  if (userVersion(db) < 51) migrateToV51(db);
-  if (userVersion(db) < 52) migrateToV52(db);
-  if (userVersion(db) < 53) migrateToV53(db);
-  if (userVersion(db) < 54) migrateToV54(db);
-  if (userVersion(db) < 55) migrateToV55(db);
-  if (userVersion(db) < 56) migrateToV56(db);
-  if (userVersion(db) < 57) migrateToV57(db);
-  if (userVersion(db) < 58) migrateToV58(db);
-  if (userVersion(db) < 59) migrateToV59(db);
-  if (userVersion(db) < 60) migrateToV60(db);
-  if (userVersion(db) < 61) migrateToV61(db);
-  if (userVersion(db) < 62) migrateToV62(db);
-  if (userVersion(db) < 63) migrateToV63(db);
-  if (userVersion(db) < 64) migrateToV64(db);
-  if (userVersion(db) < 65) migrateToV65(db);
-  if (userVersion(db) < 66) migrateToV66(db);
-  if (userVersion(db) < 67) migrateToV67(db);
-  if (userVersion(db) < 68) migrateToV68(db);
-  if (userVersion(db) < 69) migrateToV69(db);
-  if (userVersion(db) < 70) migrateToV70(db);
-  if (userVersion(db) < 71) migrateToV71(db);
-  if (userVersion(db) < 72) migrateToV72(db);
-  if (userVersion(db) < 73) migrateToV73(db);
-  if (userVersion(db) < 74) migrateToV74(db);
-  if (userVersion(db) < 75) migrateToV75(db);
-  if (userVersion(db) < 76) migrateToV76(db);
+  if (userVersion(db) < 3) db.transaction(() => migrateToV3(db))();
+  if (userVersion(db) < 4) db.transaction(() => migrateToV4(db))();
+  if (userVersion(db) < 5) db.transaction(() => migrateToV5(db))();
+  if (userVersion(db) < 6) db.transaction(() => migrateToV6(db))();
+  if (userVersion(db) < 7) db.transaction(() => migrateToV7(db))();
+  if (userVersion(db) < 8) db.transaction(() => migrateToV8(db))();
+  if (userVersion(db) < 9) db.transaction(() => migrateToV9(db))();
+  if (userVersion(db) < 10) db.transaction(() => migrateToV10(db))();
+  if (userVersion(db) < 11) db.transaction(() => migrateToV11(db))();
+  if (userVersion(db) < 12) db.transaction(() => migrateToV12(db))();
+  if (userVersion(db) < 13) db.transaction(() => migrateToV13(db))();
+  if (userVersion(db) < 14) db.transaction(() => migrateToV14(db))();
+  if (userVersion(db) < 15) db.transaction(() => migrateToV15(db))();
+  if (userVersion(db) < 16) db.transaction(() => migrateToV16(db))();
+  if (userVersion(db) < 17) db.transaction(() => migrateToV17(db))();
+  if (userVersion(db) < 18) db.transaction(() => migrateToV18(db))();
+  if (userVersion(db) < 19) db.transaction(() => migrateToV19(db))();
+  if (userVersion(db) < 20) db.transaction(() => migrateToV20(db))();
+  if (userVersion(db) < 21) db.transaction(() => migrateToV21(db))();
+  if (userVersion(db) < 22) db.transaction(() => migrateToV22(db))();
+  if (userVersion(db) < 23) db.transaction(() => migrateToV23(db))();
+  if (userVersion(db) < 24) db.transaction(() => migrateToV24(db))();
+  if (userVersion(db) < 25) db.transaction(() => migrateToV25(db))();
+  if (userVersion(db) < 26) db.transaction(() => migrateToV26(db))();
+  if (userVersion(db) < 27) db.transaction(() => migrateToV27(db))();
+  if (userVersion(db) < 28) db.transaction(() => migrateToV28(db))();
+  if (userVersion(db) < 29) db.transaction(() => migrateToV29(db))();
+  if (userVersion(db) < 30) db.transaction(() => migrateToV30(db))();
+  if (userVersion(db) < 31) db.transaction(() => migrateToV31(db))();
+  if (userVersion(db) < 32) db.transaction(() => migrateToV32(db))();
+  if (userVersion(db) < 33) db.transaction(() => migrateToV33(db))();
+  if (userVersion(db) < 34) db.transaction(() => migrateToV34(db))();
+  if (userVersion(db) < 35) db.transaction(() => migrateToV35(db))();
+  if (userVersion(db) < 36) db.transaction(() => migrateToV36(db))();
+  if (userVersion(db) < 37) db.transaction(() => migrateToV37(db))();
+  if (userVersion(db) < 38) db.transaction(() => migrateToV38(db))();
+  if (userVersion(db) < 39) db.transaction(() => migrateToV39(db))();
+  if (userVersion(db) < 40) db.transaction(() => migrateToV40(db))();
+  if (userVersion(db) < 41) db.transaction(() => migrateToV41(db))();
+  if (userVersion(db) < 42) db.transaction(() => migrateToV42(db))();
+  if (userVersion(db) < 43) db.transaction(() => migrateToV43(db))();
+  if (userVersion(db) < 44) db.transaction(() => migrateToV44(db))();
+  if (userVersion(db) < 45) db.transaction(() => migrateToV45(db))();
+  if (userVersion(db) < 46) db.transaction(() => migrateToV46(db))();
+  if (userVersion(db) < 47) db.transaction(() => migrateToV47(db))();
+  if (userVersion(db) < 48) db.transaction(() => migrateToV48(db))();
+  if (userVersion(db) < 49) db.transaction(() => migrateToV49(db))();
+  if (userVersion(db) < 50) db.transaction(() => migrateToV50(db))();
+  if (userVersion(db) < 51) db.transaction(() => migrateToV51(db))();
+  if (userVersion(db) < 52) db.transaction(() => migrateToV52(db))();
+  if (userVersion(db) < 53) db.transaction(() => migrateToV53(db))();
+  if (userVersion(db) < 54) db.transaction(() => migrateToV54(db))();
+  if (userVersion(db) < 55) db.transaction(() => migrateToV55(db))();
+  if (userVersion(db) < 56) db.transaction(() => migrateToV56(db))();
+  if (userVersion(db) < 57) db.transaction(() => migrateToV57(db))();
+  if (userVersion(db) < 58) db.transaction(() => migrateToV58(db))();
+  if (userVersion(db) < 59) db.transaction(() => migrateToV59(db))();
+  if (userVersion(db) < 60) db.transaction(() => migrateToV60(db))();
+  if (userVersion(db) < 61) db.transaction(() => migrateToV61(db))();
+  if (userVersion(db) < 62) db.transaction(() => migrateToV62(db))();
+  if (userVersion(db) < 63) db.transaction(() => migrateToV63(db))();
+  if (userVersion(db) < 64) db.transaction(() => migrateToV64(db))();
+  if (userVersion(db) < 65) db.transaction(() => migrateToV65(db))();
+  if (userVersion(db) < 66) db.transaction(() => migrateToV66(db))();
+  if (userVersion(db) < 67) db.transaction(() => migrateToV67(db))();
+  if (userVersion(db) < 68) db.transaction(() => migrateToV68(db))();
+  if (userVersion(db) < 69) db.transaction(() => migrateToV69(db))();
+  if (userVersion(db) < 70) db.transaction(() => migrateToV70(db))();
+  if (userVersion(db) < 71) db.transaction(() => migrateToV71(db))();
+  if (userVersion(db) < 72) db.transaction(() => migrateToV72(db))();
+  if (userVersion(db) < 73) db.transaction(() => migrateToV73(db))();
+  if (userVersion(db) < 74) db.transaction(() => migrateToV74(db))();
+  if (userVersion(db) < 75) db.transaction(() => migrateToV75(db))();
+  if (userVersion(db) < 76) db.transaction(() => migrateToV76(db))();
+  if (userVersion(db) < 77) db.transaction(() => migrateToV77(db))();
+  if (userVersion(db) < 78) db.transaction(() => migrateToV78(db))();
+  if (userVersion(db) < 79) db.transaction(() => migrateToV79(db))();
 
   backfillSearchKeys(db);
 }

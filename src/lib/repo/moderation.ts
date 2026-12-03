@@ -152,10 +152,12 @@ export function submitIncidentResponse(
 
   const updated = db
     .prepare(
-      "UPDATE reports SET response = ?, response_by = ?, response_at = ? WHERE id = ? AND status = 'open'",
+      "UPDATE reports SET response = ?, response_by = ?, response_at = ? WHERE id = ? AND status = 'open' AND (response IS NULL OR response = '')",
     )
     .run(text, userId, nowIso(), report.id);
-  if (updated.changes !== 1) throw new ApiError(409, "La incidencia ya está resuelta.");
+  if (updated.changes !== 1) {
+    throw new ApiError(409, "La incidencia ya está resuelta o ya has respondido.");
+  }
 
   notify({
     userId: report.reporter_id,
@@ -440,11 +442,18 @@ function applyModeration(
     if (!listing) throw new ApiError(404, "El ejemplar no existe.");
 
     if (action === "hide_listing") {
-      // Se conserva el estado previo (available/paused/reserved/given) para
-      // poder restaurarlo tal cual y no republicar algo que estaba entregado.
+      // Se conserva el estado previo (available/paused/given) para restaurarlo
+      // tal cual. Un `reserved` pasa a `available` porque al ocultar se
+      // cancelan las solicitudes aceptadas: volver a `reserved` dejaría el
+      // ejemplar bloqueado sin ningún intercambio. Si el dueño ya lo había
+      // retirado, se marca `removed` para no republicarlo al restaurar.
       db.prepare(
         `UPDATE listings
-            SET moderated_from = CASE WHEN status = 'removed' THEN moderated_from ELSE status END,
+            SET moderated_from = CASE
+                  WHEN status = 'removed' THEN COALESCE(moderated_from, 'removed')
+                  WHEN status = 'reserved' THEN 'available'
+                  ELSE status
+                END,
                 status = 'removed'
           WHERE id = ?`,
       ).run(targetId);
@@ -485,21 +494,32 @@ function applyModeration(
         throw new ApiError(409, "Ese ejemplar no está retirado.");
       }
       const previous = listing.moderated_from;
+      // `reserved` solo se recupera si sigue habiendo una solicitud aceptada
+      // (no es el caso tras ocultar, pero puede haberla creado otro proceso).
+      const hasAccepted = Boolean(
+        db.prepare("SELECT 1 FROM requests WHERE listing_id = ? AND status = 'accepted' LIMIT 1").get(targetId),
+      );
       const restored: ListingStatus =
-        previous === "paused" || previous === "reserved" || previous === "given"
-          ? previous
-          : "available";
+        previous === "reserved" && !hasAccepted
+          ? "available"
+          : previous === "paused" || previous === "reserved" || previous === "given" || previous === "removed"
+            ? previous
+            : "available";
       db.prepare("UPDATE listings SET status = ?, moderated_from = NULL WHERE id = ?").run(
         restored,
         targetId,
       );
-      notify({
-        userId: listing.owner_id,
-        type: "moderation",
-        title: "Tu ejemplar vuelve a estar publicado",
-        body: `«${listing.title}» se ha restablecido tras la revisión.`,
-        listingId: targetId,
-      });
+      // Si el dueño lo había retirado antes de la revisión, restaurar la
+      // moderación no lo republica.
+      if (restored !== "removed") {
+        notify({
+          userId: listing.owner_id,
+          type: "moderation",
+          title: "Tu ejemplar vuelve a estar publicado",
+          body: `«${listing.title}» se ha restablecido tras la revisión.`,
+          listingId: targetId,
+        });
+      }
     }
     return;
   }

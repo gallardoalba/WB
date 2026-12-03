@@ -50,7 +50,7 @@ Moderation actions are written to an internal audit log that only administration
 npm run informe:moderacion
 ```
 
-Separately, each instance publishes **signed snapshots of the public catalogue**
+Separately, each instance publishes **snapshots of the public catalogue** (cryptographically signed when `TRANSPARENCY_SIGNING_KEY` is configured)
 at `/api/transparency`: the works on offer and the cities where they are, never
 who owns a copy. Anyone can download the exact NDJSON, recompute its Merkle root
 and check the Ed25519 signature. That is how content transparency is done without
@@ -64,7 +64,7 @@ the signed release image and `/api/version`, and its limits are stated in
 An instance should not depend on a single person. The deployment guide recommends:
 
 - at least two administrators, with `npm run admin:create` (and `npm run moderator:create` for moderation-only accounts);
-- encrypted backups kept off the server, with a rehearsed restore (`npm run db:verify`);
+- encrypted backups kept off the server, with a rehearsed restore (`npm run db:restore-drill`; `npm run db:verify` checks a copy can be opened);
 - a documented handover for the domain, DNS, server provider, credentials, mail provider and backup keys.
 
 On top of that, every instance must write down a closure procedure: tell the

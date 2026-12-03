@@ -45,4 +45,7 @@ test("el estado del ejemplar acompaña al de la solicitud", () => {
   assert.equal(listingStatusFor("available", "pending"), "available");
   assert.equal(listingStatusFor("reserved", "expired"), "reserved");
   assert.equal(listingStatusFor("paused", "expired"), "paused");
+  // Rechazar o cancelar no devuelve al catálogo un ejemplar pausado.
+  assert.equal(listingStatusFor("paused", "declined"), "paused");
+  assert.equal(listingStatusFor("paused", "cancelled"), "paused");
 });

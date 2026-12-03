@@ -195,6 +195,30 @@ test("la apelación la revisa otra persona y, si se estima, reactiva la cuenta",
   assert.match(lastMail(db, "diego@wanderbibliothek.test")!.subject, /apelación/i);
 });
 
+test("estimar una apelación antigua no levanta una sanción posterior", () => {
+  clearSanctions();
+  repo.moderateTarget("usr_admin", {
+    action: "suspend_user",
+    targetType: "user",
+    targetId: "usr_diego",
+    reason: "Primera sanción",
+    days: 30,
+  });
+  const appealId = repo.createAppeal("usr_diego", "Apelo la primera sanción.");
+
+  repo.moderateTarget("usr_admin", {
+    action: "suspend_user",
+    targetType: "user",
+    targetId: "usr_diego",
+    reason: "Segunda sanción distinta",
+    days: 30,
+  });
+
+  repo.resolveAppeal("usr_admin2", appealId, "upheld", "Se estima la primera.");
+  assert.equal(user("usr_diego")!.is_suspended, 1, "la sanción vigente sigue en pie");
+  assert.equal(user("usr_diego")!.suspension_reason, "Segunda sanción distinta");
+});
+
 test("el informe de moderación da cifras agregadas y coherentes", () => {
   const report = repo.moderationReport(30);
   assert.equal(typeof report.reports.open, "number");
@@ -229,6 +253,21 @@ test("el enlace de apelación vale una vez, para apelar y para nadie más", asyn
     purpose: "appeal",
   });
   assert.equal(tokens.consumeAccountToken(token, "appeal"), null);
+});
+
+test("si crear la apelación falla, el enlace no se gasta", async () => {
+  const tokens = await import("../src/lib/account-tokens.ts");
+  const token = tokens.issueAccountToken("usr_lucia", "appeal");
+  assert.throws(() =>
+    tokens.consumeAccountTokenThen(token, "appeal", () => {
+      throw new Error("fallo al crear");
+    }),
+  );
+  assert.equal(tokens.peekAccountToken(token, "appeal"), "usr_lucia", "sigue vivo");
+  assert.deepEqual(tokens.consumeAccountTokenThen(token, "appeal", () => true), {
+    userId: "usr_lucia",
+    value: true,
+  });
 });
 
 test("sin sanción activa no hay nada que apelar", () => {

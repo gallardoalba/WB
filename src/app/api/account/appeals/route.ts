@@ -1,4 +1,4 @@
-import { assertTokenShape, consumeAccountToken } from "@/lib/account-tokens";
+import { assertTokenShape, consumeAccountTokenThen } from "@/lib/account-tokens";
 import { json, readJson } from "@/lib/api";
 import { ApiError } from "@/lib/errors";
 import { createAppeal } from "@/lib/repo";
@@ -24,9 +24,12 @@ export const POST = route<undefined, "none">(
     }
     const { token, message } = appealSchema.parse(await readJson(request));
     assertTokenShape(token);
-    const consumed = consumeAccountToken(token, "appeal");
+    // El token se consume en la misma transacción que crea la apelación: si
+    // esta falla, el enlace no queda gastado y se puede reintentar.
+    const consumed = consumeAccountTokenThen(token, "appeal", (userId) =>
+      createAppeal(userId, message),
+    );
     if (!consumed) throw new ApiError(410, "El enlace ha caducado o ya se ha usado.");
-    createAppeal(consumed.userId, message);
     return json({ ok: true });
   },
 );

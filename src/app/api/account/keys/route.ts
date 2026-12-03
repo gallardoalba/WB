@@ -52,6 +52,7 @@ export const PUT = route(
     const body = await readJson(request);
     const { platform, ...publicJwk } = publicKeySchema.parse(body);
     const password = (body as { password?: unknown }).password;
+    const code = (body as { code?: unknown }).code;
 
     // Comprobar que la clave es un punto válido de P-256 antes de publicarla.
     try {
@@ -69,6 +70,7 @@ export const PUT = route(
     const saved = await changePublicKey(user.id, publicJwk, {
       password: typeof password === "string" && password.length > 0 ? password : undefined,
       platform,
+      code: typeof code === "string" && code.length > 0 ? code : undefined,
     });
 
     if (saved.changed) {
@@ -84,6 +86,7 @@ export const PUT = route(
           ? "Se ha activado una clave distinta en otro dispositivo. Revisa que seas tú."
           : "Un dispositivo nuevo ha publicado su clave. Revisa que sea tuyo.",
         link: "/u/" + user.id,
+        private: true,
       });
       // Al rotar, quien chatea contigo tiene que confirmar la nueva huella
       // antes de seguir enviando mensajes cifrados. Al añadir una ranura los
@@ -97,6 +100,7 @@ export const PUT = route(
             title: "Cambio de clave de cifrado",
             body: "La persona con la que hablabas ha cambiado su clave. Confirma la nueva huella antes de enviar mensajes.",
             link: "/u/" + user.id,
+            private: true,
           });
         }
       }

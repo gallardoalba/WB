@@ -45,6 +45,15 @@ test("una contraseña se guarda con sal y se verifica sin guardarla en claro", a
   assert.equal(await password.verifyPassword(INCORRECTA, hash), false);
 });
 
+test("el hash señuelo usa los mismos parámetros que los actuales", () => {
+  // Si el señuelo se quedara con parámetros antiguos, el login tardaría la
+  // mitad para un correo inexistente y se podría enumerar cuentas por tiempo.
+  const parts = password.DUMMY_PASSWORD_HASH.split("$");
+  assert.equal(parts.length, 4, "formato actual con parámetros");
+  assert.equal(parts[1], "32768,8,1");
+  assert.equal(password.needsRehash(password.DUMMY_PASSWORD_HASH), false);
+});
+
 test("dos hashes de la misma contraseña son distintos y los dos valen", async () => {
   const uno = await password.hashPassword(CORRECTA);
   const otro = await password.hashPassword(CORRECTA);
@@ -98,7 +107,10 @@ test("un hash del formato antiguo sigue valiendo y se marca para renovar", async
 test("el hash señuelo del login no abre ninguna cuenta", async () => {
   // Sirve para que el login tarde lo mismo cuando el correo no existe; no debe
   // coincidir con ninguna contraseña real.
-  assert.match(password.DUMMY_PASSWORD_HASH, /^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/);
+  assert.match(
+    password.DUMMY_PASSWORD_HASH,
+    /^scrypt\$32768,8,1\$[0-9a-f]{32}\$[0-9a-f]{128}$/,
+  );
   for (const intento of ["", CORRECTA, "password123", "1234567890"]) {
     assert.equal(await password.verifyPassword(intento, password.DUMMY_PASSWORD_HASH), false);
   }
@@ -205,5 +217,25 @@ test("cambiar la contraseña invalida la anterior", async () => {
     await password.verifyPassword(CORRECTA, actualizado.passwordHash),
     false,
     "la contraseña anterior deja de valer",
+  );
+});
+
+test("la reautenticación aplica el mismo bloqueo que el login", async () => {
+  const hash = await password.hashPassword(CORRECTA);
+  const user = repo.createUser({
+    name: "Reautenticación",
+    email: "reauth@wanderbibliothek.test",
+    passwordHash: hash,
+    city: "Stuttgart",
+  });
+  for (let intento = 0; intento < 6; intento += 1) {
+    assert.equal(await repo.verifyPasswordWithLockout(user.id, hash, INCORRECTA), false);
+  }
+  await assert.rejects(
+    () => repo.verifyPasswordWithLockout(user.id, hash, CORRECTA),
+    (error: unknown) =>
+      error instanceof Error &&
+      "status" in error &&
+      (error as { status: number }).status === 429,
   );
 });

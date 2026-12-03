@@ -47,6 +47,22 @@ test("la clave de obra ignora mayúsculas, acentos y subtítulo", () => {
   assert.notEqual(base, workKeyFromTitle("El infinito en un junco", "Otra persona"));
 });
 
+test("la clave de obra distingue títulos no latinos", () => {
+  assert.notEqual(
+    workKeyFromTitle("战争与和平", "托尔斯泰"),
+    workKeyFromTitle("安娜·卡列尼娜", "托尔斯泰"),
+    "dos obras chinas del mismo autor no pueden compartir clave",
+  );
+  assert.equal(
+    workKeyFromTitle("战争与和平", "托尔斯泰"),
+    workKeyFromTitle("战争与和平", "托尔斯泰"),
+  );
+});
+
+test("una clave sin letras ni números no agrupa obras distintas", () => {
+  assert.notEqual(workKeyFromTitle("!!!", "???"), workKeyFromTitle("...", "***"));
+});
+
 test("la clave de Open Library identifica la obra, no la edición", () => {
   assert.equal(workKeyFromOpenLibrary("/works/OL20770492W"), "ol:OL20770492W");
   assert.equal(workKeyFromOpenLibrary("OL20770492W"), "ol:OL20770492W");

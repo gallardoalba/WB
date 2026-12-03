@@ -421,6 +421,8 @@ export type DirectThreadView = {
   canMessage: boolean;
   reason: "ok" | "mutual" | "blocked" | "no-key";
   messages: DirectMessageView[];
+  /** Hay mensajes más antiguos que los de esta página. */
+  hasMore: boolean;
 };
 
 export type NotificationView = {
@@ -652,6 +654,8 @@ export type PublicProfile = {
   restricted: boolean;
   /** Fecha de registro, para mostrar la antigüedad de la cuenta. */
   memberSince: string;
+  /** Si la persona permite enseñar el recorrido agregado de sus ejemplares. */
+  showJourney: boolean;
 };
 
 export type ReadingListView = {

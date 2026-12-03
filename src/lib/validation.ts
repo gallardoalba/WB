@@ -54,6 +54,7 @@ export const registerSchema = z.object({
   // Campo trampa: si llega relleno, el alta se descarta en silencio.
   website: z.string().max(200, "El campo oculto no puede superar 200 caracteres.").optional().default(""),
   startedAt: z.coerce.number().int().optional(),
+  challenge: z.string().max(200, "La prueba de humanidad ha caducado.").optional(),
   turnstileToken: z.string().max(4_000, "La prueba de humanidad ha caducado.").optional(),
   // El RGPD (art. 8) exige 16 años para consentir el tratamiento por sí mismo.
   // No se verifica la edad: se deja constancia de que la persona lo declara.
@@ -83,7 +84,7 @@ export const loginSchema = z.object({
     .toLowerCase()
     .max(254, "El correo es demasiado largo.")
     .refine((value) => z.email().safeParse(value).success, "Introduce un correo válido."),
-  password: z.string().min(1, "Escribe tu contraseña."),
+  password: z.string().min(1, "Escribe tu contraseña.").max(200, "La contraseña es demasiado larga."),
   // Segundo factor opcional: solo se pide cuando la cuenta lo tiene activo.
   // Vale el código de 6 dígitos de la aplicación o uno de los de recuperación
   // (diez caracteres con un guion en medio).
@@ -290,6 +291,14 @@ const envelopeFields = {
  */
 export const encryptedMessageSchema = z
   .object({
+    /** Idempotencia del cliente: un reintento devuelve el mensaje ya guardado. */
+    clientMessageId: z
+      .string()
+      .trim()
+      .min(8, "El identificador del mensaje es demasiado corto.")
+      .max(100, "El identificador del mensaje es demasiado largo.")
+      .regex(/^[A-Za-z0-9._-]+$/, "El identificador del mensaje no es válido.")
+      .optional(),
     keyId: envelopeFields.keyId.optional(),
     envelopes: z.array(z.object(envelopeFields)).min(1).max(4).optional(),
     ciphertext: envelopeFields.ciphertext.optional(),
@@ -457,10 +466,23 @@ export const passwordChangeSchema = z.object({
     .min(10, "La nueva contraseña debe tener al menos 10 caracteres.")
     .max(200, "La contraseña es demasiado larga.")
     .refine((value) => !isCommonPassword(value), "Esa contraseña es demasiado habitual."),
+  // Con 2FA activo, cambiar la contraseña exige también el segundo factor.
+  code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
 });
 
 export const deleteAccountSchema = z.object({
   password: z.string().min(1, "Escribe tu contraseña para confirmar."),
+  // Con 2FA activo, borrar la cuenta exige también el segundo factor.
+  code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
+});
+
+export const logoutSchema = z.object({
+  endpoint: z.string().url("El endpoint Push no es válido.").max(2_000).optional(),
+});
+
+export const accountExportSchema = z.object({
+  // Con 2FA activo, la exportación completa exige el segundo factor.
+  code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
 });
 
 export const tokenSchema = z.object({
@@ -716,5 +738,7 @@ export const publishDeviceSchema = z.object({
    * de un solo uso, que es la operación corriente.
    */
   password: z.string().max(200, "La contraseña es demasiado larga.").optional(),
+  /** Segundo factor cuando la cuenta lo tiene activo. */
+  code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
 });
 

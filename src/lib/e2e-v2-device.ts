@@ -201,6 +201,7 @@ export type DeviceApi = {
     signature: string;
     oneTimeKeys: v2.SignedOneTimeKey[];
     password?: string;
+    code?: string;
   }): Promise<{ oneTimeKeys: number }>;
   listDevices(userId: string): Promise<
     { deviceId: string; identityKey: string; signingKey: string; bundleSignature: string }[]
@@ -273,6 +274,7 @@ export async function openDevice(input: {
   store: DeviceStore;
   api: DeviceApi;
   password?: string;
+  code?: string;
   deviceId?: string;
 }): Promise<Session> {
   const stored = await input.store.load(input.userId);
@@ -296,6 +298,7 @@ export async function openDevice(input: {
           ...keys,
           oneTimeKeys: v2.oneTimeKeys(account, stored.deviceId),
           password: input.password,
+          code: input.code,
         });
         v2.markKeysAsPublished(account);
         stored.published = true;
@@ -332,7 +335,7 @@ export async function openDevice(input: {
 
     const keys = v2.deviceKeys(account, deviceId);
     const oneTimeKeys = v2.oneTimeKeys(account, deviceId);
-    await input.api.publish({ ...keys, oneTimeKeys, password: input.password });
+    await input.api.publish({ ...keys, oneTimeKeys, password: input.password, code: input.code });
     v2.markKeysAsPublished(account);
 
     state.published = true;

@@ -1,10 +1,9 @@
-import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { sendSuspensionEmail } from "@/lib/account-tokens";
 import { processOutbox } from "@/lib/outbox";
 import { json, readJson } from "@/lib/api";
 import { hasOpenAppeal, suspendedAccountByEmail } from "@/lib/repo";
-import { clientKey, guard, hasClientIp, hit } from "@/lib/throttle";
+import { clientKey, guard, hasClientIp, hit, pseudonymizeEmail } from "@/lib/throttle";
 import { appealLinkSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
 
@@ -27,7 +26,7 @@ export const POST = route<undefined, "none">(
       hit({ bucket: "account:appeal-link:ip", key: clientKey(request), limit: 10, windowMs: 60 * 60 * 1000 });
     }
     const { email } = appealLinkSchema.parse(await readJson(request));
-    const emailKey = createHash("sha256").update(email).digest("hex");
+    const emailKey = pseudonymizeEmail(email);
     hit({ bucket: "account:appeal-link:email", key: emailKey, limit: 3, windowMs: 60 * 60 * 1000 });
 
     const account = suspendedAccountByEmail(email);

@@ -9,8 +9,9 @@
 # que devuelve `location ~* (\.php|\.env|…)`) y el segundo sobre el `error.log`
 # (las líneas «limiting requests» del `limit_req`).
 #
-# ⚠ `ignoreip` incluye la IP pública del servidor a propósito: el propio host
-# puede pedirse recursos a sí mismo y un baneo de sí mismo rompería el servicio.
+# ⚠ Añade la IP pública del servidor a `ignoreip` en los jails que apliquen: el
+# propio host puede pedirse recursos a sí mismo y un baneo de sí mismo rompería
+# el servicio.`ignoreself` no siempre cubre el tráfico que sale por la IP pública.
 
 [wb-nginx-scan]
 enabled = true

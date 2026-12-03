@@ -1,11 +1,11 @@
 import { json, readJson } from "@/lib/api";
 import { ApiError } from "@/lib/errors";
-import { verifyPassword } from "@/lib/password";
 import {
   generateRecoveryCodes,
   getTotpState,
   getUserWithPassword,
-  verifySecondFactor,
+  verifyPasswordWithLockout,
+  verifySecondFactorWithLockout,
 } from "@/lib/repo";
 import { route } from "@/lib/route";
 import { totpRecoverySchema } from "@/lib/validation";
@@ -23,13 +23,13 @@ export const POST = route(
     const input = totpRecoverySchema.parse(await readJson(request));
 
     const account = getUserWithPassword(user.email);
-    if (!account || !(await verifyPassword(input.password, account.passwordHash))) {
+    if (!account || !(await verifyPasswordWithLockout(user.id, account.passwordHash, input.password))) {
       throw new ApiError(401, "La contraseña no es correcta.");
     }
     if (!getTotpState(user.id).enabled) {
       throw new ApiError(409, "Activa la verificación en dos pasos antes de generar códigos.");
     }
-    if (!verifySecondFactor(user.id, input.code)) {
+    if (!(await verifySecondFactorWithLockout(user.id, input.code))) {
       throw new ApiError(422, "El código no es válido o ha caducado.");
     }
 

@@ -53,7 +53,11 @@ export function listingStatusFor(
       return "given";
     case "declined":
     case "cancelled":
-      return current === "given" || current === "removed" ? current : "available";
+      // Un ejemplar que su dueño había pausado sigue pausado: rechazar o
+      // cancelar una solicitud no debe devolverlo al catálogo sin querer.
+      return current === "given" || current === "removed" || current === "paused"
+        ? current
+        : "available";
     default:
       // pending y expired no alteran la disponibilidad del ejemplar.
       return current;

@@ -78,7 +78,12 @@ export async function verifyOlmAssets(): Promise<void> {
   if (typeof document === "undefined") return;
   try {
     const manifest = await fetch("/olm/integrity.json", { cache: "no-cache" });
-    if (!manifest.ok) return;
+    if (!manifest.ok) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error("Falta /olm/integrity.json: no se puede verificar el binario de libolm.");
+      }
+      return;
+    }
     const data = (await manifest.json()) as {
       files?: Record<string, { sha256?: string }>;
     };
@@ -115,9 +120,12 @@ function loadScript(src: string): Promise<void> {
         script.src = src;
         script.async = true;
         script.dataset.olm = src;
-        // Si el build no dejó `integrity.json` (por ejemplo, un `next dev`
-        // antiguo) se carga igualmente: la comprobación de `prebuild` sigue
-        // siendo la barrera principal.
+        // En producción no se carga un script sin SRI; en desarrollo se tolera
+        // para no romper un `next dev` sin el prebuild de assets.
+        if (!integrity && process.env.NODE_ENV === "production") {
+          reject(new Error("Falta la integridad de olm.js en producción."));
+          return;
+        }
         if (integrity) script.integrity = integrity;
         script.onload = () => resolve();
         script.onerror = () => reject(new Error("No se pudo cargar libolm."));

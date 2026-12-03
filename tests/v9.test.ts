@@ -122,6 +122,7 @@ test("el muro del perfil trae solo la actividad y los comentarios de esa cuenta"
   assert.ok(comments.every((item) => item.author.id === "usr_clara"));
   // Un comentario oculto por moderación desaparece del muro público.
   if (comments.length > 0) {
+    const beforeCount = repo.countAuthorComments("usr_clara", viewer);
     repo.moderateTarget("usr_admin", {
       action: "hide_comment",
       targetType: "comment",
@@ -131,6 +132,11 @@ test("el muro del perfil trae solo la actividad y los comentarios de esa cuenta"
     assert.equal(
       after.some((item) => item.id === comments[0]!.id),
       false,
+    );
+    assert.equal(
+      repo.countAuthorComments("usr_clara", viewer),
+      beforeCount - 1,
+      "la cabecera cuenta lo mismo que la lista, también con comentarios ocultos",
     );
     repo.moderateTarget("usr_admin", {
       action: "restore_comment",

@@ -298,7 +298,7 @@ export function privacyDocument(locale: Locale, config: LegalConfig): LegalDocum
           "Apelaciones resueltas: 2 años desde su presentación.",
           "Denuncias resueltas: 1 año desde su presentación.",
           "Cuenta y perfil: hasta que se borra la cuenta.",
-          "Registros del servidor: dirección IP, ruta sin la cadena de consulta y código de respuesta, según la rotación del sistema (`logrotate`, 14 días por defecto). No se registran las búsquedas ni los enlaces de un solo uso.",
+          "Registros del servidor: dirección IP, ruta sin la cadena de consulta, código de respuesta, tamaño, tiempo y un identificador aleatorio de petición, según la rotación del sistema (`logrotate`, 14 días por defecto). No se registra el User-Agent, ni las búsquedas, ni los enlaces de un solo uso.",
         ],
       },
       {
@@ -316,7 +316,7 @@ export function privacyDocument(locale: Locale, config: LegalConfig): LegalDocum
       {
         heading: "5. Cookies y almacenamiento local",
         body: [
-          "Dos cookies técnicas y ninguna más: la de sesión (HttpOnly, Secure, SameSite=Lax, 14 días) para iniciar sesión y, solo tras cambiar el idioma manualmente, la preferencia de idioma (1 año). Ninguna sirve para publicidad ni analítica, y ambas son estrictamente necesarias para el servicio (Alemania: § 25.2 TDDDG; Austria: § 165.3 TKG 2021).",
+          "Dos cookies técnicas y ninguna más: la de sesión (HttpOnly, Secure, SameSite=Lax, 14 días) para iniciar sesión y la preferencia de idioma (1 año), que se guarda al usar el selector o al abrir un enlace con `?lang=` o un prefijo `/es`/`/en`. Ninguna sirve para publicidad ni analítica, y ambas son estrictamente necesarias para el servicio (Alemania: § 25.2 TDDDG; Austria: § 165.3 TKG 2021).",
           "En el navegador permanecen el tema elegido, la guía descartada y las huellas de las claves de mensajería hasta que se borren los datos del sitio; estos valores no se envían al servidor. La lista de inicio descartada se guarda en la cuenta.",
           "Para el cifrado de extremo a extremo, el navegador guarda una clave privada no exportable en IndexedDB. El servidor no la recibe; la aplicación puede usarla para operaciones criptográficas. Tras borrar la cuenta, la clave local permanece hasta que se borren los datos del sitio en el navegador.",
           "En producción se registra automáticamente un service worker; no guarda respuestas de páginas en caché y se usa para la función Push. La suscripción Push solo se crea tras activarla y conceder permiso en el navegador; ese permiso no sustituye la información sobre el tratamiento de datos.",
@@ -328,8 +328,8 @@ export function privacyDocument(locale: Locale, config: LegalConfig): LegalDocum
       {
         heading: "6. Visibilidad de los datos",
         body: [
-          "El perfil (nombre, ciudad, biografía, libros) es visible para personas con sesión iniciada: de ahí vive la comunidad.",
-          "Puedes elegir quién ve tu perfil (toda la comunidad, solo a quienes sigues o nadie), si tu ciudad se enseña, si se cuenta el recorrido de tus ejemplares (ciudades y meses, nunca personas), si firmas reseñas y comentarios con tu nombre o como «una persona de la comunidad», y quién puede escribirte por mensaje directo. La ciudad exacta se sigue viendo en un intercambio aceptado, porque sin ella no se puede quedar.",
+          "El perfil (nombre, ciudad, biografía y estantería) es visible para personas con sesión iniciada: de ahí vive la comunidad. Los ejemplares disponibles aparecen en el catálogo aunque la ficha del perfil esté restringida; la identidad del dueño solo se enseña según la sesión.",
+          "Puedes elegir quién ve tu ficha de perfil, estantería y aparición en el directorio (toda la comunidad, solo a quienes sigues o nadie), si tu ciudad se enseña, si se cuenta el recorrido de tus ejemplares (ciudades y meses, nunca personas), si firmas reseñas y comentarios con tu nombre o como «una persona de la comunidad», y quién puede escribirte por mensaje directo. La ciudad exacta se sigue viendo en un intercambio aceptado, porque sin ella no se puede quedar.",
           "La portada y el catálogo se pueden ver y recorrer sin cuenta. Sin sesión, cada ejemplar muestra el libro y la ciudad: nunca quién lo publica, su nota ni la fecha exacta. Con sesión, la ficha puede contar el recorrido de la copia: ciudades y meses, nunca las personas.",
           "El catálogo, las fichas de obra, las listas, el directorio de lectores y los perfiles llevan la indicación `noindex` y no se incluyen en el sitemap. Los buscadores deben poder acceder a esas páginas para leerla; `robots.txt` no es un control de acceso. La indicación no impide consultar el contenido público y retirar resultados ya indexados puede tardar.",
         ],
@@ -344,9 +344,10 @@ export function privacyDocument(locale: Locale, config: LegalConfig): LegalDocum
       {
         heading: "8. Tus derechos",
         body: [
-          "Acceso y portabilidad: «Descargar datos» en la cuenta genera un JSON con todo lo guardado.",
+          "Acceso y portabilidad: «Descargar datos» en la cuenta genera un JSON con los datos de la cuenta y su actividad. Se excluyen secretos de seguridad (hashes, tokens, claves privadas) y registros internos de abuso, que no son datos del titular.",
           "Rectificación: nombre, ciudad y biografía se cambian cuando quieras.",
           "Supresión: «Borrar cuenta» anonimiza la cuenta y elimina sesiones, avisos, listas, bloqueos, favoritos, notas personales, las claves de dispositivo publicadas y las valoraciones, también las recibidas. Los mensajes de intercambio se conservan con el autor ya anonimizado porque forman parte del historial de otras personas; las conversaciones directas se borran enteras, también para la otra persona.",
+          "El registro de transparencia conserva de forma append-only las claves públicas de dispositivo y sus revocaciones, incluso después de borrar la cuenta, para que las pruebas de consistencia sigan siendo verificables. No contiene claves privadas, mensajes ni datos de contacto.",
           "Oposición a los correos de aviso: en cualquier momento desde la cuenta.",
           "Reclamación: ante la autoridad de control de protección de datos competente. En Alemania, normalmente la del estado federado correspondiente; en Austria, la Datenschutzbehörde (DSB).",
           "Limitación del tratamiento: mientras se resuelve una oposición o un borrado, puedes pedir que se limite el tratamiento escribiendo a la dirección de contacto de arriba.",

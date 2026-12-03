@@ -50,24 +50,35 @@ without demonstrated impact.
 
 ## Encryption protocol and threat model
 
-Exchange and direct messages are end-to-end encrypted. The protocol, the
-adversaries it considers and the limitations that are **accepted on purpose**
-are written down in [`docs/e2e-protocol.md`](docs/e2e-protocol.md). The main
-one: there is **no forward secrecy** and no post-compromise security. A leaked
-device key decrypts every message that was encrypted to it, past and future;
-key rotation stops future exposure but does not rewrite history. Do not report
-that as a vulnerability unless the document's assumptions have changed. Reports
-about a concrete break of the documented design (key substitution that the
+Exchange and direct messages are end-to-end encrypted. There are two protocols
+during the transition:
+
+- **v1** ([`docs/e2e-protocol.md`](docs/e2e-protocol.md)) uses static identity
+  keys and has **no forward secrecy, no post-compromise security and no
+  anti-replay**. A leaked v1 key decrypts every message encrypted to it, past
+  and future; key rotation stops future exposure but does not rewrite history.
+  These limitations are accepted for v1 and are not vulnerabilities by
+  themselves.
+- **v2** ([`docs/e2e-protocol-v2.md`](docs/e2e-protocol-v2.md)) uses a Double
+  Ratchet from libolm and provides forward secrecy and post-compromise
+  security after a fresh ratchet. Its remaining limits are explicit: TOFU on
+  first contact, no post-quantum protection, metadata is not hidden, and the
+  binding/format has not had an independent cryptographic audit.
+
+v1 remains available until `E2E_V1_SUNSET`. Do not report the documented v1
+limitations as vulnerabilities unless the assumptions in its document have
+changed. Reports about a concrete break of either design (key substitution the
 safety number does not reveal, an envelope that crosses threads, plaintext in
-the database) are in scope.
+the database, a v2 replay accepted) are in scope.
 
 ## Good practice for self-hosters
 
 - Always serve over **HTTPS**: the session cookie is `__Host-` and the browser
   drops it over HTTP.
-- Set `APP_ENCRYPTION_KEY`, `MAIL_WEBHOOK_URL`, `MAINTENANCE_TOKEN` and
-  `TRUST_PROXY=1` before opening public registration (startup warns about what
-  is missing).
+- Set `APP_ENCRYPTION_KEY`, `WANDERBIBLIOTHEK_BACKUP_KEY`, a mail provider
+  (`BREVO_API_KEY` + `MAIL_FROM` or `MAIL_WEBHOOK_URL`), `MAINTENANCE_TOKEN` and
+  `TRUST_PROXY=1` before opening public registration. In production a missing
+  mandatory key aborts startup with a clear log error.
 - Enable two-step verification on the administration account.
 - Keep backups encrypted and **off** the server.
 - Do not publish the `.data/` directory or the contents of

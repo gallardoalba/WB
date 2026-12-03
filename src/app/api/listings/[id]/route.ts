@@ -45,7 +45,7 @@ export const PATCH = route<undefined, "user", { id: string }>(
     if ("status" in input) {
       setListingStatus(user.id, id, input.status);
     } else {
-      editListing(user.id, id, input);
+      editListing(user.id, id, input, user.isAdmin);
     }
     invalidatePublicData();
     return json({ ok: true });

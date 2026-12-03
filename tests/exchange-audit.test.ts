@@ -672,6 +672,28 @@ function intercambioAceptado(owner = "usr_clara", requester = "usr_diego") {
   return { listing, request };
 }
 
+test("aceptar o retirar avisa a las solicitudes rivales que ya no hay nada que esperar", () => {
+  const listing = nuevoEjemplar();
+  const elegida = repo.createRequest("usr_diego", listing.id);
+  const rival = repo.createRequest("usr_ana", listing.id);
+  repo.updateRequestStatus(elegida.id, "usr_clara", "accepted");
+
+  const aviso = repo
+    .listNotifications("usr_ana")
+    .find((item) => item.type === "expired" && item.requestId === rival.id);
+  assert.ok(aviso, "la solicitud rival recibe un aviso de caducidad");
+
+  const retirado = nuevoEjemplar();
+  const pendiente = repo.createRequest("usr_diego", retirado.id);
+  repo.removeListing("usr_clara", retirado.id);
+  assert.ok(
+    repo
+      .listNotifications("usr_diego")
+      .some((item) => item.type === "expired" && item.requestId === pendiente.id),
+    "retirar el ejemplar también avisa a quien lo había pedido",
+  );
+});
+
 test("no hay conversación mientras la solicitud está pendiente", () => {
   const listing = nuevoEjemplar();
   const request = repo.createRequest("usr_diego", listing.id);

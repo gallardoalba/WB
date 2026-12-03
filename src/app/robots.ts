@@ -18,6 +18,8 @@ const AI_TRAINING_BOTS = [
   "CCBot",
   "Bytespider",
   "Amazonbot",
+  "Kangaroo-Bot",
+  "image-meta.com",
   "Google-Extended",
   "Applebot-Extended",
   "meta-externalagent",

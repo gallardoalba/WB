@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Lock, LogOut, ShieldCheck } from "lucide-react";
-import { api } from "@/lib/client-api";
+import { api, ClientApiError } from "@/lib/client-api";
 import { ensureIdentity } from "@/lib/e2e";
 import { localePath } from "@/lib/locale";
 import type { RequestView, SessionUser } from "@/lib/domain";
@@ -69,6 +69,10 @@ export function AccountSettings({
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
+  /** Código 2FA compartido por las acciones sensibles de esta página. */
+  const [accountCode, setAccountCode] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [privacy, setPrivacy] = useState({
     profileVisibility: user.profileVisibility,
     cityPrecision: user.cityPrecision,
@@ -114,11 +118,13 @@ export function AccountSettings({
   const [keys, setKeys] = useState<StoredKeys | null>(null);
   const [localKeyId, setLocalKeyId] = useState<string | null>(null);
   const [keyPassword, setKeyPassword] = useState("");
+  const [keyCode, setKeyCode] = useState("");
   const [keyBusy, setKeyBusy] = useState(false);
   const [v2Active, setV2Active] = useState(false);
   const [v2Orphan, setV2Orphan] = useState(false);
   const [v2Busy, setV2Busy] = useState(false);
   const [v2Password, setV2Password] = useState("");
+  const [v2Code, setV2Code] = useState("");
   const [v2NeedsPassword, setV2NeedsPassword] = useState(false);
   const [v2Msg, setV2Msg] = useState("");
   const [v2Error, setV2Error] = useState("");
@@ -287,7 +293,8 @@ export function AccountSettings({
   async function logout() {
     setPending(true);
     try {
-      await api("/api/auth/logout", { method: "POST" });
+      const { currentPushEndpoint } = await import("@/lib/push-client");
+      await api("/api/auth/logout", { method: "POST", body: { endpoint: await currentPushEndpoint() } });
       router.replace(localePath(locale, "/"));
       router.refresh();
     } finally {
@@ -336,6 +343,7 @@ export function AccountSettings({
       // Añadir la ranura a una cuenta que ya cifra pide la contraseña igual que
       // rotarla: si no, una sesión abierta bastaría para instalar otra clave.
       if ((keys?.keys?.length ?? 0) > 0) body.password = keyPassword;
+      if (totp?.enabled) body.code = keyCode;
       const saved = await api<StoredKeys>("/api/account/keys", {
         method: "PUT",
         body,
@@ -343,6 +351,7 @@ export function AccountSettings({
       setKeys(saved);
       setLocalKeyId(identity.keyId);
       setKeyPassword("");
+      setKeyCode("");
       setKeyMsg(t("Cifrado activado en este navegador."));
       router.refresh();
     } catch (caught) {
@@ -411,18 +420,25 @@ export function AccountSettings({
       // cero: publicar el mismo id no lo resucita y la clave privada antigua
       // ya no sirve para las sesiones nuevas.
       if (v2Orphan) await activated.forgetV2Device(user.id);
-      await activated.activateV2(user.id, v2Password || undefined);
+      await activated.activateV2(user.id, v2Password || undefined, v2Code || undefined);
       setV2Orphan(false);
       setV2Active(true);
       setV2NeedsPassword(false);
       setV2Password("");
+      setV2Code("");
       setV2Msg(t("Cifrado v2 activado en este navegador."));
       const fresh = await import("@/lib/e2e-v2-chat");
       setMyDeviceId(await fresh.deviceIdFor(user.id).catch(() => null));
       await loadV2Devices();
     } catch (caught) {
       const status = (caught as { status?: number }).status;
-      if (status === 428) {
+      const details =
+        caught instanceof ClientApiError && caught.body && typeof caught.body === "object"
+          ? ((caught.body as { details?: { totpRequired?: boolean } }).details ?? {})
+          : {};
+      if (status === 428 && details.totpRequired) {
+        setV2Error(t("Confirma el código de verificación para publicar este dispositivo."));
+      } else if (status === 428) {
         setV2NeedsPassword(true);
         setV2Error(t("Confirma tu contraseña para publicar este dispositivo."));
       } else {
@@ -642,10 +658,11 @@ export function AccountSettings({
     try {
       await api("/api/account/password", {
         method: "PATCH",
-        body: { currentPassword, newPassword },
+        body: { currentPassword, newPassword, code: accountCode },
       });
       setCurrentPassword("");
       setNewPassword("");
+      setAccountCode("");
       setAccountMsg(t("Contraseña actualizada. Se cerraron las demás sesiones."));
     } catch (caught) {
       setAccountError(caught instanceof Error ? caught.message : t("No se pudo cambiar la contraseña."));
@@ -654,12 +671,39 @@ export function AccountSettings({
     }
   }
 
+  async function downloadExport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setExportBusy(true);
+    setExportError("");
+    try {
+      const data = await api<unknown>("/api/account/export", {
+        method: "POST",
+        body: { code: accountCode },
+      });
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `wanderbibliothek-${user.id}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setAccountCode("");
+    } catch (caught) {
+      setExportError(caught instanceof Error ? caught.message : t("No se pudieron descargar tus datos."));
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   async function removeAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusyAccount(true);
     setAccountError("");
     try {
-      await api("/api/account/delete", { method: "POST", body: { password: deletePassword } });
+      await api("/api/account/delete", {
+        method: "POST",
+        body: { password: deletePassword, code: accountCode },
+      });
       router.replace(localePath(locale, "/"));
       router.refresh();
     } catch (caught) {
@@ -824,6 +868,19 @@ export function AccountSettings({
               onChange={(event) => setNewPassword(event.target.value)}
               required
             />
+            {totp?.enabled && (
+              <>
+                <label htmlFor="password-code">{t("Código de verificación o de recuperación")}</label>
+                <input
+                  id="password-code"
+                  type="text"
+                  autoComplete="one-time-code"
+                  value={accountCode}
+                  onChange={(event) => setAccountCode(event.target.value)}
+                  required
+                />
+              </>
+            )}
             <button className="primary-button small" type="submit" disabled={busyAccount}>
               {t("Guardar contraseña")}
             </button>
@@ -1028,14 +1085,37 @@ export function AccountSettings({
           </ul>
 
           {keys !== null && !keyActive && !hasAnySlot && (
-            <button
-              className="secondary-button small"
-              type="button"
-              disabled={keyBusy}
-              onClick={() => void activateKey()}
-            >
-              {keyBusy ? t("Activando…") : t("Activar el cifrado en este navegador")}
-            </button>
+            totp?.enabled ? (
+              <form onSubmit={(event) => { event.preventDefault(); void activateKey(); }}>
+                <label htmlFor="key-code">
+                  {t("Código de verificación o de recuperación")}
+                  <input
+                    id="key-code"
+                    type="text"
+                    autoComplete="one-time-code"
+                    value={keyCode}
+                    onChange={(event) => setKeyCode(event.target.value)}
+                    required
+                  />
+                </label>
+                <button
+                  className="secondary-button small"
+                  type="submit"
+                  disabled={keyBusy || !keyCode}
+                >
+                  {keyBusy ? t("Activando…") : t("Activar el cifrado en este navegador")}
+                </button>
+              </form>
+            ) : (
+              <button
+                className="secondary-button small"
+                type="button"
+                disabled={keyBusy}
+                onClick={() => void activateKey()}
+              >
+                {keyBusy ? t("Activando…") : t("Activar el cifrado en este navegador")}
+              </button>
+            )
           )}
 
           {keys !== null && !keyActive && hasAnySlot && (
@@ -1054,6 +1134,19 @@ export function AccountSettings({
                   required
                 />
               </label>
+              {totp?.enabled && (
+                <label htmlFor="key-code-existing">
+                  {t("Código de verificación o de recuperación")}
+                  <input
+                    id="key-code-existing"
+                    type="text"
+                    autoComplete="one-time-code"
+                    value={keyCode}
+                    onChange={(event) => setKeyCode(event.target.value)}
+                    required
+                  />
+                </label>
+              )}
               <p className="form-hint">
                 {keys.keyId
                   ? t(
@@ -1066,7 +1159,7 @@ export function AccountSettings({
               <button
                 className="secondary-button small"
                 type="submit"
-                disabled={keyBusy || !keyPassword}
+                disabled={keyBusy || !keyPassword || (Boolean(totp?.enabled) && !keyCode)}
               >
                 {keyBusy ? t("Activando…") : t("Usar la clave de este navegador")}
               </button>
@@ -1147,10 +1240,27 @@ export function AccountSettings({
                     />
                   </label>
                 )}
+                {totp?.enabled && (
+                  <label htmlFor="v2-code">
+                    {t("Código de verificación o de recuperación")}
+                    <input
+                      id="v2-code"
+                      type="text"
+                      autoComplete="one-time-code"
+                      value={v2Code}
+                      onChange={(event) => setV2Code(event.target.value)}
+                      required
+                    />
+                  </label>
+                )}
                 <button
                   className="secondary-button small"
                   type="submit"
-                  disabled={v2Busy || (v2NeedsPassword && !v2Password)}
+                  disabled={
+                    v2Busy ||
+                    (v2NeedsPassword && !v2Password) ||
+                    (Boolean(totp?.enabled) && !v2Code)
+                  }
                 >
                   {v2Busy
                     ? t("Activando…")
@@ -1464,9 +1574,30 @@ export function AccountSettings({
           <p className="form-hint">
             {t("Descarga un archivo JSON con los datos de tu cuenta.")}
           </p>
-          <a className="secondary-button small" href="/api/account/export" download>
-            <Download size={14} /> {t("Descargar mis datos")}
-          </a>
+          <form onSubmit={downloadExport}>
+            {totp?.enabled && (
+              <>
+                <label htmlFor="export-code">{t("Código de verificación o de recuperación")}</label>
+                <input
+                  id="export-code"
+                  type="text"
+                  autoComplete="one-time-code"
+                  value={accountCode}
+                  onChange={(event) => setAccountCode(event.target.value)}
+                  required
+                />
+              </>
+            )}
+            {exportError && (
+              <p className="form-error" role="alert">
+                {exportError}
+              </p>
+            )}
+            <button className="secondary-button small" type="submit" disabled={exportBusy}>
+              <Download size={14} />{" "}
+              {exportBusy ? t("Descargando…") : t("Descargar mis datos")}
+            </button>
+          </form>
 
           <div className="danger-zone">
             <h3>{t("Eliminar cuenta")}</h3>
@@ -1482,6 +1613,19 @@ export function AccountSettings({
                 onChange={(event) => setDeletePassword(event.target.value)}
                 required
               />
+              {totp?.enabled && (
+                <>
+                  <label htmlFor="delete-code">{t("Código de verificación o de recuperación")}</label>
+                  <input
+                    id="delete-code"
+                    type="text"
+                    autoComplete="one-time-code"
+                    value={accountCode}
+                    onChange={(event) => setAccountCode(event.target.value)}
+                    required
+                  />
+                </>
+              )}
               <button className="secondary-button small danger" type="submit" disabled={busyAccount}>
                 {t("Eliminar mi cuenta")}
               </button>

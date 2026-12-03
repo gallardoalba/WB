@@ -246,7 +246,7 @@ export function countAuthorComments(authorId: string, viewer: CommentViewer): nu
     .prepare(
       `SELECT COUNT(*) AS value
          FROM book_comments c JOIN users u ON u.id = c.author_id
-        WHERE c.parent_id IS NULL AND c.author_id = @authorId AND ${COMMENT_FILTER}`,
+        WHERE c.parent_id IS NULL AND c.author_id = @authorId AND c.status <> 'hidden' AND ${COMMENT_FILTER}`,
     )
     .get({ authorId, viewerId: viewer?.id ?? "" }) as { value: number };
   return row.value;
@@ -319,6 +319,9 @@ export function createBookComment(input: {
         body: `«${book.title}»: ${commentExcerpt(input.body)}`,
         bookId: book.id,
         link: `/obra/${book.id}#c-${id}`,
+        // Identifica a otra persona (nombre y texto): correo y push solo llevan
+        // un aviso opaco; el detalle queda en la bandeja interna.
+        private: true,
       });
     }
   })();
@@ -425,7 +428,7 @@ export function listRecentComments(
     .prepare(
       `${COMMENT_SELECT}
        WHERE c.parent_id IS NULL AND c.status = 'visible' AND ${COMMENT_FILTER}
-         AND (@city IS NULL OR u.city = @city)
+         AND (@city IS NULL OR (u.city = @city AND u.city_precision <> 'hidden'))
        ORDER BY c.created_at DESC, c.rowid DESC
        LIMIT @take`,
     )

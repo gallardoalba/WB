@@ -15,6 +15,7 @@ import { REPOSITORY } from "./brand";
 import { SCHEMA_VERSION } from "./db/schema";
 import type { Locale } from "./i18n";
 import { EN } from "./technical-en";
+import { TECH_DOC_UPDATED } from "./technical-meta";
 
 export type DocBlock =
   | { kind: "p"; text: string }
@@ -34,12 +35,9 @@ export type TechnicalDocument = {
   sections: DocSection[];
 };
 
-/** Fecha de la última revisión del texto. */
-const UPDATED = "2026-12-01";
-
 const ES: TechnicalDocument = {
   title: "Documentación técnica",
-  updated: UPDATED,
+  updated: TECH_DOC_UPDATED,
   intro: [
     "Cómo está construida Wanderbibliothek: arquitectura, rutas, datos, seguridad y operación. Está pensada para quien va a leer el código, desplegarlo o auditar qué guarda.",
     "Todo lo que se describe aquí está en el repositorio. Si el código cambia, esta página cambia con él.",
@@ -72,12 +70,12 @@ const ES: TechnicalDocument = {
           lines: [
             "src/",
             "  app/                 páginas y manejadores de ruta (App Router)",
-            "    api/               79 rutas agrupadas por dominio",
+            "    api/               80 rutas agrupadas por dominio",
             "    styles/            tokens, tipografía, estructura, tarjetas, diálogos, fichas",
             "    proxy.ts           CSP con nonce y cabeceras de seguridad",
             "  components/          estructura de servidor e islas de cliente",
             "  lib/",
-            "    db/                conexión, esquema base (v2), migraciones (v3–v76), seed",
+            "    db/                conexión, esquema base (v2), migraciones (v3–v79), seed",
             "    repo/              consultas SQL por dominio; repo.ts solo reexporta",
             "    validation.ts      esquemas Zod con mensajes traducidos",
             "    secret-box.ts      cifrado reversible con anillo de claves (TOTP)",
@@ -85,7 +83,7 @@ const ES: TechnicalDocument = {
             "    e2e-v2*.ts         identidad por dispositivo, ratchet, directorio y huellas",
             "    route.ts           envoltorio de rutas: sesión, cuerpo, cuota, errores",
             "tests/                 pruebas unitarias y de integración",
-            "e2e/                   pruebas de navegador con Playwright (13 ficheros; el humo WebCrypto/IndexedDB también en Firefox y WebKit)",
+            "e2e/                   pruebas de navegador con Playwright (14 ficheros; el humo WebCrypto/IndexedDB también en Firefox y WebKit)",
             "deploy/                systemd, nginx, plantilla de entorno y guía",
           ],
         },
@@ -139,7 +137,7 @@ const ES: TechnicalDocument = {
         },
         {
           kind: "p",
-          text: "La API tiene 79 ficheros de ruta en `src/app/api`, y todos pasan por `route()` (`src/lib/route.ts`). El envoltorio aplica en un solo sitio la sesión, el esquema Zod del cuerpo, la cuota, la guardia de origen de las mutaciones, la traducción de errores a JSON (`handleApiError()`) y las cabeceras de traza. `tests/route.test.ts` comprueba sobre los ficheros que ninguna ruta se quede fuera del envoltorio, sin errores en JSON o sin comprobar el origen al escribir.",
+          text: "La API tiene 80 ficheros de ruta en `src/app/api`, y todos pasan por `route()` (`src/lib/route.ts`). El envoltorio aplica en un solo sitio la sesión, el esquema Zod del cuerpo, la cuota, la guardia de origen de las mutaciones, la traducción de errores a JSON (`handleApiError()`) y las cabeceras de traza. `tests/route.test.ts` comprueba sobre los ficheros que ninguna ruta se quede fuera del envoltorio, sin errores en JSON o sin comprobar el origen al escribir.",
         },
         {
           kind: "list",
@@ -167,7 +165,7 @@ const ES: TechnicalDocument = {
         {
           kind: "list",
           items: [
-            "`books` es la edición (ISBN único) y `listings` el ejemplar concreto; `books.work_key` agrupa las ediciones de una misma obra, así que comparten conversación y lista de copias.",
+            "`books` es la edición (ISBN único) y `listings` el ejemplar concreto; `works` es la obra y `books.work_id` apunta a ella, así que las ediciones comparten página, conversación y lista de copias. `books.work_key` conserva la clave derivada con la que se encontró la obra.",
             "Estados de ejemplar: `available`, `reserved`, `given`, `paused`, `removed`.",
             "Estados de solicitud: `pending`, `accepted`, `declined`, `cancelled`, `completed`, `expired`.",
             "Búsqueda con FTS5 mantenida por disparadores: `listings_fts` para el catálogo y `books_fts` para las obras; `unaccent()` pliega las tildes para que «Lucía» se encuentre escribiendo «lucia».",
@@ -233,7 +231,7 @@ const ES: TechnicalDocument = {
             "Directorio `0700` y base `0600`; `npm run db:backup` usa la API `.backup()` de SQLite y cifra con AES-256-GCM si existe `WANDERBIBLIOTHEK_BACKUP_KEY`.",
             "Registro con honeypot, tiempo mínimo y Cloudflare Turnstile opcional; mensaje genérico para no revelar correos registrados.",
             "Tokens de cuenta de un solo uso, hasheados y con caducidad; cambiar la contraseña revoca todas las sesiones.",
-            "`GET /api/account/export` entrega todos los datos en JSON, **incluidos los sobres** de cada mensaje: sin ellos no se podría descifrar nada fuera de la aplicación.",
+            "`POST /api/account/export` entrega los datos de la cuenta y su actividad en JSON, **incluidos los sobres** de cada mensaje: sin ellos no se podría descifrar nada fuera de la aplicación. Con 2FA activo exige el código; `GET` solo queda como compatibilidad para cuentas sin 2FA.",
             "Borrar la cuenta anonimiza el perfil, retira sus ejemplares, borra sus claves de dispositivo, sus conversaciones directas, sus reseñas, sus comentarios de obras —dejando un hueco sin texto si tenían respuestas—, sus listas, favoritos, seguimientos, votos y avisos, y conserva el historial de intercambio sin romper los hilos ajenos.",
             "Un mensaje cifrado se rechaza si falta el sobre de algún dispositivo activo del destinatario: el que se quedara fuera no podría leerlo y el fallo aparecería días después.",
             "Los avisos que identifican a otra persona conservan su texto en la bandeja interna, pero el correo y el push salen con un texto genérico y un enlace opaco `/api/notifications/<id>/go`: ni el proveedor de correo ni el servicio de push reciben el remitente ni el enlace directo. Esto quita copias del grafo de los logs y de terceros; **no** quita `dm_threads(user_a, user_b)` ni `requests(requester_id, owner_id)`, que es el límite que describe `docs/e2e-protocol-v2.md` §9.1.",
@@ -338,7 +336,7 @@ const ES: TechnicalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "`npm test` ejecuta la suite unitaria y de integración con el runner de Node sobre SQLite en memoria; `npm run test:e2e` añade 67 pruebas de navegador en Chromium, que arranca su propio servidor en el puerto 3100; `npm run test:e2e:smoke` ejecuta el humo de WebCrypto e IndexedDB en Firefox y WebKit.",
+          text: "`npm test` ejecuta la suite unitaria y de integración con el runner de Node sobre SQLite en memoria; `npm run test:e2e` añade 76 pruebas de navegador en Chromium, que arranca su propio servidor en el puerto 3100; `npm run test:e2e:smoke` ejecuta el humo de WebCrypto e IndexedDB en Firefox y WebKit.",
         },
         {
           kind: "p",
@@ -483,7 +481,7 @@ const ES: TechnicalDocument = {
 
 const DE: TechnicalDocument = {
   title: "Technische Dokumentation",
-  updated: UPDATED,
+  updated: TECH_DOC_UPDATED,
   intro: [
     "Wie Wanderbibliothek gebaut ist: Architektur, Routen, Daten, Sicherheit und Betrieb. Gedacht für alle, die den Code lesen, die Anwendung betreiben oder prüfen wollen, was gespeichert wird.",
     "Alles hier Beschriebene steht im Repository. Ändert sich der Code, ändert sich diese Seite mit.",
@@ -516,12 +514,12 @@ const DE: TechnicalDocument = {
           lines: [
             "src/",
             "  app/                 Seiten und Route-Handler (App Router)",
-            "    api/               75 Routen, nach Domäne gruppiert",
+            "    api/               80 Routen, nach Domäne gruppiert",
             "    styles/            Tokens, Typografie, Struktur, Karten, Dialoge, Detailseiten",
             "    proxy.ts           CSP mit Nonce und Sicherheits-Header",
             "  components/          Server-Struktur und interaktive Inseln",
             "  lib/",
-            "    db/                Verbindung, Basisschema (v2), Migrationen (v3–v76), Seed",
+            "    db/                Verbindung, Basisschema (v2), Migrationen (v3–v79), Seed",
             "    repo/              SQL-Abfragen je Domäne; repo.ts reexportiert nur",
             "    validation.ts      Zod-Schemata mit übersetzten Meldungen",
             "    secret-box.ts      umkehrbare Verschlüsselung mit Schlüsselring (TOTP)",
@@ -529,7 +527,7 @@ const DE: TechnicalDocument = {
             "    e2e-v2*.ts         Geräteidentität, Ratchet, Verzeichnis und Sicherheitsnummern",
             "    route.ts           Routen-Wrapper: Sitzung, Body, Kontingent, Fehler",
             "tests/                 Unit- und Integrationstests",
-            "e2e/                   Browser-Tests mit Playwright (13 Dateien; der WebCrypto-/IndexedDB-Smoke auch in Firefox und WebKit)",
+            "e2e/                   Browser-Tests mit Playwright (14 Dateien; der WebCrypto-/IndexedDB-Smoke auch in Firefox und WebKit)",
             "deploy/                systemd, nginx, Umgebungsvorlage und Anleitung",
           ],
         },
@@ -583,7 +581,7 @@ const DE: TechnicalDocument = {
         },
         {
           kind: "p",
-          text: "Die API besteht aus 79 Route-Dateien unter `src/app/api`, und alle laufen über `route()` (`src/lib/route.ts`). Der Wrapper wendet an einer Stelle Sitzung, Zod-Schema des Bodys, Kontingent, Herkunftsprüfung der schreibenden Zugriffe, die Übersetzung von Fehlern in JSON (`handleApiError()`) und die Trace-Kopfzeilen an. `tests/route.test.ts` prüft anhand der Dateien, dass keine Route am Wrapper vorbeiläuft, Fehler unübersetzt durchlässt oder beim Schreiben die Herkunft nicht prüft.",
+          text: "Die API besteht aus 80 Route-Dateien unter `src/app/api`, und alle laufen über `route()` (`src/lib/route.ts`). Der Wrapper wendet an einer Stelle Sitzung, Zod-Schema des Bodys, Kontingent, Herkunftsprüfung der schreibenden Zugriffe, die Übersetzung von Fehlern in JSON (`handleApiError()`) und die Trace-Kopfzeilen an. `tests/route.test.ts` prüft anhand der Dateien, dass keine Route am Wrapper vorbeiläuft, Fehler unübersetzt durchlässt oder beim Schreiben die Herkunft nicht prüft.",
         },
         {
           kind: "list",
@@ -611,7 +609,7 @@ const DE: TechnicalDocument = {
         {
           kind: "list",
           items: [
-            "`books` ist die Ausgabe (eindeutige ISBN), `listings` das konkrete Exemplar; `books.work_key` bündelt Ausgaben desselben Werks, sodass sie Gespräch und Exemplarliste teilen.",
+            "`books` ist die Ausgabe (eindeutige ISBN), `listings` das konkrete Exemplar; `works` ist das Werk und `books.work_id` zeigt darauf, sodass Ausgaben Seite, Gespräch und Exemplarliste teilen. `books.work_key` bewahrt den abgeleiteten Schlüssel, mit dem das Werk gefunden wurde.",
             "Zustände eines Exemplars: `available`, `reserved`, `given`, `paused`, `removed`.",
             "Zustände einer Anfrage: `pending`, `accepted`, `declined`, `cancelled`, `completed`, `expired`.",
             "Suche über FTS5, von Triggern gepflegt: `listings_fts` für den Katalog und `books_fts` für die Werke; `unaccent()` faltet Akzente, damit „Lucía“ auch als „lucia“ gefunden wird.",
@@ -677,7 +675,7 @@ const DE: TechnicalDocument = {
             "Verzeichnis `0700` und Datenbank `0600`; `npm run db:backup` nutzt die `.backup()`-API von SQLite und verschlüsselt mit AES-256-GCM, wenn `WANDERBIBLIOTHEK_BACKUP_KEY` gesetzt ist.",
             "Registrierung mit Honeypot, Mindestzeit und optionalem Cloudflare Turnstile; die Antwort ist allgemein gehalten, um keine Adressen zu verraten.",
             "Konto-Tokens sind einmalig, gehasht und befristet; ein Passwortwechsel beendet alle Sitzungen.",
-            "`GET /api/account/export` liefert alle Daten als JSON, **einschließlich der Umschläge** jeder Nachricht: ohne sie ließe sich außerhalb der Anwendung nichts entschlüsseln.",
+            "`POST /api/account/export` liefert die Kontodaten und Aktivität als JSON, **einschließlich der Umschläge** jeder Nachricht: ohne sie ließe sich außerhalb der Anwendung nichts entschlüsseln. Mit aktivem 2FA ist der Code erforderlich; `GET` bleibt nur als Kompatibilität für Konten ohne 2FA.",
             "Das Löschen des Kontos anonymisiert das Profil, zieht die eigenen Exemplare zurück, löscht die Geräteschlüssel, die Direktgespräche, die Rezensionen, die Werkkommentare —bei Antworten bleibt ein leerer Platz—, Listen, Favoriten, Follows, Stimmen und Hinweise und bewahrt den Tauschverlauf, ohne fremde Gespräche zu zerreißen.",
             "Eine verschlüsselte Nachricht wird abgelehnt, wenn der Umschlag für ein aktives Gerät der anderen Person fehlt: Das übergangene Gerät könnte sie nicht lesen, und der Fehler würde erst Tage später auffallen.",
             "Hinweise, die eine andere Person nennen, behalten ihren Text im Posteingang der Anwendung; E-Mail und Push verwenden aber einen allgemeinen Text und einen opaken Link `/api/notifications/<id>/go`: Weder Mailanbieter noch Pushdienst erhalten den Absender oder den direkten Link. Das entfernt Kopien des Graphen aus Logs und von Dritten; es entfernt **nicht** `dm_threads(user_a, user_b)` oder `requests(requester_id, owner_id)`, die verbleibende Grenze aus `docs/e2e-protocol-v2.md` §9.1.",
@@ -782,7 +780,7 @@ const DE: TechnicalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "`npm test` führt die Unit- und Integrationstests mit dem Node-Testrunner auf SQLite im Speicher aus, und `npm run test:e2e` ergänzt 67 Browser-Tests in Chromium, die einen eigenen Server auf Port 3100 starten; `npm run test:e2e:smoke` führt den WebCrypto-/IndexedDB-Smoke in Firefox und WebKit aus.",
+          text: "`npm test` führt die Unit- und Integrationstests mit dem Node-Testrunner auf SQLite im Speicher aus, und `npm run test:e2e` ergänzt 76 Browser-Tests in Chromium, die einen eigenen Server auf Port 3100 starten; `npm run test:e2e:smoke` führt den WebCrypto-/IndexedDB-Smoke in Firefox und WebKit aus.",
         },
         {
           kind: "p",

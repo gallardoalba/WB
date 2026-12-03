@@ -17,7 +17,14 @@
  *  4. lecturas por clave primaria,
  *  5. lectores de verdad (hilos con su propia conexión) mientras se escribe.
  */
-process.env.WANDERBIBLIOTHEK_DB = process.env.BENCH_DB ?? "/tmp/wb-bench/app.db";
+const benchDb = process.env.BENCH_DB ?? "/tmp/wb-bench/app.db";
+// `bench` borra el fichero: nunca debe apuntar a una base real por accidente.
+const benchPath = benchDb.replaceAll("\\", "/");
+if (!/(^|\/)(tmp|wb-bench)(\/|$)/.test(benchPath) && !/bench/i.test(benchPath)) {
+  console.error(`BENCH_DB debe apuntar a una base temporal (recibido: ${benchDb}).`);
+  process.exit(1);
+}
+process.env.WANDERBIBLIOTHEK_DB = benchDb;
 process.env.SEED_DEMO = process.env.SEED_DEMO ?? "0";
 
 import { mkdirSync, rmSync } from "node:fs";

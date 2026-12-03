@@ -2,7 +2,7 @@
 
 How Wanderbibliothek is built: architecture, routes, data, security and operations. It is meant for anyone who is going to read the code, deploy it or audit what it stores.
 
-The running instance serves the same content at `/techdoc`: Spanish and German from `src/lib/technical.ts`, English from `src/lib/technical-en.ts`, so when you change one, change the other two.
+The running instance serves a technical summary at `/techdoc`: Spanish and German from `src/lib/technical.ts`, English from `src/lib/technical-en.ts`, so when you change the shared facts, change the three versions.
 
 ## Overview
 
@@ -17,20 +17,20 @@ The code is AGPL-3.0 licensed.
 ```
 src/
   app/                 pages and route handlers (App Router)
-    api/               79 route files grouped by domain
+    api/               80 route files grouped by domain
     styles/            tokens, typography, structure, cards, dialogs, detail pages
     proxy.ts           CSP with nonce and security headers
   components/          server shell and interactive islands
   lib/
-    db/                connection, base schema (v2), migrations (v3–v76), seed
+    db/                connection, base schema (v2), migrations (v3–v79), seed
     repo/              SQL queries per domain; `repo.ts` only re-exports
     validation.ts      Zod schemas with translated messages
     secret-box.ts      reversible encryption with a key ring (TOTP)
     e2e.ts             end-to-end encryption (ECDH + HKDF + AES-GCM)
     e2e-v2*.ts         device identity, ratchet, key directory and safety numbers
     route.ts           route wrapper: session, body, quota, errors
-tests/                 998 unit and integration tests (135 files)
-e2e/                   67 browser tests in Chromium with Playwright (+ WebCrypto smoke in Firefox and WebKit)
+tests/                 1075 unit and integration tests (142 files)
+e2e/                   76 browser tests in Chromium with Playwright (+ WebCrypto smoke in Firefox and WebKit)
 deploy/                systemd, nginx, environment template and guide
 ```
 
@@ -40,7 +40,7 @@ deploy/                systemd, nginx, environment template and guide
 
 **Data access.** `getDb()` hooks `prepare` to reuse compiled statements (FIFO cache of 400 per connection) and opens every transaction with `BEGIN IMMEDIATE`: the write lock is requested at the start, so a race with the cron becomes a wait instead of a `SQLITE_BUSY` in the middle of the work. Public aggregates are served through `use cache` with the `public-data` tag, invalidated by the routes that mutate.
 
-**Clock.** Rendering never reads `Date.now()` or `new Date()`: Next treats it as an unstable value when prerendering. Notification, maintenance and limiter timestamps are written by SQLite with `strftime('%Y-%m-%dT%H:%M:%fZ','now')`.
+**Clock.** Rendering never reads the current clock (`Date.now()` / `new Date()` without an argument): Next treats it as an unstable value when prerendering. Formatting an existing date is fine. Notification, maintenance and limiter timestamps are written by SQLite with `strftime('%Y-%m-%dT%H:%M:%fZ','now')`.
 
 ## Routes
 
@@ -75,7 +75,7 @@ Internal pages require a session; without one they redirect to `/?auth=1&next=�
 | `/api/transparency`, `/api/transparency/export` | Signed snapshots of the public catalogue: Merkle root, payload hash and Ed25519 signature; the export is the exact NDJSON that was signed. |
 | `/sitemap.xml`, `/robots.txt` | The sitemap publishes the home page and information pages in all three languages. Public catalogue, work, list and profile pages are omitted and marked `noindex`; no search-engine notifications are sent. |
 
-The API has 79 route files under `src/app/api`. `route()` (`src/lib/route.ts`) applies the session, the Zod body schema, the quota with origin guard and `handleApiError()` in one place, and every handler goes through it. `tests/route.test.ts` checks on the files that no route leaves errors untranslated, that every mutation checks the origin and that no new route skips the wrapper. `route.tsx` (Open Graph images) is out of that count because it does not return JSON.
+The API has 80 route files under `src/app/api`. `route()` (`src/lib/route.ts`) applies the session, the Zod body schema, the quota with origin guard and `handleApiError()` in one place, and every handler goes through it. `tests/route.test.ts` checks on the files that no route leaves errors untranslated, that every mutation checks the origin and that no new route skips the wrapper. `route.tsx` (Open Graph images) is out of that count because it does not return JSON.
 
 - `/api/auth/*`: registration, sign-in, sign-out, session, verification and reset with single-use tokens.
 - `/api/listings`, `/api/listings/[id]`, `…/favorite`: publish, edit, withdraw and save copies.
@@ -88,7 +88,7 @@ The API has 79 route files under `src/app/api`. `route()` (`src/lib/route.ts`) a
 - `/api/admin/*`, `/api/reports`, `/api/comments/[id]`, `/api/notifications`: reports, moderation, comments and notifications. `/api/notifications/[id]/go` resolves the opaque link used by email and push, so the provider only sees an `ntf_…` identifier.
 - `/api/cover/*`, `/api/isbn/[isbn]`: covers and bibliographic records (DNB and Open Library). Covers are streamed from disk as they are read (`src/lib/cover-response.ts`, chunked, no buffer per visitor), and a conditional request is answered `304` from the `stat` alone, without opening the file; the browser requests the reduced WebP variant through `/_next/image`, so a 220 px card never downloads the 1600 px JPEG. Each URL carries a version (`?v=…`, set on upload), which is what keeps a replaced cover out of every cache.
 - `/api/cities?q=`: town suggestions for the city picker (OpenStreetMap through Photon), without a session because the city is chosen during registration.
-- `/api/cron/maintenance`: scheduled tasks, with `MAINTENANCE_TOKEN`. It retries pending deliveries, purges old rows and creates the daily signed catalogue snapshot.
+- `/api/cron/maintenance`: scheduled tasks, with `MAINTENANCE_TOKEN`. It retries pending deliveries, purges old rows and creates the daily catalogue snapshot (signed when `TRANSPARENCY_SIGNING_KEY` is configured).
 
 ## Data
 
@@ -96,13 +96,13 @@ The API has 79 route files under `src/app/api`. `route()` (`src/lib/route.ts`) a
 - Copy states: `available`, `reserved`, `given`, `paused`, `removed`.
 - Request states: `pending`, `accepted`, `declined`, `cancelled`, `completed`, `expired`.
 - Search through FTS5 maintained by triggers: `listings_fts` for the catalogue and `books_fts` for works; `unaccent()` folds accents so "Lucía" is found by typing "lucia".
-- `cities` holds a curated set of cities in Germany and Austria with their coordinates; `city_distances` stores distances for that set. `searchCities()` gets suggestions from OpenStreetMap through Photon, constrained to both countries, and falls back to the local catalogue if Photon is unavailable. `resolveCity()` checks the selected name with Nominatim, also limited to Germany and Austria. Austrian names carry `(AT)` to avoid collisions with German names. Other municipalities can still be selected, but do not have precomputed distances; the radius filter is ignored for them rather than returning no results.
+- `cities` holds a curated set of cities in Germany and Austria with their coordinates; `city_distances` stores distances for that set. `searchCities()` gets suggestions from OpenStreetMap through Photon, constrained to both countries, and falls back to the local catalogue if Photon is unavailable. `resolveCity()` checks the selected name with Nominatim, also limited to Germany and Austria. Only ambiguous Austrian names (Baden, Linz) carry `(AT)` to avoid collisions with German names. Other municipalities can still be selected, but do not have precomputed distances; the radius filter is ignored for them rather than returning no results.
 
 - `users.is_moderator` separates moderation from administration; `suspended_until` and `suspension_reason` make a suspension explainable and time-bound.
 - `appeals` keeps a snapshot of the sanction (reason, date and sanctioner), the appeal text and its review, including whether it was reviewed by the team or by an external reviewer and that person's name; a partial unique index allows only one open appeal per sanction.
 - Provenance: every copy created by closing an exchange keeps `from_listing_id` (where it came from) and `from_request_id` (which exchange; unique, so a retry cannot duplicate the copy). `getCopyJourney()` walks that chain and returns an **aggregate** journey — ordered cities, month and year, and accumulated kilometres — with no names or identifiers; a stop whose owner hides their city (v48) carries no city and does not add kilometres. `users.show_journey` (v56, on by default) lets the current owner hide the whole journey: it then returns nothing for everyone else and stays visible to them, marked as hidden.
 
-Migrations are versioned with `PRAGMA user_version` (currently v76). A new installation starts from `SCHEMA_V2` and its indexes and runs the 74 steps up to v76; existing ones climb the ladder in `src/lib/db/migrations.ts`, which keeps the data. Twenty-five of them matter for reading today's code:
+Migrations are versioned with `PRAGMA user_version` (currently v79). A new installation starts from `SCHEMA_V2` and its indexes and runs the 77 steps up to v79; existing ones climb the ladder in `src/lib/db/migrations.ts`, which keeps the data. Twenty-nine of them matter for reading today's code:
 
 - **v40** — One key slot per device and one encrypted envelope per key.
 - **v44** — When an exchange closes, the receiver gets a copy of their own.
@@ -129,6 +129,10 @@ Migrations are versioned with `PRAGMA user_version` (currently v76). A new insta
 - **v73** — The key directory becomes an append-only log (`key_directory_log`): snapshots are built from it, so a new root is an extension of the previous one and a consistency proof exists.
 - **v74** — The device leaf in the key directory includes the Ed25519 signing key, so the operator commitment binds both device keys; existing v73 leaves are followed by a new-format line.
 - **v75** — Claimed one-time keys leave a tombstone (`device_one_time_keys_used`), so a lost publication response cannot republish a key that was already handed out.
+- **v76** — A new email address waits in `pending_email` until its link is opened, and TOTP recovery codes are stored hashed in `totp_recovery_codes`.
+- **v77** — `books.created_by` separates ownership of the shared bibliographic record from owning a copy; city indexes speed up the directory and the catalogue.
+- **v78** — Messages and direct messages accept a `client_message_id`, unique per sender, so a retried send returns the already stored message instead of duplicating it.
+- **v79** — The idempotency key is scoped to its conversation: unique by request/thread and sender, so the same client id can be reused in another thread without returning the wrong message.
 
 The detail of every step lives in that file and in its git history.
 
@@ -171,7 +175,7 @@ Messages within an exchange and direct messages are encrypted end to end (see **
 - Registration with honeypot, minimum elapsed time and optional Cloudflare Turnstile; the answer is generic so addresses are not disclosed.
 - Web Push subscriptions only accept endpoints from the standard browser push providers (`fcm.googleapis.com`, Mozilla, Apple and Windows Notification Service); an arbitrary HTTPS endpoint would turn the server into an SSRF proxy.
 - Account tokens are single-use, hashed and expire (24 hours for verification, 1 hour for password reset, 30 days for appeals); changing the password ends every session.
-- `GET /api/account/export` returns all data as JSON (profile, listings, exchanges, messages sent and received **with their envelopes**, direct messages with theirs, reviews, lists, follows, blocks, reports and notifications). Deleting the account anonymises the profile, withdraws its copies, deletes its device keys and direct conversations, removes its reviews and clears its likes. It keeps the exchange history without tearing other people's threads. `GET /api/notifications` also reports the number of unread items.
+- `POST /api/account/export` returns the account data and activity as JSON: profile metadata, listings, exchanges, messages sent and received **with their envelopes**, direct messages with theirs, reviews, lists, follows, blocks, reports, notifications, sessions, push subscriptions, devices, public keys, alerts, archived requests and appeals (with 2FA active it also requires the code; `GET` remains only as compatibility for accounts without 2FA). Security-only records (hashes, tokens, private keys and abuse counters) are excluded. Deleting the account anonymises the profile, withdraws its copies, deletes its device keys and direct conversations, removes its reviews and clears its likes. It keeps the exchange history without tearing other people's threads. `GET /api/notifications` also reports the number of unread items.
 - Notifications that identify another person keep their text in the in-app inbox, but the email and push copies use a generic text and an opaque `/api/notifications/<id>/go` link: the mail provider and the push service never receive the sender or the direct link. This removes copies of the graph from logs and third parties; it does **not** remove `dm_threads(user_a, user_b)` or `requests(requester_id, owner_id)`, which is the remaining limit described in [`docs/e2e-protocol-v2.md`](docs/e2e-protocol-v2.md) §9.1.
 
 ## Transparency
@@ -239,13 +243,13 @@ Without `APP_ENCRYPTION_KEY` no secret is ever stored in plain text: creating on
 | `WANDERBIBLIOTHEK_DB` | `.data/wanderbibliothek.db` | SQLite database path (`:memory:` in tests). |
 | `BREVO_API_KEY` / `MAIL_FROM` | unset | Mail sent directly through the Brevo API. `MAIL_FROM` accepts `Name <address@domain>`. |
 | `MAIL_WEBHOOK_URL` / `MAIL_WEBHOOK_TOKEN` | unset | Alternative to Brevo: receives `{to, subject, text}`; with both configured the webhook wins. |
-| `MAINTENANCE_TOKEN` | unset | Token for `POST /api/cron/maintenance`; without it the route answers 404. |
+| `MAINTENANCE_TOKEN` | required in production | Token for `POST /api/cron/maintenance`; production refuses to start without it because retention and mail retries would stop silently. |
 | `TRUST_PROXY` | unset | `1` only behind your own proxy: allows `X-Forwarded-For`/`-Host` and enables per-IP quotas. |
 | `SSE_MAX_STREAMS` | `500` | Global cap on open live streams (SSE). Each account is already limited to 3; this protects file descriptors and SQLite timers on a single instance. |
 | `WANDERBIBLIOTHEK_BACKUP_KEY` / `WANDERBIBLIOTHEK_BACKUP_KEEP` | unset / `14` | Key of the encrypted backups and how many are kept when rotating. |
 | `ERROR_WEBHOOK_URL` / `ERROR_WEBHOOK_TOKEN` | unset | Receive 500s as JSON, already redacted. |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET` | unset | Enable Cloudflare Turnstile on registration. Read at request time (not baked into the bundle); the secret without the public key refuses to start, because every sign-up would be rejected. |
-| `REQUIRE_EMAIL_VERIFICATION` | unset | `1` requires a confirmed address to publish, request, comment and write. |
+| `REQUIRE_EMAIL_VERIFICATION` | production: required | In production a confirmed address is required to publish, request, comment and write; `0` disables it and `1` forces it outside production. |
 | `AUDIT_RETENTION_DAYS` | `730` | Days `admin_audit` is kept (0 = forever). |
 | `LEGAL_*` | unset | Controller, address, contact and optional details for `/datenschutz` and `/aviso-legal`. |
 | `TRANSPARENCY_SIGNING_KEY` | unset | Ed25519 private key (PKCS#8 in base64, or PEM) used to sign the daily catalogue snapshots. Without it, snapshots are published unsigned and marked as such. |
@@ -255,7 +259,7 @@ The canonical template is `deploy/env.example`: every variable — the ones in t
 
 ## Tests and continuous integration
 
-`npm test` runs 998 unit and integration tests in 135 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 67 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
+`npm test` runs 1075 unit and integration tests in 142 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 76 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
 
 `npm run test:coverage` enforces minimum thresholds of 92 % lines, 80 % branches and 88 % functions. Two of the browser tests are guards rather than features: `e2e/accesibilidad.spec.ts` runs **axe** (WCAG 2.0/2.1 A and AA) on the home page, the catalogue, a copy page and the sign-in dialog and fails on `serious` or `critical` findings, and `e2e/rendimiento.spec.ts` checks that a catalogue visit stays under a **byte budget** and that no single image goes over 250 KB — the guard against covers going back to the 1.3 MB originals. The budget is measured against the production build, so it only runs in CI. Continuous integration (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, `test`, `test:coverage`, `build`, `npm audit --omit=dev`, the browser tests and a build of the Docker image, which is then scanned with Trivy: the job only fails on **critical vulnerabilities that have a fix**, because an advisory with no available patch cannot be solved at that moment but is still recorded.
 
@@ -285,7 +289,7 @@ npx playwright install chromium && npm run test:e2e
 - A query over 50 ms leaves a `[db] consulta lenta` notice with its duration and the truncated SQL: `better-sqlite3` is synchronous, so while a query runs the whole process is stopped. The cron also returns under `db` the size of the file, the WAL and the free pages **after** the checkpoint.
 - A single instance: SQLite has one writer, so horizontal scaling needs PostgreSQL. The live channel does **not**: the in-memory bus is only a latency shortcut and the source of truth is a stamp polled from the database, so a second process keeps working (up to 15 s of delay between instances). A shared bus would remove that delay, not enable the deployment.
 - Updating restarts that single process: the deploy scripts take a backup, swap the release, restart and check `/api/health`, rolling back on failure. An update therefore means a few seconds of downtime, and there is no high availability.
-- Measured ceiling with `npm run bench:sqlite`: about 99 000 single writes/s, 250 000/s in a batch, 350 000 reads/s by primary key and 2 000/s for a filter without an index over 5 000 rows. The real limit is the duration of each transaction, not the number of visits.
+- Order-of-magnitude figures from `npm run bench:sqlite` on a development machine: about 99 000 single writes/s, 250 000/s in a batch, 350 000 reads/s by primary key and 2 000/s for a filter without an index over 5 000 rows. They depend on hardware; the real limit is the duration of each transaction, not the number of visits.
 
 Secrets are stored as `enc:v2:<key>:<flags>:<iv>.<tag>.<data>`. To change the key without losing anything:
 
@@ -317,7 +321,7 @@ APP_ENCRYPTION_KEY=<new> APP_ENCRYPTION_OLD_KEYS=<old> \
 - Four breakpoints (480, 768, 1120 and 1400/1800 px), spacing scale from 4 to 48 px and controls at 40 px, 44 px on mobile.
 - Dialogs with trapped focus, closing on `Escape` and focus restoration; a "Skip to content" link, `aria-current` in navigation, filters with `aria-pressed` and errors with `role="alert"`.
 - Minimum AA contrast, type from 12 px, 44 px touch targets on phones and `prefers-reduced-motion` respected.
-- First steps: the home page shows a dismissible checklist for signed-in accounts (complete the profile, publish a copy, request one, follow a reader) fed by the server, and a four-step welcome tour. The tour is offered on the home page to accounts that have neither published nor requested anything, and can be replayed from `/cuenta` with `/?tour=1`. Both marks live in `localStorage` (`wb-tour-seen`, `wb-checklist-off`), not in the account: they are interface hints, not profile data.
+- First steps: the home page shows a dismissible checklist for signed-in accounts (complete the profile, publish a copy, request one, follow a reader) fed by the server, and a four-step welcome tour. The tour is offered on the home page to accounts that have neither published nor requested anything, and can be replayed from `/cuenta` with `/?tour=1`. The tour mark lives in `localStorage` (`wb-tour-seen`); the checklist dismissal is stored in the account (`users.onboarding_checklist_dismissed_at`, v69), with `wb-checklist-off` kept only as a legacy fallback.
 - The interface is trilingual and every language has its own URL: German is the default and stays unprefixed (`/werk/x`), while Spanish and English are published under `/es/…` and `/en/…`, each with its own `hreflang` and canonical so search engines index them separately (the proxy rewrites the prefix away and passes the language in a header). Inside a prefixed URL the prefix wins; otherwise the switcher does, setting the `wanderbibliothek-locale` cookie and, with a session, the account preference used for notifications and mail. Without a preference the browser language (`Accept-Language`) decides; German is the last resort. Mail links carry `?lang=…` so the page they open speaks the language of the message.
 
 ## Further reading
@@ -325,7 +329,8 @@ APP_ENCRYPTION_KEY=<new> APP_ENCRYPTION_OLD_KEYS=<old> \
 - [`README.md`](README.md) — what the project is, its principles and how to run it.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — environment, quality commands, commit conventions and migration rules.
 - [`GOVERNANCE.md`](GOVERNANCE.md) — roles, moderation, sanctions and appeals.
-- [`docs/e2e-protocol.md`](docs/e2e-protocol.md) — messaging protocol, threat model and the accepted limitations (no forward secrecy, TOFU keys, no sender signatures).
+- [`docs/e2e-protocol.md`](docs/e2e-protocol.md) — v1 messaging protocol, threat model and its accepted limitations (no forward secrecy, no anti-replay, TOFU keys).
+- [`docs/e2e-protocol-v2.md`](docs/e2e-protocol-v2.md) — v2 device protocol, Double Ratchet, key directory and its remaining limits.
 - [`SECURITY.md`](SECURITY.md) — how to report a vulnerability and self-hosting notes.
 - [`deploy/README.md`](deploy/README.md) — step-by-step deployment with systemd, nginx and TLS.
 - [`LICENSE`](LICENSE) — AGPL-3.0.

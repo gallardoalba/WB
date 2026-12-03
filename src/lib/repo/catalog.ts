@@ -23,6 +23,7 @@ type ListingInputOpcional = Omit<ListingInput, "language" | "city"> & {
 };
 import { getUserById, assertVerified } from "./users";
 import { notifyAvailability } from "./alerts";
+import { listingTitle, notify } from "./notifications";
 import { notifyBookWants } from "./wants";
 import {
   BLOCK_FILTER,
@@ -64,7 +65,10 @@ const ORDER_BY: Record<SortMode, string> = {
  * catálogo de decenas de miles de ejemplares habría que muestrear antes en vez
  * de ordenar todo.
  */
-const HOME_ORDER = "RANDOM()";
+// Barajado determinista por consulta sin `RANDOM()` por fila: con `seed`
+// distinto en cada visita el escaparate cambia, pero SQLite no tiene que
+// evaluar una función aleatoria en cada fila del catálogo.
+const HOME_ORDER = "(l.rowid * (@seed + 1) * 2654435761) % 2147483647";
 
 /** Lo que necesita el catálogo; `shuffle` solo lo pone la portada. */
 export type CatalogPageParams = CatalogParams & { shuffle?: boolean };
@@ -102,6 +106,12 @@ export function catalogPage(userId: string | null, params: CatalogPageParams): P
   ].filter(Boolean) as string[];
 
   const where = `WHERE ${clauses.join(" AND ")}`;
+  // Semilla aleatoria de SQLite, no de JavaScript: Next no la trata como un
+  // valor inestable durante el prerender y el orden no se evalúa con RANDOM()
+  // en cada fila.
+  const seed = params.shuffle
+    ? ((db.prepare("SELECT abs(random() % 1000000) AS seed").get() as { seed: number }).seed ?? 0)
+    : 0;
   const binds: Record<string, unknown> = {
     userId: viewer,
     category: params.category,
@@ -110,6 +120,7 @@ export function catalogPage(userId: string | null, params: CatalogPageParams): P
     match: ftsQuery(tokens),
     tag: params.tag,
     fromCity: distance.fromCity,
+    seed,
   };
 
   const { total } = db
@@ -200,7 +211,7 @@ export function shelfListings(
         : "(f.user_id IS NOT NULL OR l.owner_id = @userId)";
 
   const db = getDb();
-  const where = `WHERE ${VISIBILITY} AND ${OWNER_ACTIVE} AND ${condition}`;
+  const where = `WHERE ${VISIBILITY} AND ${OWNER_ACTIVE} AND ${BLOCK_FILTER} AND ${condition}`;
   const { total } = db
     .prepare(
       `SELECT COUNT(*) AS total FROM listings l JOIN users u ON u.id = l.owner_id
@@ -280,18 +291,23 @@ export function createListing(ownerId: string, input: ListingInputOpcional): Lis
   const workKey = cached?.workId ? workKeyFromOpenLibrary(cached.workId) : hashWorkKey;
 
   const listId = db.transaction(() => {
+    // Sin ISBN se reutiliza la edición por título+autor, pero solo si la clave
+    // no está vacía: dos títulos hechos únicamente de signos no son la misma
+    // obra y no deben compartir ficha.
     const book = input.isbn
       ? (db.prepare("SELECT id FROM books WHERE isbn = ?").get(input.isbn) as { id: string } | undefined)
-      : (db
-          .prepare("SELECT id FROM books WHERE title_key = ? AND lower(author) = lower(?)")
-          .get(titleKey, input.author) as { id: string } | undefined);
+      : titleKey
+        ? (db
+            .prepare("SELECT id FROM books WHERE title_key = ? AND lower(author) = lower(?)")
+            .get(titleKey, input.author) as { id: string } | undefined)
+        : undefined;
 
     let bookId = book?.id;
     if (!bookId) {
       const newBookId = `bok_${randomUUID()}`;
       try {
         db.prepare(
-          "INSERT INTO books (id, title, title_key, author, isbn, category, language, cover_url, work_key, work_id, publisher, year, series, description, pages, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO books (id, title, title_key, author, isbn, category, language, cover_url, work_key, work_id, publisher, year, series, description, pages, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).run(
           newBookId,
           input.title,
@@ -311,6 +327,7 @@ export function createListing(ownerId: string, input: ListingInputOpcional): Lis
           cached?.series ?? null,
           cached?.description ?? null,
           cached?.pages ?? null,
+          ownerId,
           now,
         );
         bookId = newBookId;
@@ -388,21 +405,27 @@ export function createListing(ownerId: string, input: ListingInputOpcional): Lis
 
   const listing = getListing(listId, ownerId);
   if (!listing) throw new ApiError(500, "No se pudo publicar el libro.");
-  // Aviso a quien sigue la ciudad (bandeja interna, sin correo).
-  notifyAvailability({
-    ownerId,
-    city,
-    title: input.title,
-    listingId: listId,
-    bookId: listing.bookId,
-  });
-  notifyBookWants({
-    ownerId,
-    city,
-    title: input.title,
-    listingId: listId,
-    bookId: listing.bookId,
-  });
+  // Aviso a quien sigue la ciudad (bandeja interna, sin correo). Los efectos
+  // van después del commit y nunca convierten un alta correcta en un 500: un
+  // aviso que falle no debe hacer que el cliente reintente y duplique el libro.
+  try {
+    notifyAvailability({
+      ownerId,
+      city,
+      title: input.title,
+      listingId: listId,
+      bookId: listing.bookId,
+    });
+    notifyBookWants({
+      ownerId,
+      city,
+      title: input.title,
+      listingId: listId,
+      bookId: listing.bookId,
+    });
+  } catch (error) {
+    console.error("[catalog] no se pudieron enviar los avisos de disponibilidad", error);
+  }
   return listing;
 }
 
@@ -451,16 +474,29 @@ export function editListing(
     year?: string;
     series?: string;
   },
+  isAdmin = false,
 ): void {
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT l.owner_id, l.status, l.book_id, b.title, b.author
+      `SELECT l.owner_id, l.status, l.book_id, b.title, b.author, b.category,
+              b.language, b.publisher, b.year, b.series
        FROM listings l JOIN books b ON b.id = l.book_id
        WHERE l.id = ? AND l.status <> 'removed'`,
     )
     .get(listingId) as
-    | { owner_id: string; status: ListingStatus; book_id: string; title: string; author: string }
+    | {
+        owner_id: string;
+        status: ListingStatus;
+        book_id: string;
+        title: string;
+        author: string;
+        category: string;
+        language: string;
+        publisher: string | null;
+        year: string | null;
+        series: string | null;
+      }
     | undefined;
 
   if (!row) throw new ApiError(404, "El ejemplar no existe.");
@@ -471,21 +507,39 @@ export function editListing(
 
   const title = patch.title?.trim() || row.title;
   const author = patch.author?.trim() || row.author;
+  const publisher = patch.publisher !== undefined ? patch.publisher.trim() || null : row.publisher;
+  const year = patch.year !== undefined ? patch.year.trim() || null : row.year;
+  const series = patch.series !== undefined ? patch.series.trim() || null : row.series;
+
+  // La ficha cuelga de la **obra** y la comparten todas sus copias: solo quien
+  // la dio de alta (o la administración) puede cambiarla. Se comparan los
+  // valores para que un dueño de una copia pueda enviar el formulario sin que
+  // los campos que no toca cuenten como un intento de edición.
+  const bookFields: [string, string | null][] = [];
+  if (patch.title !== undefined && title !== row.title) {
+    bookFields.push(["title", title], ["title_key", normalizeText(title)]);
+  }
+  if (patch.author !== undefined && author !== row.author) bookFields.push(["author", author]);
+  if (patch.category !== undefined && patch.category !== row.category) {
+    bookFields.push(["category", patch.category]);
+  }
+  if (patch.language !== undefined && patch.language !== row.language) {
+    bookFields.push(["language", patch.language]);
+  }
+  if (patch.publisher !== undefined && publisher !== row.publisher) {
+    bookFields.push(["publisher", publisher]);
+  }
+  if (patch.year !== undefined && year !== row.year) bookFields.push(["year", year]);
+  if (patch.series !== undefined && series !== row.series) bookFields.push(["series", series]);
+
+  if (bookFields.length > 0 && !canEditBook(row.book_id, ownerId, isAdmin)) {
+    throw new ApiError(
+      403,
+      "Solo quien dio de alta la obra puede corregir su ficha o su portada.",
+    );
+  }
 
   db.transaction(() => {
-    // La ficha cuelga de la **obra**, así que corregirla afecta a todas sus
-    // copias: es lo que se espera de una errata, pero conviene tenerlo claro.
-    const bookFields: [string, string | null][] = [];
-    if (patch.title !== undefined) {
-      bookFields.push(["title", title], ["title_key", normalizeText(title)]);
-    }
-    if (patch.author !== undefined) bookFields.push(["author", author]);
-    if (patch.category !== undefined) bookFields.push(["category", patch.category]);
-    if (patch.language !== undefined) bookFields.push(["language", patch.language]);
-    if (patch.publisher !== undefined) bookFields.push(["publisher", patch.publisher.trim() || null]);
-    if (patch.year !== undefined) bookFields.push(["year", patch.year.trim() || null]);
-    if (patch.series !== undefined) bookFields.push(["series", patch.series.trim() || null]);
-
     if (bookFields.length > 0) {
       db.prepare(
         `UPDATE books SET ${bookFields.map(([column]) => `${column} = ?`).join(", ")} WHERE id = ?`,
@@ -530,9 +584,27 @@ export function removeListing(ownerId: string, listingId: string): void {
       )
       .run(listingId, ownerId).changes;
     if (changes === 0) return;
+    const pending = db
+      .prepare(
+        "SELECT id, requester_id FROM requests WHERE listing_id = ? AND status = 'pending'",
+      )
+      .all(listingId) as { id: string; requester_id: string }[];
     db.prepare(
       "UPDATE requests SET status = 'expired', updated_at = ? WHERE listing_id = ? AND status = 'pending'",
     ).run(now, listingId);
+    // Retirar el ejemplar cierra las solicitudes pendientes: hay que avisar a
+    // quien las envió, igual que hace la caducidad automática.
+    for (const request of pending) {
+      notify({
+        userId: request.requester_id,
+        type: "expired",
+        title: "Tu solicitud ha expirado",
+        body: `«${listingTitle(listingId)}» ya no está disponible.`,
+        listingId,
+        requestId: request.id,
+        private: true,
+      });
+    }
   })();
 
   if (changes === 0) {
@@ -705,16 +777,33 @@ export function bookByIsbn(isbn: string): BookView | null {
 }
 
 /**
- * La portada de una obra solo la puede cambiar quien publica algún ejemplar
- * suyo (o la administración). Todas las copias comparten la misma obra, así que
- * la imagen vale para todas y nadie puede cambiarla desde fuera.
+ * ¿Puede esta persona corregir la ficha de la obra?
+ *
+ * La ficha y la portada se comparten entre todas las copias, así que no basta
+ * con publicar un ejemplar con el mismo ISBN: solo quien dio de alta la obra
+ * (o la administración) puede cambiarlas. En bases antiguas `created_by` pudo
+ * quedar vacío; en ese caso se usa quien publicó la primera copia, la misma
+ * regla que rellenó la migración.
  */
-export function canManageBookCover(bookId: string, userId: string, isAdmin = false): boolean {
+export function canEditBook(bookId: string, userId: string, isAdmin = false): boolean {
   if (isAdmin) return true;
-  const row = getDb()
-    .prepare("SELECT 1 FROM listings WHERE book_id = ? AND owner_id = ? LIMIT 1")
-    .get(bookId, userId);
-  return Boolean(row);
+  const db = getDb();
+  const row = db.prepare("SELECT created_by FROM books WHERE id = ?").get(bookId) as
+    | { created_by: string | null }
+    | undefined;
+  if (!row) return false;
+  if (row.created_by) return row.created_by === userId;
+  const owner = db
+    .prepare(
+      "SELECT owner_id FROM listings WHERE book_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1",
+    )
+    .get(bookId) as { owner_id: string } | undefined;
+  return owner?.owner_id === userId;
+}
+
+/** La portada solo la cambia quien puede corregir la ficha de la obra. */
+export function canManageBookCover(bookId: string, userId: string, isAdmin = false): boolean {
+  return canEditBook(bookId, userId, isAdmin);
 }
 
 export function bookExists(bookId: string): boolean {
@@ -728,10 +817,7 @@ export function setBookCoverUrl(bookId: string, coverUrl: string | null): void {
 
 /** Al quitar la portada subida la ficha queda sin imagen hasta que se suba otra. */
 export function resetBookCover(bookId: string): void {
-  const row = getDb().prepare("SELECT isbn FROM books WHERE id = ?").get(bookId) as
-    | { isbn: string | null }
-    | undefined;
-  if (!row) return;
+  if (!bookExists(bookId)) return;
   setBookCoverUrl(bookId, null);
 }
 

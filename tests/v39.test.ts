@@ -91,7 +91,7 @@ test("el aviso de mensaje nuevo no se repite cada vez que se escribe", () => {
     .filter((notification) => notification.type === "direct");
   assert.equal(avisos.length, 1, "un solo aviso por conversación y media hora");
   assert.doesNotMatch(avisos[0]!.body, /Clara/);
-  assert.equal(avisos[0]!.link, "/mensajes");
+  assert.match(avisos[0]!.link ?? "", /^\/mensajes\?t=dmt_/);
 
   // La bandeja interna resuelve el nombre desde la sesión, no desde el aviso.
   const hilos = repo.listDirectThreads("usr_ana");
@@ -194,12 +194,214 @@ test("un bloqueo cierra la conversación", () => {
   });
 });
 
+test("el aviso de mensaje directo se limita por conversación, no por cuenta", () => {
+  const db = dbModule.getDb();
+  // La prueba anterior dejó un bloqueo de Clara hacia Ana (y el bloqueo borró
+  // los seguimientos): se restablecen antes de escribir.
+  repo.unblockUser("usr_clara", "usr_ana");
+  repo.setFollow("usr_clara", "usr_ana", true);
+  repo.setFollow("usr_ana", "usr_clara", true);
+  repo.setFollow("usr_ana", "usr_diego", true);
+  repo.setFollow("usr_diego", "usr_ana", true);
+  const diegoKey = repo.setPublicKey("usr_diego", {
+    kty: "EC",
+    crv: "P-256",
+    x: "diego-publica-x",
+    y: "diego-publica-y",
+  }).keyId;
+  db.prepare("DELETE FROM notifications WHERE user_id = 'usr_ana' AND type = 'direct'").run();
+
+  repo.sendDirectMessage("usr_clara", "usr_ana", sobre(claraKey));
+  repo.sendDirectMessage("usr_diego", "usr_ana", sobre(diegoKey));
+
+  const avisos = repo
+    .listNotifications("usr_ana")
+    .filter((notification) => notification.type === "direct");
+  assert.equal(avisos.length, 2, "dos conversaciones distintas generan dos avisos");
+});
+
+test("el hilo directo pagina por cursor sin perder ni repetir mensajes", () => {
+  const ana = repo.createUser({
+    name: "Ana Paginada",
+    email: "ana.paginada@example.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  }).id;
+  const bruno = repo.createUser({
+    name: "Bruno Paginado",
+    email: "bruno.paginado@example.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  }).id;
+  repo.setFollow(ana, bruno, true);
+  repo.setFollow(bruno, ana, true);
+  const claveAna = repo.setPublicKey(ana, {
+    kty: "EC",
+    crv: "P-256",
+    x: "ana-paginada-x",
+    y: "ana-paginada-y",
+  }).keyId;
+  repo.setPublicKey(bruno, {
+    kty: "EC",
+    crv: "P-256",
+    x: "bruno-paginado-x",
+    y: "bruno-paginado-y",
+  });
+  for (let index = 0; index < 5; index += 1) {
+    repo.sendDirectMessage(ana, bruno, sobre(claveAna));
+  }
+
+  const primera = repo.directThread(ana, bruno, { limit: 2 });
+  assert.equal(primera.messages.length, 2);
+  assert.equal(primera.hasMore, true);
+
+  const segunda = repo.directThread(ana, bruno, {
+    limit: 2,
+    before: primera.messages[0]!.id,
+  });
+  assert.equal(segunda.messages.length, 2);
+  assert.equal(segunda.hasMore, true);
+
+  const tercera = repo.directThread(ana, bruno, {
+    limit: 2,
+    before: segunda.messages[0]!.id,
+  });
+  assert.equal(tercera.messages.length, 1);
+  assert.equal(tercera.hasMore, false);
+
+  const vistos = new Set(
+    [...tercera.messages, ...segunda.messages, ...primera.messages].map((message) => message.id),
+  );
+  assert.equal(vistos.size, 5, "ningún mensaje se repite entre páginas");
+});
+
+test("no se escribe a una cuenta suspendida aunque haya seguimiento mutuo", () => {
+  const ana = repo.createUser({
+    name: "Ana Suspende",
+    email: "ana.suspende@example.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  }).id;
+  const bruno = repo.createUser({
+    name: "Bruno Suspendido",
+    email: "bruno.suspendido@example.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  }).id;
+  repo.setFollow(ana, bruno, true);
+  repo.setFollow(bruno, ana, true);
+  const claveAna = repo.setPublicKey(ana, {
+    kty: "EC",
+    crv: "P-256",
+    x: "ana-suspende-x",
+    y: "ana-suspende-y",
+  }).keyId;
+  repo.setPublicKey(bruno, {
+    kty: "EC",
+    crv: "P-256",
+    x: "bruno-suspendido-x",
+    y: "bruno-suspendido-y",
+  });
+  repo.moderateTarget("usr_admin", {
+    action: "suspend_user",
+    targetType: "user",
+    targetId: bruno,
+    reason: "Sanción de prueba",
+    days: 7,
+  });
+  assert.equal(repo.canDirectMessage(ana, bruno), false);
+  assert.throws(() => repo.sendDirectMessage(ana, bruno, sobre(claveAna)), {
+    name: "ApiError",
+  });
+});
+
+test("seguir y dejar de seguir no repite el aviso el mismo día", () => {
+  const db = dbModule.getDb();
+  const a = repo.createUser({
+    name: "Seguidora Insistente",
+    email: "seguidora.insistente@example.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  }).id;
+  const b = repo.createUser({
+    name: "Seguida Insistente",
+    email: "seguida.insistente@example.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  }).id;
+  for (let index = 0; index < 4; index += 1) {
+    repo.setFollow(a, b, index % 2 === 0);
+  }
+  const avisos = db
+    .prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND type = 'follow'")
+    .get(b) as { n: number };
+  assert.equal(avisos.n, 1, "cuatro toggles generan un solo aviso");
+});
+
+test("reintentar un DM con el mismo clientMessageId no duplica", () => {
+  const input = { clientMessageId: "dm-idempotente-1", ...sobre(claraKey) };
+  const primero = repo.sendDirectMessage("usr_clara", "usr_ana", input);
+  const segundo = repo.sendDirectMessage("usr_clara", "usr_ana", input);
+  assert.equal(segundo.id, primero.id);
+  const guardados = repo
+    .directThread("usr_ana", "usr_clara")
+    .messages.filter((message) => message.id === primero.id);
+  assert.equal(guardados.length, 1);
+});
+
 test("borrar la cuenta se lleva también las conversaciones directas", () => {
   const hilos = () =>
-    (dbModule.getDb().prepare("SELECT COUNT(*) AS n FROM dm_threads").get() as { n: number }).n;
+    (
+      dbModule
+        .getDb()
+        .prepare(
+          "SELECT COUNT(*) AS n FROM dm_threads WHERE user_a = 'usr_ana' OR user_b = 'usr_ana'",
+        )
+        .get() as { n: number }
+    ).n;
   assert.ok(hilos() > 0);
 
   repo.deleteAccount("usr_ana");
   assert.equal(hilos(), 0);
   assert.equal(repo.countUnreadDirectMessages("usr_clara"), 0);
+});
+
+test("sin correo verificado no se pueden enviar DMs cuando la política lo exige", () => {
+  const anterior = process.env.REQUIRE_EMAIL_VERIFICATION;
+  const user = repo.createUser({
+    name: "DM Sin Verificar",
+    email: "dm-sin-verificar@example.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  const peer = repo.createUser({
+    name: "DM Peer",
+    email: "dm-peer@example.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  repo.setFollow(user.id, peer.id, true);
+  repo.setFollow(peer.id, user.id, true);
+  const key = repo.setPublicKey(user.id, {
+    kty: "EC",
+    crv: "P-256",
+    x: "dm-sin-verificar-x",
+    y: "dm-sin-verificar-y",
+  }).keyId;
+  repo.setPublicKey(peer.id, {
+    kty: "EC",
+    crv: "P-256",
+    x: "dm-peer-x",
+    y: "dm-peer-y",
+  });
+  try {
+    Object.assign(process.env, { REQUIRE_EMAIL_VERIFICATION: "1" });
+    assert.throws(
+      () => repo.sendDirectMessage(user.id, peer.id, sobre(key)),
+      /Confirma tu correo/i,
+    );
+  } finally {
+    if (anterior === undefined) delete process.env.REQUIRE_EMAIL_VERIFICATION;
+    else process.env.REQUIRE_EMAIL_VERIFICATION = anterior;
+  }
 });

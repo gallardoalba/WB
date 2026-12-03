@@ -94,15 +94,27 @@ export function setFollow(
         .run(followerId, followedId, nowIso());
       created = result.changes > 0;
       if (created) {
-        const author = getUserById(followerId);
-        notify({
-          userId: followedId,
-          type: "follow",
-          title: `${author?.signAs === "community" ? "Comunidad" : (author?.name ?? "Alguien")} empezó a seguirte`,
-          body: "Verás sus novedades en la pestaña «Siguiendo» de la comunidad.",
-          link: `/u/${followerId}`,
-          private: true,
-        });
+        // Alternar seguir/dejar de seguir no puede convertirse en una máquina
+        // de avisos: como mucho uno por persona y día.
+        const recent = db
+          .prepare(
+            `SELECT 1 FROM notifications
+              WHERE user_id = ? AND type = 'follow' AND link = ?
+                AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')
+              LIMIT 1`,
+          )
+          .get(followedId, `/u/${followerId}`);
+        if (!recent) {
+          const author = getUserById(followerId);
+          notify({
+            userId: followedId,
+            type: "follow",
+            title: `${author?.signAs === "community" ? "Comunidad" : (author?.name ?? "Alguien")} empezó a seguirte`,
+            body: "Verás sus novedades en la pestaña «Siguiendo» de la comunidad.",
+            link: `/u/${followerId}`,
+            private: true,
+          });
+        }
       }
     } else {
       db.prepare("DELETE FROM follows WHERE follower_id = ? AND followed_id = ?").run(
@@ -156,7 +168,7 @@ export function listReaders(options: {
       EXISTS (SELECT 1 FROM listings l WHERE l.owner_id = u.id AND l.status <> 'removed')
       OR EXISTS (SELECT 1 FROM book_comments c WHERE c.author_id = u.id AND c.status = 'visible')
     )
-    AND (@city IS NULL OR u.city = @city)
+    AND (@city IS NULL OR (u.city = @city AND u.city_precision <> 'hidden'))
     AND (@like = '%%' OR unaccent(u.name) LIKE unaccent(@like))
     AND NOT EXISTS (
       SELECT 1 FROM blocks bl
@@ -174,7 +186,7 @@ export function listReaders(options: {
 
   const withDistance = sort === "near" && Boolean(viewerCity);
   const distanceJoin = withDistance
-    ? "LEFT JOIN city_distances rd ON rd.from_name = @viewerCity AND rd.to_name = u.city"
+    ? "LEFT JOIN city_distances rd ON rd.from_name = @viewerCity AND rd.to_name = u.city AND u.city_precision <> 'hidden'"
     : "";
   const distanceExpr = withDistance ? "rd.km" : "NULL";
 
@@ -229,26 +241,27 @@ export function listReaders(options: {
   }[];
 
   return {
-    readers: rows.map((row) => ({
+    readers: rows.map((row) => {
+      const restricted = row.profile_visibility === "followers" && !row.is_following;
+      return {
       user: {
         id: row.id,
         name: row.name,
-        // Quien prefiere no enseñar su ciudad tampoco aparece con ella aquí.
-        city: row.city_precision === "hidden" ? "" : row.city,
-        // La biografía del perfil «solo a quienes sigo» no se enseña a quien no
-        // sigue: es la misma regla que en la ficha del perfil.
-        bio:
-          row.profile_visibility === "followers" && !row.is_following ? "" : row.bio,
+        // Quien prefiere no enseñar su ciudad tampoco aparece con ella aquí,
+        // y un perfil reservado no la revela a quien no lo sigue.
+        city: restricted || row.city_precision === "hidden" ? "" : row.city,
+        bio: restricted ? "" : row.bio,
       },
       published: row.published,
       followers: row.followers,
       isFollowing: Boolean(row.is_following),
       isMe: false,
       // Si la persona oculta su ciudad, la distancia también se oculta.
-      distanceKm: row.city_precision === "hidden" ? null : row.distance_km,
+      distanceKm: restricted || row.city_precision === "hidden" ? null : row.distance_km,
       sharedBooks: row.shared_books,
-      lastActiveAt: row.last_active,
-    })),
+      lastActiveAt: row.last_active ? `${row.last_active.slice(0, 10)}T00:00:00.000Z` : null,
+      };
+    }),
     total,
     hasMore: page * pageSize < total,
   };

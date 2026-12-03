@@ -55,11 +55,6 @@ type BookRow = {
 
 type AvailableRow = { book_id: string; city: string };
 
-/** Una cuenta suspendida deja de ofrecer sus ejemplares. */
-const OWNER_OK = `NOT EXISTS (
-  SELECT 1 FROM users u WHERE u.id = l.owner_id AND u.is_suspended = 1
-)`;
-
 /**
  * Todas las ediciones de una obra comparten página.
  *
@@ -85,15 +80,18 @@ function readBooks(): BookRow[] {
 function readAvailable(): AvailableRow[] {
   return getDb()
     .prepare(
-      `SELECT l.book_id AS book_id, l.city AS city
+      `SELECT l.book_id AS book_id,
+              CASE WHEN u.city_precision = 'hidden' THEN '' ELSE l.city END AS city
          FROM listings l
-        WHERE l.status = 'available' AND ${OWNER_OK}`,
+         JOIN users u ON u.id = l.owner_id
+        WHERE l.status = 'available' AND u.is_suspended = 0`,
     )
     .all() as AvailableRow[];
 }
 
 function sortedCities(cities: Map<string, number>): PublicWorkCity[] {
   return [...cities.entries()]
+    .filter(([city]) => city !== "")
     .map(([city, copies]) => ({ city, copies }))
     .sort((a, b) => b.copies - a.copies || a.city.localeCompare(b.city, "de"));
 }
@@ -148,9 +146,9 @@ function buildCatalogIndex(): { works: PublicWork[]; byBook: Map<string, PublicW
         cities.set(city, (cities.get(city) ?? 0) + count);
       }
     }
-    // Sin ejemplares disponibles no hay nada que ofrecer: fuera del índice
-    // público (y por tanto del sitemap).
-    if (cities.size === 0) continue;
+    // Sin ejemplares disponibles no hay nada que ofrecer. Las copias con
+    // ciudad oculta cuentan como copias, pero no aportan ciudad.
+    if ([...cities.values()].reduce((total, count) => total + count, 0) === 0) continue;
     const work = toPublicWork(editions[0]!, cities);
     works.push(work);
     for (const edition of editions) byBook.set(edition.id, work);

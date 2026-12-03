@@ -2,7 +2,7 @@
 
 Protocol version: `wanderbibliothek:v1` (release 1.0.20 onwards).
 Scope: message bodies of an accepted book exchange (`requestId`) and direct
-messages between two accounts (`dm:<threadId>`). Comments, notifications and
+messages between two accounts (`dm:<idA>:<idB>`, account ids sorted). Comments, notifications and
 listings are not end-to-end encrypted.
 
 The reference implementation is [`src/lib/e2e.ts`](../src/lib/e2e.ts); the
@@ -15,7 +15,10 @@ server side is [`src/lib/repo/direct.ts`](../src/lib/repo/direct.ts),
 - The server operator (and anyone who reads a database dump) cannot read
   message bodies.
 - Ciphertext is bound to one conversation, one claimed sender and one key:
-  moving a message to another thread, or replaying it, fails the AEAD check.
+  moving a message to another thread fails the AEAD check.
+- v1 has **no anti-replay**: it does not bind a message id or counter, so a
+  ciphertext reinserted into the same thread by the same sender and key still
+  decrypts. v2 rejects replay through the ratchet.
 - Each side can detect that the other side's key changed.
 
 Non-goals: hiding metadata, anonymity, forward secrecy and post-compromise
@@ -24,9 +27,10 @@ security (see §6, decisions D1-D5).
 ## 2. Identity keys
 
 - Each account has one ECDH P-256 key pair **per platform slot**. The browser
-  uses the `web` slot. Pairs are generated on the client. A slot is a platform,
-  not a device: the same account opened in two browsers is one slot, and two
-  accounts on one machine never share a pair.
+  uses the `web` slot. Pairs are generated on the client. A slot is a logical
+  platform, not a physical device: two browsers for the same account each
+  generate their own pair and the second publication replaces the slot key
+  (password required). Two accounts on one machine never share a pair.
 - The private half never leaves the device. In the browser it is stored in
   IndexedDB as a **non-extractable** `CryptoKey`, in a record per account
   (`identity-v2:<userId>`): neither page JavaScript nor the server can export
@@ -44,7 +48,7 @@ security (see §6, decisions D1-D5).
 | First key of an account | TOFU: published without a password |
 | Replacing a slot's key | Password required (`428` → password, then `403` if wrong) |
 | Adding a slot to an account that already has one | Password required, same reason: a stolen session must not install the attacker's key |
-| Any change | Row in `public_key_history` + security notification to the account and to peers with an open exchange |
+| Rotation of an existing slot | Row in `public_key_history` + security notification to the account and to peers with an open exchange; adding a slot only notifies the account |
 
 The reason for the password on *adding* a slot: a stolen session could
 otherwise publish a second key and read everything encrypted to it from then
@@ -57,8 +61,8 @@ shared = ECDH(private_me, public_peer)            # P-256, 256 bits
 key    = HKDF-SHA256(
            ikm  = shared,
            salt = "wanderbibliothek:v1",
-           info = "wanderbibliothek:request:<requestId>"   # exchange thread
-                | "wanderbibliothek:dm:<threadId>"         # direct thread
+           info = "wanderbibliothek:request:<requestId>"              # exchange
+                | "wanderbibliothek:request:dm:<idA>:<idB>"       # direct
          ) -> AES-GCM-256
 ```
 
@@ -72,7 +76,8 @@ the same key for two threads.
   `wanderbibliothek:v1|request:<id>|sender:<senderId>|key:<keyId>`
   (and the `dm:` equivalent for direct messages).
 - The sender encrypts the plaintext once per active recipient key
-  (1 to 4 envelopes). Envelopes produced by clients older than v40 (a single
+  (1 to 2 envelopes: one per active platform slot, currently `web` and
+  `android`). Envelopes produced by clients older than v40 (a single
   `ciphertext`/`iv` pair) are still accepted.
 - Before encrypting, the plaintext is padded to a multiple of 256 bytes with a
   five-byte header (`0x01` and a 32-bit length). The server sees the size of
@@ -128,7 +133,7 @@ here: who talks to whom, when and how much is visible to the server (D5).
 
 ### Decisions
 
-**D1 - No forward secrecy and no post-compromise security. Accepted.**
+**D1 - No forward secrecy and no post-compromise security. Accepted for v1.**
 The protocol uses static ECDH identity keys and no ratchet. Consequences:
 
 - An attacker who obtains a slot's private key (A3) and has recorded ciphertext
@@ -142,15 +147,17 @@ self-hosted community service, and a correct ratchet (per-message ephemeral
 keys, skipped-message handling, multi-device session state) adds failure modes
 that are worse than the limitation it fixes if it is not audited. Revisit when
 any of these becomes true: the service targets high-risk users, a device
-compromise is considered likely, or an external audit requires it. A ratchet
-would arrive as `wanderbibliothek:v2` with dual-read support.
+compromise is considered likely, or an external audit requires it. v2 already exists and adds a ratchet with dual-read support; see
+[`e2e-protocol-v2.md`](e2e-protocol-v2.md). v1 remains until `E2E_V1_SUNSET`.
 
 **D2 - No key transparency. TOFU + pinning + safety number.**
 A malicious server can answer with different public keys to two parties. The
 safety number differs, so a comparison detects it; a change after first contact
-is detected by the client pin (`b2p-key-pin:<userId>` for the `web` slot,
-`b2p-key-pin:<userId>:<platform>` for any other) and shown as `keyChanged`. Nothing prevents the substitution automatically: the control is
-the out-of-band comparison.
+is detected by the exchange client's pin (`b2p-key-pin:<userId>` for the
+`web` slot, `b2p-key-pin:<userId>:<platform>` for any other) and shown as
+`keyChanged`. Direct messages rely on the safety number and the v2 device
+fingerprint; the v1 pin is not applied there. Nothing prevents the substitution
+automatically: the control is the out-of-band comparison.
 
 **D3 - No cryptographic sender authentication.**
 The AAD binds conversation, sender id and key id, but every party (including the

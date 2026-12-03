@@ -7,14 +7,14 @@ import {
 } from "@/lib/account-tokens";
 import { ApiError } from "@/lib/errors";
 import { processOutbox } from "@/lib/outbox";
-import { verifyPassword } from "@/lib/password";
 import {
   cancelEmailChange,
   getAccountEmail,
   getTotpState,
+  verifyPasswordWithLockout,
   getUserWithPassword,
   requestEmailChange,
-  verifySecondFactor,
+  verifySecondFactorWithLockout,
 } from "@/lib/repo";
 import { route } from "@/lib/route";
 import { emailChangeSchema } from "@/lib/validation";
@@ -45,13 +45,13 @@ export const PATCH = route(
   { body: emailChangeSchema, limit: { bucket: "account:email", limit: 5, windowMs: 60 * 60 * 1000 } },
   async ({ user, body }) => {
     const account = getUserWithPassword(user.email);
-    if (!account || !(await verifyPassword(body.password, account.passwordHash))) {
+    if (!account || !(await verifyPasswordWithLockout(user.id, account.passwordHash, body.password))) {
       throw new ApiError(401, "La contraseña no es correcta.");
     }
 
     // Con 2FA activo se pide también un código: una contraseña filtrada no
     // basta para llevarse la cuenta a otro buzón.
-    if (getTotpState(user.id).enabled && !verifySecondFactor(user.id, body.code ?? "")) {
+    if (getTotpState(user.id).enabled && !(await verifySecondFactorWithLockout(user.id, body.code ?? ""))) {
       throw new ApiError(422, "El código de verificación no es válido o ha caducado.");
     }
 

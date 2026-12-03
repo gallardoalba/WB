@@ -10,9 +10,24 @@ import Database from "better-sqlite3";
 import { chmodSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { encryptBackup } from "./backup-crypto";
+import { fileURLToPath } from "node:url";
+import { encryptBackup, validateBackupKey } from "./backup-crypto";
+
+/**
+ * En producción no se genera una copia en claro: una ejecución manual sin el
+ * entorno del servicio dejaría correos, hashes y sesiones legibles.
+ */
+export function assertBackupKeyConfigured(env = process.env): void {
+  if (!env.WANDERBIBLIOTHEK_BACKUP_KEY && env.NODE_ENV === "production") {
+    throw new Error(
+      "WANDERBIBLIOTHEK_BACKUP_KEY es obligatoria en producción: la copia no se guarda sin cifrar.",
+    );
+  }
+}
 
 async function main() {
+  assertBackupKeyConfigured();
+  if (process.env.WANDERBIBLIOTHEK_BACKUP_KEY) validateBackupKey();
   const source = process.env.WANDERBIBLIOTHEK_DB ?? path.join(process.cwd(), ".data", "wanderbibliothek.db");
   const targetDir =
     process.env.WANDERBIBLIOTHEK_BACKUP_DIR ?? path.join(process.cwd(), ".data", "backups");
@@ -63,8 +78,19 @@ async function main() {
   let finalFile = target;
   if (process.env.WANDERBIBLIOTHEK_BACKUP_KEY) {
     finalFile = `${target}.enc`;
-    encryptBackup(target, finalFile);
-    unlinkSync(target);
+    try {
+      encryptBackup(target, finalFile);
+      unlinkSync(target);
+    } catch (error) {
+      // Si el cifrado falla, el .db plano no puede quedarse en el directorio
+      // de copias: contiene correos, hashes y mensajes.
+      try {
+        unlinkSync(target);
+      } catch {
+        // Nada que limpiar.
+      }
+      throw error;
+    }
     console.log(`Copia cifrada en ${finalFile}`);
   }
 
@@ -172,4 +198,7 @@ async function main() {
   console.log(`WANDERBIBLIOTHEK_BACKUP_RESULT=${path.basename(finalFile)}`);
 }
 
-void main();
+// Solo se ejecuta como script; importarlo desde una prueba no lanza la copia.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void main();
+}

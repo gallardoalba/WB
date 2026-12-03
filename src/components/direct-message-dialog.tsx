@@ -257,6 +257,7 @@ export function DirectMessageDialog({
   const { t, locale } = useI18n();
   const [thread, setThread] = useState<DirectThreadView | null>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   /**
@@ -307,6 +308,69 @@ export function DirectMessageDialog({
         ),
     [peerId, t],
   );
+
+  /** Trae la página anterior del hilo y la descifra, sin recargar lo ya visto. */
+  async function loadOlder() {
+    const oldest = thread?.messages[0]?.id;
+    if (!thread || !thread.hasMore || !oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    setError("");
+    try {
+      const page = await api<DirectThreadView>(
+        `/api/direct/${thread.peer.id}?before=${encodeURIComponent(oldest)}`,
+      );
+      const conversationId = directConversationId(thread.me.id, thread.peer.id);
+      const peerKeys = peerKeysRef.current;
+      const privateKey = privateKeyRef.current;
+      const nextTexts: Record<string, string> = {};
+      if (privateKey && peerKeys.length > 0) {
+        await Promise.all(
+          page.messages.map(async (message) => {
+            if (!message.encrypted) return;
+            const text = await decryptForThread(
+              privateKey,
+              myKeyIdRef.current ?? "",
+              peerKeys,
+              message,
+              message.senderId,
+              conversationId,
+              (senderId, keyId) => directAad(conversationId, senderId, keyId),
+            );
+            if (text !== null) nextTexts[message.id] = text;
+          }),
+        );
+      }
+      const v2Texts = await getV2()
+        .then((bridge) =>
+          bridge?.decryptV2({
+            userId: thread.me.id,
+            peerUserId: thread.peer.id,
+            conversation: conversationId,
+            messages: page.messages.map((message) => ({
+              id: message.id,
+              senderDeviceId: message.senderDeviceId ?? "",
+              envelopes: message.envelopes,
+            })),
+          }),
+        )
+        .catch(() => undefined);
+      Object.assign(nextTexts, v2Texts?.texts ?? {});
+      setTexts((previous) => ({ ...previous, ...nextTexts }));
+      setThread((previous) =>
+        previous
+          ? {
+              ...previous,
+              messages: [...page.messages, ...previous.messages],
+              hasMore: page.hasMore,
+            }
+          : previous,
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("No se pudieron cargar los mensajes anteriores."));
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -361,9 +425,10 @@ export function DirectMessageDialog({
           )
           .catch(() => null);
 
-        let payload: Record<string, unknown>;
+        const clientMessageId = crypto.randomUUID();
+        let payload: Record<string, unknown> = { clientMessageId };
         if (v2?.status === "ok") {
-          payload = { v2: v2.payload };
+          payload = { clientMessageId, v2: v2.payload };
         } else if (v2?.status === "error") {
           // No se cae a v1: el servidor lo rechazaría si la otra parte tiene
           // dispositivo, y el usuario merece saber por qué no sale el mensaje.
@@ -388,7 +453,7 @@ export function DirectMessageDialog({
             body,
             directAad(conversationId, meId, keyId),
           );
-          payload = { keyId, envelopes };
+          payload = { clientMessageId, keyId, envelopes };
         }
 
         const created = await api<{ id: string }>(`/api/direct/${peerId}`, {
@@ -493,6 +558,18 @@ export function DirectMessageDialog({
         {thread?.canMessage && (
           <>
             <ol className="dm-thread">
+              {thread.hasMore && (
+                <li className="dm-empty">
+                  <button
+                    type="button"
+                    className="secondary-button small"
+                    onClick={() => void loadOlder()}
+                    disabled={loadingOlder}
+                  >
+                    {loadingOlder ? t("Cargando…") : t("Cargar mensajes anteriores")}
+                  </button>
+                </li>
+              )}
               {thread.messages.length === 0 && envios.length === 0 && (
                 <li className="dm-empty">
                   {t("Aún no hay mensajes. Escribe el primero: se cifra en tu navegador antes de salir.")}

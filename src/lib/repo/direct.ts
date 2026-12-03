@@ -3,13 +3,14 @@ import { getDb } from "../db";
 import { ApiError } from "../errors";
 import type { DirectMessageView, DirectThreadView, MessageEnvelopeView } from "../domain";
 import { notify } from "./notifications";
-import { getUserById, listPublicKeyRecords, toPublicKeyEntries } from "./users";
+import { assertVerified, getUserById, listPublicKeyRecords, toPublicKeyEntries } from "./users";
 import {
   assertNoV1WhenV2,
   assertV1StillAllowed,
   assertV2Envelopes,
   FALTAN_SOBRES,
   isBlocked,
+  isConstraintError,
   messageEnvelopesFor,
   nowIso,
   type V2MessageInput,
@@ -25,7 +26,7 @@ import {
  *
  * Las claves del cifrado son las mismas de la mensajería de los intercambios
  * (ECDH P-256 + HKDF + AES-GCM); lo único que cambia es el `info` de la
- * derivación (`dm:<threadId>`), de modo que un hilo directo y una conversación
+ * derivación (`dm:<idA>:<idB>`), de modo que un hilo directo y una conversación
  * de intercambio con la misma persona nunca comparten clave.
  */
 
@@ -73,7 +74,9 @@ function hasExchangeBetween(a: string, b: string): boolean {
 export function canDirectMessage(viewer: string, peer: string): boolean {
   if (isBlocked(viewer, peer) || isBlocked(peer, viewer)) return false;
   const target = getUserById(peer);
-  if (!target) return false;
+  // Una cuenta suspendida no debe seguir recibiendo mensajes ni avisos: el
+  // hilo ya se bloquea con 404 al abrirlo, pero el envío se colaba.
+  if (!target || target.isSuspended) return false;
   return target.dmPolicy === "exchanged"
     ? hasExchangeBetween(viewer, peer)
     : mutualFollow(viewer, peer);
@@ -112,7 +115,11 @@ function assertThreadParticipant(thread: ThreadRow, viewerId: string): void {
  * escribir: falta el seguimiento mutuo, hay un bloqueo o a alguna de las dos
  * partes le falta la clave de cifrado.
  */
-export function directThread(viewerId: string, peerId: string): DirectThreadView {
+export function directThread(
+  viewerId: string,
+  peerId: string,
+  options: { before?: string; limit?: number } = {},
+): DirectThreadView {
   if (viewerId === peerId) {
     throw new ApiError(409, "No puedes escribirte a ti mismo.");
   }
@@ -148,7 +155,9 @@ export function directThread(viewerId: string, peerId: string): DirectThreadView
         : "ok";
 
   const thread = threadRow(viewerId, peerId);
-  const messages = thread ? listDirectMessages(thread.id, viewerId, DM_MAX_MESSAGES) : [];
+  const page = thread
+    ? listDirectMessagesPage(thread.id, viewerId, options)
+    : { messages: [], hasMore: false };
 
   return {
     id: thread?.id ?? "",
@@ -169,7 +178,8 @@ export function directThread(viewerId: string, peerId: string): DirectThreadView
     },
     canMessage: reason === "ok",
     reason,
-    messages,
+    messages: page.messages,
+    hasMore: page.hasMore,
   };
 }
 
@@ -243,27 +253,55 @@ function toMessageView(
   };
 }
 
-/** Últimos mensajes del hilo, del más antiguo al más reciente. */
+/**
+ * Página de mensajes del hilo, del más antiguo al más reciente.
+ *
+ * Se ordena y pagina por `rowid`, no por `created_at`: dos mensajes escritos en
+ * el mismo milisegundo mantendrían un orden no determinista y un cursor por
+ * fecha podría repetir o saltarse filas. `before` es el id del mensaje más
+ * antiguo que ya se tiene; `hasMore` indica si quedan anteriores.
+ */
+export function listDirectMessagesPage(
+  threadId: string,
+  viewerId: string,
+  options: { before?: string; limit?: number } = {},
+): { messages: DirectMessageView[]; hasMore: boolean } {
+  const limit = Math.min(Math.max(options.limit ?? DM_MAX_MESSAGES, 1), DM_MAX_MESSAGES);
+  const params: unknown[] = [threadId];
+  let cursor = "";
+  if (options.before) {
+    cursor = " AND rowid < (SELECT rowid FROM dm_messages WHERE id = ? AND thread_id = ?)";
+    params.push(options.before, threadId);
+  }
+  params.push(limit + 1);
+  const rows = getDb()
+    .prepare(
+      `SELECT id, sender_id, ciphertext, iv, key_id, encrypted, created_at, sender_device_id
+         FROM dm_messages
+        WHERE thread_id = ?${cursor}
+        ORDER BY rowid DESC
+        LIMIT ?`,
+    )
+    .all(...params) as MessageRow[];
+  const hasMore = rows.length > limit;
+  const page = rows.slice(0, limit).reverse();
+  const envelopes = messageEnvelopesFor(
+    "dm_message_envelopes",
+    page.map((row) => row.id),
+  );
+  return {
+    messages: page.map((row) => toMessageView(row, viewerId, envelopes.get(row.id) ?? [])),
+    hasMore,
+  };
+}
+
+/** Compatibilidad: los consumidores que solo quieren la última página. */
 export function listDirectMessages(
   threadId: string,
   viewerId: string,
   limit = DM_MAX_MESSAGES,
 ): DirectMessageView[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT id, sender_id, ciphertext, iv, key_id, encrypted, created_at, sender_device_id
-         FROM dm_messages
-        WHERE thread_id = ?
-        ORDER BY created_at DESC
-        LIMIT ?`,
-    )
-    .all(threadId, limit) as MessageRow[];
-  const page = rows.reverse();
-  const envelopes = messageEnvelopesFor(
-    "dm_message_envelopes",
-    page.map((row) => row.id),
-  );
-  return page.map((row) => toMessageView(row, viewerId, envelopes.get(row.id) ?? []));
+  return listDirectMessagesPage(threadId, viewerId, { limit }).messages;
 }
 
 /**
@@ -275,6 +313,7 @@ export function sendDirectMessage(
   viewerId: string,
   peerId: string,
   input: {
+    clientMessageId?: string;
     keyId?: string;
     ciphertext?: string;
     iv?: string;
@@ -282,6 +321,7 @@ export function sendDirectMessage(
     v2?: V2MessageInput;
   },
 ): DirectMessageView {
+  assertVerified(viewerId);
   if (!canDirectMessage(viewerId, peerId)) {
     throw new ApiError(403, "Solo puedes escribir a quien también te sigue o con quien has intercambiado un libro.");
   }
@@ -336,6 +376,7 @@ export function sendDirectMessage(
   const db = getDb();
   const [user_a, user_b] = pair(viewerId, peerId);
   const now = nowIso();
+  let duplicateId: string | null = null;
   const thread = db.transaction(() => {
     // Igual que en los intercambios: la comprobación que vale es la de dentro,
     // porque el conjunto de dispositivos puede cambiar entre la de fuera y este
@@ -355,22 +396,49 @@ export function sendDirectMessage(
     } else {
       db.prepare("UPDATE dm_threads SET last_message_at = ? WHERE id = ?").run(now, row.id);
     }
+    if (input.clientMessageId) {
+      const existing = db
+        .prepare(
+          "SELECT id FROM dm_messages WHERE thread_id = ? AND sender_id = ? AND client_message_id = ?",
+        )
+        .get(row.id, viewerId, input.clientMessageId) as { id: string } | undefined;
+      if (existing) {
+        duplicateId = existing.id;
+        return { thread: row, messageId: existing.id };
+      }
+    }
     const id = `dmm_${randomUUID()}`;
-    db.prepare(
-      `INSERT INTO dm_messages
-         (id, thread_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id)
-       VALUES (?, ?, ?, '', ?, ?, ?, 1, ?, ?)`,
-    ).run(
-      id,
-      row.id,
-      viewerId,
-      legacy ? input.ciphertext : null,
-      legacy ? input.iv : null,
-      // `key_id` se queda con la ranura de v1: es lo que entra en el AAD de v1.
-      input.keyId ?? null,
-      now,
-      input.v2?.senderDeviceId ?? null,
-    );
+    try {
+      db.prepare(
+        `INSERT INTO dm_messages
+           (id, thread_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id, client_message_id)
+         VALUES (?, ?, ?, '', ?, ?, ?, 1, ?, ?, ?)`,
+      ).run(
+        id,
+        row.id,
+        viewerId,
+        legacy ? input.ciphertext : null,
+        legacy ? input.iv : null,
+        // `key_id` se queda con la ranura de v1: es lo que entra en el AAD de v1.
+        input.keyId ?? null,
+        now,
+        input.v2?.senderDeviceId ?? null,
+        input.clientMessageId ?? null,
+      );
+    } catch (error) {
+      if (input.clientMessageId && isConstraintError(error)) {
+        const existing = db
+          .prepare(
+            "SELECT id FROM dm_messages WHERE thread_id = ? AND sender_id = ? AND client_message_id = ?",
+          )
+          .get(row.id, viewerId, input.clientMessageId) as { id: string } | undefined;
+        if (existing) {
+          duplicateId = existing.id;
+          return { thread: row, messageId: existing.id };
+        }
+      }
+      throw error;
+    }
     const insertEnvelope = db.prepare(
       `INSERT INTO dm_message_envelopes (message_id, key_id, ciphertext, iv, protocol, type)
        VALUES (?, ?, ?, ?, ?, ?)`,
@@ -386,25 +454,28 @@ export function sendDirectMessage(
     return { thread: row, messageId: id };
   })();
 
-  notifyDirectMessage(peerId);
+  if (!duplicateId) notifyDirectMessage(peerId, thread.thread.id);
 
   const saved = db
     .prepare(
       "SELECT id, sender_id, ciphertext, iv, key_id, encrypted, created_at, sender_device_id FROM dm_messages WHERE id = ?",
     )
     .get(thread.messageId) as MessageRow;
-  return toMessageView(saved, viewerId, envelopes);
+  const storedEnvelopes = messageEnvelopesFor("dm_message_envelopes", [saved.id]);
+  return toMessageView(saved, viewerId, storedEnvelopes.get(saved.id) ?? []);
 }
 
 /**
  * Aviso al destinatario, con tope: un hilo activo no puede convertirse en una
  * máquina de notificaciones. Como mucho uno cada 30 minutos por conversación.
  */
-function notifyDirectMessage(peerId: string): void {
+function notifyDirectMessage(peerId: string, threadId: string): void {
   const db = getDb();
   // La notificación no guarda quién escribe: lleva a la bandeja interna, que
-  // muestra el nombre del otro lado sin escribirlo en `notifications`.
-  const link = "/mensajes";
+  // muestra el nombre del otro lado sin escribirlo en `notifications`. El
+  // enlace incluye el hilo para que el tope sea **por conversación**: antes era
+  // global y un mensaje de otro hilo se quedaba sin aviso.
+  const link = `/mensajes?t=${threadId}`;
   const recent = db
     .prepare(
       `SELECT 1 FROM notifications

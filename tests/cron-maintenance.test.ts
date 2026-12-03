@@ -46,3 +46,12 @@ test("ocho pasadas seguidas no se topan con el limitador", async () => {
     "el doble del ritmo del timer tiene que caber en la ventana",
   );
 });
+
+test("los intentos con token incorrecto no bloquean al cron válido", async () => {
+  for (let intento = 0; intento < 30; intento += 1) {
+    const response = await llamada("token-que-no-vale");
+    assert.equal(response.status, 401, "un token incorrecto no ejecuta el mantenimiento");
+  }
+  const valido = await llamada();
+  assert.equal(valido.status, 200, "la ventana del cron válido no se comparte con los fallos");
+});

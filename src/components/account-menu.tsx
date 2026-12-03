@@ -115,7 +115,8 @@ export function AccountMenu({
     setPending(true);
     setError("");
     try {
-      await api("/api/auth/logout", { method: "POST" });
+      const { currentPushEndpoint } = await import("@/lib/push-client");
+      await api("/api/auth/logout", { method: "POST", body: { endpoint: await currentPushEndpoint() } });
       setOpen(false);
       if (onLoggedOut) {
         onLoggedOut();

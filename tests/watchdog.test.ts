@@ -8,7 +8,7 @@
  * de salida termina.
  */
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -61,7 +61,7 @@ afterEach(() => {
  */
 async function vigilante(
   datos: Métricas,
-  opciones: { token?: string | null; health?: string } = {},
+  opciones: { token?: string | null; health?: string; cert?: string | null } = {},
 ): Promise<{ codigo: number; salida: string; avisos: string; csv: string }> {
   const raiz = mkdtempSync(path.join(tmpdir(), "wb-watchdog-"));
   temporales.push(raiz);
@@ -74,6 +74,26 @@ async function vigilante(
   writeFileSync(listaMetricas, metricas(datos));
   const avisos = path.join(raiz, "avisos.txt");
   const csv = path.join(raiz, "watchdog.csv");
+  const certificado = path.join(raiz, "cert.pem");
+  execFileSync(
+    "openssl",
+    [
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-keyout",
+      path.join(raiz, "key.pem"),
+      "-out",
+      certificado,
+      "-days",
+      "30",
+      "-subj",
+      "/CN=watchdog.test",
+    ],
+    { stdio: "ignore" },
+  );
 
   writeFileSync(
     path.join(bin, "curl"),
@@ -99,7 +119,7 @@ esac
     HEALTH_URL: "http://127.0.0.1:3000/api/health",
     BACKUP_DIR: copias,
     METRICS_CSV: csv,
-    CERT: path.join(raiz, "no-existe.pem"),
+    CERT: opciones.cert === undefined ? certificado : opciones.cert ?? path.join(raiz, "no-existe.pem"),
     METRICS_URL: "http://127.0.0.1:3000/api/metrics?format=prometheus",
     ERROR_WEBHOOK_URL: "https://hooks.example/avisos",
   };
@@ -173,4 +193,10 @@ test("si la aplicación no se declara sana, el aviso lo dice", async () => {
   const { codigo, avisos } = await vigilante({}, { health: '{"status":"error"}' });
   assert.equal(codigo, 1);
   assert.match(avisos, /no se declara sana/);
+});
+
+test("si falta el certificado esperado, el vigilante lo denuncia", async () => {
+  const { codigo, avisos } = await vigilante({}, { cert: null });
+  assert.equal(codigo, 1);
+  assert.match(avisos, /no se encontró el certificado/);
 });

@@ -18,6 +18,7 @@ import {
   areBlocked,
   assertNoV1WhenV2,
   assertV1StillAllowed,
+  isConstraintError,
   assertV2Envelopes,
   FALTAN_SOBRES,
   messageEnvelopesFor,
@@ -626,10 +627,27 @@ export function updateRequestStatus(
       if (reserved.changes !== 1) {
         throw new ApiError(409, "Este ejemplar ya está reservado o entregado.");
       }
-      // Las demás solicitudes pendientes dejan de tener sentido.
+      // Las demás solicitudes pendientes dejan de tener sentido; se avisa a
+      // quien las envió para que no se quede esperando una respuesta.
+      const rivals = db
+        .prepare(
+          "SELECT id, requester_id FROM requests WHERE listing_id = ? AND status = 'pending' AND id <> ?",
+        )
+        .all(row.listing_id, requestId) as { id: string; requester_id: string }[];
       db.prepare(
         "UPDATE requests SET status = 'expired', updated_at = ? WHERE listing_id = ? AND status = 'pending' AND id <> ?",
       ).run(now, row.listing_id, requestId);
+      for (const rival of rivals) {
+        notify({
+          userId: rival.requester_id,
+          type: "expired",
+          title: "Tu solicitud ha expirado",
+          body: `«${listingTitle(row.listing_id)}» se ha reservado a otra persona.`,
+          listingId: row.listing_id,
+          requestId: rival.id,
+          private: true,
+        });
+      }
     }
 
     {
@@ -700,9 +718,10 @@ export function updateRequestStatus(
  * Archiva o devuelve a la lista un intercambio cerrado, solo para quien lo pide.
  *
  * Archivar no borra ni cambia el estado: es un cajón personal. Por eso se exige
- * que el intercambio haya terminado —cancelado o completado— y que quien lo
- * pide sea una de sus dos partes. Devolverlo a la lista es la misma operación
- * con `archived: false`, para que el arrepentimiento no necesite otra ruta.
+ * que el intercambio haya terminado —completado, cancelado, rechazado o
+ * caducado— y que quien lo pide sea una de sus dos partes. Devolverlo a la
+ * lista es la misma operación con `archived: false`, para que el arrepentimiento
+ * no necesite otra ruta.
  */
 export function setRequestArchived(
   requestId: string,
@@ -717,8 +736,11 @@ export function setRequestArchived(
     )
     .get(requestId, userId, userId) as { status: RequestStatus } | undefined;
   if (!row) throw new ApiError(404, "La solicitud no existe.");
-  if (row.status !== "completed" && row.status !== "cancelled") {
-    throw new ApiError(409, "Solo se archivan los intercambios cancelados o completados.");
+  // Todos los estados terminales se pueden apartar; `declined` y `expired`
+  // también aparecen en el historial y antes no había forma de archivarlos.
+  const terminal = new Set<RequestStatus>(["completed", "cancelled", "declined", "expired"]);
+  if (!terminal.has(row.status)) {
+    throw new ApiError(409, "Solo se archivan los intercambios terminados.");
   }
 
   if (archived) {
@@ -801,6 +823,45 @@ export function requestMessageStamp(
     )
     .get(requestId, requestId) as { count: number; last_id: string | null };
   return { count: row.count, lastId: row.last_id };
+}
+
+function messageViewById(messageId: string, viewerId: string): MessageView {
+  const row = getDb()
+    .prepare(
+      `SELECT m.id, m.body, m.ciphertext, m.iv, m.key_id, m.encrypted, m.created_at,
+              m.sender_device_id, u.id AS sender_id, u.name AS sender_name
+         FROM messages m JOIN users u ON u.id = m.sender_id
+        WHERE m.id = ?`,
+    )
+    .get(messageId) as
+    | {
+        id: string;
+        body: string;
+        ciphertext: string | null;
+        iv: string | null;
+        key_id: string | null;
+        encrypted: number;
+        created_at: string;
+        sender_device_id: string | null;
+        sender_id: string;
+        sender_name: string;
+      }
+    | undefined;
+  if (!row) throw new ApiError(404, "El mensaje no existe.");
+  const envelopes = messageEnvelopesFor("message_envelopes", [row.id]);
+  return {
+    id: row.id,
+    body: row.encrypted ? "" : row.body,
+    ciphertext: row.ciphertext,
+    iv: row.iv,
+    keyId: row.key_id,
+    senderDeviceId: row.sender_device_id,
+    envelopes: envelopes.get(row.id) ?? [],
+    encrypted: Boolean(row.encrypted),
+    createdAt: row.created_at,
+    sender: { id: row.sender_id, name: row.sender_name },
+    isMine: row.sender_id === viewerId,
+  };
 }
 
 export function listMessages(
@@ -911,6 +972,7 @@ function storeMessage(input: {
   senderDeviceId: string | null;
   envelopes: MessageEnvelopeView[];
   v2: V2MessageInput | null;
+  clientMessageId?: string;
 }): MessageView {
   const db = getDb();
   const id = `msg_${randomUUID()}`;
@@ -918,7 +980,23 @@ function storeMessage(input: {
   const user = getUserById(input.userId);
   if (!user) throw new ApiError(401, "Necesitas iniciar sesión.");
 
+  let duplicateId: string | null = null;
+
   db.transaction(() => {
+    // Buscar el duplicado dentro de la transacción y antes de validar sobres:
+    // un reintento tras un timeout debe devolver el mensaje ya guardado aunque
+    // el destinatario haya cambiado de dispositivos entretanto.
+    if (input.clientMessageId) {
+      const existing = db
+        .prepare(
+          "SELECT id FROM messages WHERE request_id = ? AND sender_id = ? AND client_message_id = ?",
+        )
+        .get(input.requestId, input.userId, input.clientMessageId) as { id: string } | undefined;
+      if (existing) {
+        duplicateId = existing.id;
+        return;
+      }
+    }
     // La comprobación que vale es esta, dentro de la transacción: la de fuera
     // responde antes y con el mismo error, pero entre las dos puede entrar un
     // alta desde otro proceso y el mensaje se guardaría sin el sobre nuevo.
@@ -943,22 +1021,38 @@ function storeMessage(input: {
       hasV1: usesV1,
       hasV2: Boolean(input.v2),
     });
-    db.prepare(
-      `INSERT INTO messages
-         (id, request_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      id,
-      input.requestId,
-      input.userId,
-      input.body,
-      input.ciphertext,
-      input.iv,
-      input.keyId,
-      input.ciphertext || input.envelopes.length > 0 || input.v2 ? 1 : 0,
-      now,
-      input.senderDeviceId,
-    );
+    try {
+      db.prepare(
+        `INSERT INTO messages
+           (id, request_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id, client_message_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        id,
+        input.requestId,
+        input.userId,
+        input.body,
+        input.ciphertext,
+        input.iv,
+        input.keyId,
+        input.ciphertext || input.envelopes.length > 0 || input.v2 ? 1 : 0,
+        now,
+        input.senderDeviceId,
+        input.clientMessageId ?? null,
+      );
+    } catch (error) {
+      if (input.clientMessageId && isConstraintError(error)) {
+        const existing = db
+          .prepare(
+            "SELECT id FROM messages WHERE request_id = ? AND sender_id = ? AND client_message_id = ?",
+          )
+          .get(input.requestId, input.userId, input.clientMessageId) as { id: string } | undefined;
+        if (existing) {
+          duplicateId = existing.id;
+          return;
+        }
+      }
+      throw error;
+    }
     // Un sobre por cada clave activa del destinatario. El mensaje no guarda el
     // texto: cada aparato abre el suyo con su clave privada.
     const insertEnvelope = db.prepare(
@@ -987,6 +1081,8 @@ function storeMessage(input: {
       private: true,
     });
   })();
+
+  if (duplicateId) return messageViewById(duplicateId, input.userId);
 
   // Aviso inmediato a las conexiones SSE de este proceso.
   publishRequestMessage(input.requestId);
@@ -1050,6 +1146,7 @@ export function addEncryptedMessage(
   requestId: string,
   userId: string,
   input: {
+    clientMessageId?: string;
     keyId?: string;
     ciphertext?: string;
     iv?: string;
@@ -1094,6 +1191,7 @@ export function addEncryptedMessage(
     senderDeviceId: input.v2?.senderDeviceId ?? null,
     envelopes,
     v2: input.v2 ?? null,
+    clientMessageId: input.clientMessageId,
   });
 }
 

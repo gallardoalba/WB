@@ -8,6 +8,7 @@ import { latencySnapshot, loggedRequestCount, reportedErrorCount } from "@/lib/o
 import { hasOpsToken } from "@/lib/ops-auth";
 import { outboxStats } from "@/lib/outbox";
 import { metricsSnapshot, prometheusText } from "@/lib/prometheus";
+import { getTotpState } from "@/lib/repo";
 import { route } from "@/lib/route";
 
 /**
@@ -31,6 +32,11 @@ export const GET = route({ auth: "optional" }, ({ request, user }) => {
   if (!hasOpsToken(request)) {
     if (!user) throw new ApiError(401, "Inicia sesión para ver las métricas.");
     if (!user.isAdmin) throw new ApiError(403, "Solo administración.");
+    // Mismo listón que el resto del panel: en producción la administración
+    // necesita el segundo factor.
+    if (process.env.NODE_ENV === "production" && !getTotpState(user.id).enabled) {
+      throw new ApiError(403, "Activa la verificación en dos pasos para ver las métricas.");
+    }
   }
 
   const format = new URL(request.url).searchParams.get("format");

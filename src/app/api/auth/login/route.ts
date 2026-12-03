@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { json, readJson } from "@/lib/api";
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
@@ -15,7 +14,7 @@ import {
   recordAuthFailure,
   verifySecondFactor,
 } from "@/lib/repo";
-import { clientKey, guard, hasClientIp, hit } from "@/lib/throttle";
+import { clientKey, guard, hasClientIp, hit, pseudonymizeEmail } from "@/lib/throttle";
 import { loginSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
 
@@ -37,7 +36,7 @@ export const POST = route<undefined, "none">(
     const input = loginSchema.parse(await readJson(request));
     // La clave se guarda hasheada: el limitador no necesita (ni debe) conservar
     // correos en claro.
-    const accountKey = createHash("sha256").update(input.email).digest("hex");
+    const accountKey = pseudonymizeEmail(input.email);
 
     // El contador de intentos es por cuenta, no por cuenta+IP: la IP ya tiene
     // su propio cubo en `login:ip`, y guardar la pareja en `auth_attempts`

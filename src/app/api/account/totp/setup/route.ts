@@ -1,8 +1,7 @@
 import { json, readJson } from "@/lib/api";
 import QRCode from "qrcode";
 import { ApiError } from "@/lib/errors";
-import { verifyPassword } from "@/lib/password";
-import { getUserWithPassword, startTotpSetup } from "@/lib/repo";
+import { getUserWithPassword, startTotpSetup, verifyPasswordWithLockout } from "@/lib/repo";
 import { totpSetupSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
 
@@ -16,7 +15,7 @@ export const POST = route(
     const { password } = totpSetupSchema.parse(await readJson(request));
 
     const account = getUserWithPassword(user.email);
-    if (!account || !(await verifyPassword(password, account.passwordHash))) {
+    if (!account || !(await verifyPasswordWithLockout(user.id, account.passwordHash, password))) {
       throw new ApiError(401, "La contraseña no es correcta.");
     }
 

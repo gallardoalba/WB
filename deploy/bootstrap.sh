@@ -47,7 +47,7 @@ fail() { FAIL=$((FAIL + 1)); printf '    %sFALLO%s %s\n' "$RED" "$NC" "$1" >&2; 
 
 DOMAIN=""
 EMAIL=""
-REPO_URL="${REPO_URL:-https://github.com/gallardoalba/wanderbibliothek.git}"
+REPO_URL="${REPO_URL:-https://github.com/gallardoalba/WB.git}"
 BRANCH="${BRANCH:-main}"
 DRY_RUN=0
 
@@ -340,6 +340,8 @@ else
   install -d -m 755 /usr/local/lib/wanderbibliothek
   install -m 644 "$CURRENT_LINK/deploy/backup-key.sh" \
     /usr/local/lib/wanderbibliothek/backup-key.sh
+  install -Dm644 "$CURRENT_LINK/deploy/wanderbibliothek-hardening.conf" \
+    "/etc/systemd/system/$SERVICE.service.d/hardening.conf"
   systemctl daemon-reload
   systemctl enable --now "$SERVICE" wanderbibliothek-maintenance.timer \
     wanderbibliothek-backup.timer wanderbibliothek-watchdog.timer \
@@ -382,6 +384,12 @@ server {
     }
 }
 EOF
+  # Debian activa su propio `default` con `default_server`; el vhost completo
+  # también lo declara y nginx no arranca con dos. Se retira antes de validar.
+  if [ -e /etc/nginx/sites-enabled/default ]; then
+    rm -f /etc/nginx/sites-enabled/default
+    ok "retirado /etc/nginx/sites-enabled/default"
+  fi
   ln -sfn "$NGINX_SITE" /etc/nginx/sites-enabled/wanderbibliothek
   nginx -t >/dev/null 2>&1 && systemctl reload nginx && ok "nginx sirviendo en HTTP"
 fi
@@ -406,13 +414,29 @@ else
   elif certbot --nginx --non-interactive --agree-tos -m "$EMAIL" \
         -d "$DOMAIN" -d "www.$DOMAIN" >/tmp/wb-certbot.log 2>&1; then
     ok "certificado emitido"
-    # Ahora que hay certificado se instala el vhost completo del repositorio.
-    sed "s/biblioteca\.example\.com/$DOMAIN/g" "$CURRENT_LINK/deploy/nginx.conf" >"$NGINX_SITE"
-    if nginx -t >/dev/null 2>&1; then
-      systemctl reload nginx
-      ok "vhost completo (límites de ritmo, SSE, cabeceras)"
+    # El bloqueo de IA es un `map` en contexto http; sin este fichero la
+    # variable $wb_ai_block no existe y el vhost completo no valida.
+    install -m 644 "$CURRENT_LINK/deploy/nginx-ai.conf" \
+      /etc/nginx/conf.d/wanderbibliothek-ai.conf
+
+    NGINX_VERSION="$(nginx -v 2>&1 | sed -n 's#.*nginx/\([0-9.]*\).*#\1#p')"
+    if [ -n "$NGINX_VERSION" ] && \
+       [ "$(printf '%s\n' "1.25.1" "$NGINX_VERSION" | sort -V | head -n1)" != "1.25.1" ]; then
+      warn "nginx $NGINX_VERSION es anterior a 1.25.1: se mantiene el vhost simple"
+      warn "actualiza nginx o aplica la variante compatible de deploy/README.md"
     else
-      warn "el vhost completo no valida: se deja el simple (mira nginx -t)"
+      # Ahora que hay certificado se instala el vhost completo del repositorio.
+      SIMPLE_VHOST="$(mktemp)"
+      cp "$NGINX_SITE" "$SIMPLE_VHOST"
+      sed "s/biblioteca\.example\.com/$DOMAIN/g" "$CURRENT_LINK/deploy/nginx.conf" >"$NGINX_SITE"
+      if nginx -t >/dev/null 2>&1; then
+        systemctl reload nginx
+        ok "vhost completo (límites de ritmo, SSE, cabeceras)"
+      else
+        cp "$SIMPLE_VHOST" "$NGINX_SITE"
+        warn "el vhost completo no valida: se restaura el simple (mira nginx -t)"
+      fi
+      rm -f "$SIMPLE_VHOST"
     fi
   else
     tail -15 /tmp/wb-certbot.log >&2

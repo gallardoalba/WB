@@ -1,9 +1,12 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { ApiError } from "./errors";
 
 export type HumanCheck = {
   token?: string | null;
   honeypot?: string | null;
   startedAt?: number | null;
+  /** Reto firmado emitido por `/api/auth/challenge` (sustituye al reloj del cliente). */
+  challenge?: string | null;
   ip?: string | null;
 };
 
@@ -28,6 +31,34 @@ if (process.env.NODE_ENV === "production" && !process.env.TURNSTILE_SECRET) {
   console.warn(
     "[captcha] TURNSTILE_SECRET no está configurado: el registro solo tiene honeypot y tiempo mínimo.",
   );
+}
+
+/**
+ * Clave del reto de formulario: HMAC de la marca de tiempo. Sin
+ * `APP_ENCRYPTION_KEY` (solo desarrollo) se usa una clave fija local.
+ */
+function challengeKey(): Buffer {
+  const master = process.env.APP_ENCRYPTION_KEY?.trim() || "desarrollo-wanderbibliothek";
+  return createHmac("sha256", master).update("wanderbibliothek:captcha:v1").digest();
+}
+
+/** Emite un sello de tiempo firmado que el cliente no puede falsificar. */
+export function issueHumanChallenge(now = Date.now()): string {
+  const ts = String(now);
+  const mac = createHmac("sha256", challengeKey()).update(ts).digest("base64url");
+  return `${ts}.${mac}`;
+}
+
+/** Devuelve la marca de tiempo del reto o `null` si la firma no cuadra. */
+export function verifyHumanChallenge(token: string): number | null {
+  const [ts, mac] = token.split(".");
+  if (!ts || !mac) return null;
+  const expected = createHmac("sha256", challengeKey()).update(ts).digest("base64url");
+  const received = Buffer.from(mac);
+  const candidate = Buffer.from(expected);
+  if (received.length !== candidate.length || !timingSafeEqual(received, candidate)) return null;
+  const value = Number(ts);
+  return Number.isFinite(value) ? value : null;
 }
 
 /**
@@ -76,7 +107,16 @@ export async function assertHuman(input: HumanCheck): Promise<void> {
     throw new ApiError(400, "No se pudo verificar la petición.");
   }
 
-  const startedAt = input.startedAt;
+  // El reto firmado manda sobre el reloj del cliente. Sin reto se acepta el
+  // `startedAt` heredado solo fuera de producción: en producción un cliente
+  // podría enviar una fecha antigua y saltarse la espera mínima.
+  let startedAt = input.startedAt ?? null;
+  if (input.challenge) {
+    startedAt = verifyHumanChallenge(input.challenge);
+    if (startedAt === null) throw new ApiError(400, "Vuelve a enviar el formulario.");
+  } else if (process.env.NODE_ENV === "production") {
+    throw new ApiError(400, "Vuelve a abrir el formulario e inténtalo de nuevo.");
+  }
   const now = Date.now();
   if (!startedAt || !Number.isFinite(startedAt)) {
     throw new ApiError(400, "Vuelve a enviar el formulario.");

@@ -12,6 +12,8 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 
 process.env.WANDERBIBLIOTHEK_DB = ":memory:";
+// El secreto TOTP se guarda cifrado: esto permite probar el 2FA de dispositivos.
+process.env.APP_ENCRYPTION_KEY = "e".repeat(64);
 
 import "./olm-setup.ts";
 
@@ -491,4 +493,130 @@ test("el informe de mantenimiento cuenta lo que queda de v1, en los dos buzones"
 
   const despues = repo.runMaintenance().legacyV1Messages;
   assert.equal(despues, antes + 1, "el mensaje directo en v1 también cuenta");
+});
+
+test("la exportación incluye los sobres v2 de los dispositivos propios", async () => {
+  const ana = cuenta("Ana Exporta");
+  const bruno = cuenta("Bruno Exporta");
+  const deAna = await dispositivo(ana, "dispositivo-de-ana-export");
+  const deBruno = await dispositivo(bruno, "dispositivo-de-bruno-export");
+  const hilo = intercambio(ana, bruno);
+
+  const mensaje = repo.addEncryptedMessage(hilo, ana, {
+    v2: {
+      senderDeviceId: deAna.deviceId,
+      envelopes: [sobre(deBruno.deviceId, "sobre-v2-exportable")],
+    },
+  });
+
+  const datos = repo.exportAccountData(bruno) as {
+    messageEnvelopes: {
+      message_id: string;
+      key_id: string;
+      ciphertext: string;
+      protocol: number;
+    }[];
+  };
+  const sobreExportado = datos.messageEnvelopes.find((fila) => fila.message_id === mensaje.id);
+  assert.ok(sobreExportado, "el destinatario recibe el sobre v2 de su dispositivo");
+  assert.equal(sobreExportado!.key_id, deBruno.deviceId);
+  assert.equal(sobreExportado!.ciphertext, "sobre-v2-exportable");
+  assert.equal(sobreExportado!.protocol, 2);
+
+  // El remitente no se lleva el sobre dirigido al dispositivo de la otra parte.
+  const datosAna = repo.exportAccountData(ana) as {
+    messageEnvelopes: { message_id: string; key_id: string }[];
+  };
+  assert.equal(
+    datosAna.messageEnvelopes.some(
+      (fila) => fila.message_id === mensaje.id && fila.key_id === deBruno.deviceId,
+    ),
+    false,
+  );
+});
+
+test("publicar un dispositivo con 2FA activo exige el código", async () => {
+  const ana = cuenta("Ana Dispositivo Dos Pasos");
+  const primero = await dispositivo(ana, "dispositivo-2fa-1");
+  const totp = await import("../src/lib/totp.ts");
+  const setup = repo.startTotpSetup(ana);
+  repo.enableTotp(ana, totp.totpCode(setup.secret, totp.totpStep()));
+
+  const account = await v2.createAccount(2);
+  const deviceId = "dispositivo-2fa-2";
+  const signed = v2.deviceKeys(account, deviceId);
+  const oneTimeKeys = v2.oneTimeKeys(account, deviceId);
+
+  await assert.rejects(
+    () =>
+      repo.publishDevice(
+        ana,
+        { ...signed, oneTimeKeys },
+        { password: PASSWORD },
+      ),
+    (error: unknown) =>
+      error instanceof Error &&
+      "status" in error &&
+      (error as { status: number }).status === 428 &&
+      (error as { details?: { totpRequired?: boolean } }).details?.totpRequired === true,
+  );
+
+  const code = totp.totpCode(setup.secret, totp.totpStep() + 1);
+  const result = await repo.publishDevice(
+    ana,
+    { ...signed, oneTimeKeys },
+    { password: PASSWORD, code },
+  );
+  assert.equal(result.device.deviceId, deviceId);
+  assert.equal(result.change, "another");
+  assert.ok(primero.deviceId);
+});
+
+test("reintentar con el mismo clientMessageId no duplica el mensaje", async () => {
+  const ana = cuenta("Ana Idempotente");
+  const bruno = cuenta("Bruno Idempotente");
+  const deAna = await dispositivo(ana, "dispositivo-idempotente-ana");
+  const deBruno = await dispositivo(bruno, "dispositivo-idempotente-bruno");
+  const hilo = intercambio(ana, bruno);
+  const input = {
+    clientMessageId: "idem-mensaje-1",
+    v2: {
+      senderDeviceId: deAna.deviceId,
+      envelopes: [sobre(deBruno.deviceId, "cuerpo-idempotente")],
+    },
+  };
+
+  const primero = repo.addEncryptedMessage(hilo, ana, input);
+  const segundo = repo.addEncryptedMessage(hilo, ana, input);
+  assert.equal(segundo.id, primero.id);
+  const guardados = repo
+    .listMessages(hilo, bruno)
+    .messages.filter((message) => message.id === primero.id);
+  assert.equal(guardados.length, 1);
+  assert.equal(guardados[0]?.senderDeviceId, deAna.deviceId);
+});
+
+test("el mismo clientMessageId en otra conversación no devuelve el mensaje ajeno", async () => {
+  const ana = cuenta("Ana Dos Hilos");
+  const bruno = cuenta("Bruno Dos Hilos");
+  const carla = cuenta("Carla Dos Hilos");
+  const deAna = await dispositivo(ana, "dispositivo-dos-hilos-ana");
+  const deBruno = await dispositivo(bruno, "dispositivo-dos-hilos-bruno");
+  const deCarla = await dispositivo(carla, "dispositivo-dos-hilos-carla");
+  const hiloBruno = intercambio(ana, bruno);
+  const hiloCarla = intercambio(ana, carla);
+  const id = "idem-mismo-id-dos-hilos";
+
+  const aBruno = repo.addEncryptedMessage(hiloBruno, ana, {
+    clientMessageId: id,
+    v2: { senderDeviceId: deAna.deviceId, envelopes: [sobre(deBruno.deviceId, "para-bruno")] },
+  });
+  const aCarla = repo.addEncryptedMessage(hiloCarla, ana, {
+    clientMessageId: id,
+    v2: { senderDeviceId: deAna.deviceId, envelopes: [sobre(deCarla.deviceId, "para-carla")] },
+  });
+
+  assert.notEqual(aBruno.id, aCarla.id);
+  assert.ok(repo.listMessages(hiloBruno, bruno).messages.some((message) => message.id === aBruno.id));
+  assert.ok(repo.listMessages(hiloCarla, carla).messages.some((message) => message.id === aCarla.id));
 });

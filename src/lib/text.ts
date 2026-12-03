@@ -2,13 +2,21 @@ import { DEFAULT_LOCALE, localeTag, type Locale } from "./locale";
 
 const TONES = ["sage", "ochre"] as const;
 
-/** Lowercases and strips diacritics so "Martínez" matches "martinez". */
+/**
+ * Lowercases and strips diacritics so "Martínez" matches "martinez".
+ *
+ * Conserva letras y números de cualquier alfabeto (`\p{L}\p{N}`): limitar a
+ * `[a-z0-9]` borraba por completo títulos en chino, árabe, cirílico o griego,
+ * lo que fusionaba obras distintas y dejaba la búsqueda sin filtro.
+ */
 export function normalizeText(value: string): string {
   return value
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    // Quita cualquier marca diacrítica (no solo el rango latino 0300-036F):
+    // también las que descompone NFD en árabe, griego u otros alfabetos.
+    .replace(/\p{M}+/gu, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 

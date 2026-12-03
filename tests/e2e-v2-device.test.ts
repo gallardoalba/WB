@@ -83,7 +83,7 @@ function api(): DeviceApi {
           signature: input.signature,
           oneTimeKeys: input.oneTimeKeys,
         },
-        { password: input.password },
+        { password: input.password, code: input.code },
       );
       return { oneTimeKeys: device.oneTimeKeys };
     },

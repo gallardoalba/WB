@@ -14,8 +14,7 @@ export async function cityName(raw: string): Promise<string> {
   if (lookup.status === "found") return lookup.name;
   if (lookup.status === "unavailable") {
     console.warn(
-      "[cities] no se pudo comprobar la ciudad con OpenStreetMap; se guarda tal cual:",
-      raw,
+      "[cities] no se pudo comprobar la ciudad con OpenStreetMap; se guarda el texto sin validar.",
     );
     return raw.trim();
   }

@@ -134,6 +134,10 @@ desarrollo
  */
 export function shouldSeedDemo(): boolean {
   const flag = process.env.SEED_DEMO;
+  // La bandera explícita se respeta para permitir la semilla de E2E/CI. En un
+  // despliegue real `env-check` convierte SEED_DEMO=1 en error de arranque; el
+  // único camino que lo salta es WANDERBIBLIOTHEK_SKIP_ENV_CHECK=1, reservado
+  // para pruebas.
   if (flag === "1" || flag === "true") return true;
   if (flag === "0" || flag === "false") return false;
   return process.env.NODE_ENV !== "production";
@@ -165,7 +169,7 @@ export function ensureInitialAdmin(db: Db) {
     now,
     now,
   );
-  console.log("[db] administrador inicial creado para", email);
+  console.log("[db] administrador inicial creado.");
 }
 
 export function seed(db: Db) {
@@ -200,7 +204,7 @@ export function seed(db: Db) {
     }
 
     const insertBook = db.prepare(
-      "INSERT INTO books (id, title, title_key, author, isbn, category, language, cover_url, work_key, work_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO books (id, title, title_key, author, isbn, category, language, cover_url, work_key, work_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     );
     const insertListing = db.prepare(
       `INSERT INTO listings (id, book_id, owner_id, condition, city, distance_km, status, search_key, created_at)
@@ -228,6 +232,7 @@ export function seed(db: Db) {
         null,
         workKey,
         workId,
+        book.ownerId,
         createdAt,
       );
       insertListing.run(

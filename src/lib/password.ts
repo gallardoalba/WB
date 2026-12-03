@@ -29,7 +29,7 @@ const LEGACY = { N: 16_384, r: 8, p: 1 };
  * averiguar qué cuentas están registradas midiendo tiempos.
  */
 export const DUMMY_PASSWORD_HASH =
-  "scrypt$771a3fa5f2c6298607524dcefb07f662$1b45eae6206c0e4fd5a4e6a82f32a1a3f1a2ad57fc9c81526066045a75b926512121e5f7249379730b6f063b2cbb710bb6c646d0b253419f63534059039814fa";
+  "scrypt$32768,8,1$d9cca4eb142e1b6f0fc366fe5e26909b$36cfcf65bf33acba6960b4c471a36b4d5923c16db79a6cb758c053f5b1ecb7595fd30a572e91a4474fc9d82d44996baddfa38af1624c271340b055bfa97bcd4c";
 
 type Params = { N: number; r: number; p: number };
 

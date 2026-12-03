@@ -12,12 +12,28 @@ import { localDatabase } from "./db";
  * (`PLAYWRIGHT_BASE_URL`), porque ahí la base no es nuestra.
  */
 export default function globalSetup(): void {
+  // Si alguien apunta WANDERBIBLIOTHEK_DB a una base real, esta suite la
+  // vaciaría. Solo se acepta una ruta explícita que parezca de pruebas, salvo
+  // permiso explícito.
+  const explicit = process.env.WANDERBIBLIOTHEK_DB?.trim();
+  if (
+    explicit &&
+    !/(^|\/)(tmp|e2e)(\/|$)|e2e/i.test(explicit) &&
+    process.env.E2E_ALLOW_DB_WRITE !== "1"
+  ) {
+    throw new Error(
+      `WANDERBIBLIOTHEK_DB=${explicit} no parece una base de pruebas. Usa una ruta con «e2e»/tmp o define E2E_ALLOW_DB_WRITE=1.`,
+    );
+  }
   // Contra un servidor ajeno no se toca nada. Si es local se limpia su base,
   // que es la que declara `WANDERBIBLIOTHEK_DB` (o la de `.data` por defecto).
   const db = localDatabase();
   if (!db) return;
   try {
     db.prepare("DELETE FROM throttle").run();
+    // Los fallos de reautenticación también gastan una ventana; una pasada
+    // anterior no debe dejar bloqueadas a las cuentas demo.
+    db.prepare("DELETE FROM auth_attempts").run();
     // Las conversaciones directas y las claves van con el navegador que las
     // usó: se limpian para que cada pasada empiece sin mensajes ni huellas de
     // ejecuciones anteriores (si no, la segunda pasada encontraba una clave
