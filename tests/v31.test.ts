@@ -108,6 +108,11 @@ test("una cuenta solo v2 no permite inscribir una clave v1 sin contraseña", asy
        VALUES (?, 'dev_solo_v2', 'id', 'sig', 'bundle', ?, ?)`,
     )
     .run(user.id, new Date().toISOString(), new Date().toISOString());
+  // Aunque el dispositivo esté retirado, la cuenta ya tuvo identidad v2: no
+  // puede volver a inscribir una clave v1 sin contraseña.
+  dbModule.getDb()
+    .prepare("UPDATE device_keys SET revoked_at = ? WHERE user_id = ?")
+    .run(new Date().toISOString(), user.id);
   await assert.rejects(
     () => repo.changePublicKey(user.id, jwk("z")),
     (error: unknown) =>

@@ -20,7 +20,7 @@ import { ApiError } from "../errors";
 import { getDb, type Db } from "../db";
 import { bundleMessage, oneTimeKeyMessage } from "../e2e-v2-format";
 import { verifyEd25519 } from "../ed25519";
-import { verifyPasswordWithLockout } from "./users";
+import { verifyPasswordWithLockout, verifySecondFactorWithLockout } from "./users";
 import { recordDeviceInDirectory } from "../transparency";
 
 /** Tope de claves de un solo uso por dispositivo: el máximo de libolm. */
@@ -214,7 +214,7 @@ export async function publishDevice(
   // Con 2FA activo, añadir/rotar/reactivar un dispositivo exige también el
   // segundo factor. Reponer claves de un solo uso (`keys`) es rutinario y no
   // da acceso a mensajes, así que no lo pide.
-  const { getTotpState, verifySecondFactor } = await import("./totp");
+  const { getTotpState } = await import("./totp");
   const totpEnabled = getTotpState(userId).enabled;
   let totpVerified = !totpEnabled;
   if (change !== "keys" && totpEnabled) {
@@ -225,7 +225,7 @@ export async function publishDevice(
         { details: { totpRequired: true } },
       );
     }
-    if (!verifySecondFactor(userId, options.code)) {
+    if (!(await verifySecondFactorWithLockout(userId, options.code))) {
       throw new ApiError(403, "El código de verificación no es válido o ha caducado.");
     }
     totpVerified = true;

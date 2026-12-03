@@ -14,8 +14,15 @@ function parseKey(raw: string, variable: string): Buffer {
   return key;
 }
 
+const KEY_ID = /^[A-Za-z0-9._-]{1,64}$/;
+
 function derivedId(key: Buffer): string {
   return createHash("sha256").update(key).digest("hex").slice(0, 12);
+}
+
+function assertKeyId(id: string, variable: string): string {
+  if (!KEY_ID.test(id)) throw new Error(`${variable} debe ser un id de 1-64 caracteres [A-Za-z0-9._-].`);
+  return id;
 }
 
 function activeKey(): Key {
@@ -23,7 +30,7 @@ function activeKey(): Key {
   if (!raw) throw new Error("Falta WANDERBIBLIOTHEK_BACKUP_KEY.");
   const key = parseKey(raw, "WANDERBIBLIOTHEK_BACKUP_KEY");
   const explicit = process.env.WANDERBIBLIOTHEK_BACKUP_KEY_ID?.trim();
-  return { id: explicit || derivedId(key), key };
+  return { id: explicit ? assertKeyId(explicit, "WANDERBIBLIOTHEK_BACKUP_KEY_ID") : derivedId(key), key };
 }
 
 function oldKeys(): Key[] {
@@ -37,7 +44,7 @@ function oldKeys(): Key[] {
       const separator = entry.indexOf(":");
       const explicit = separator > 0 ? entry.slice(0, separator) : "";
       const key = parseKey(separator > 0 ? entry.slice(separator + 1) : entry, "WANDERBIBLIOTHEK_BACKUP_OLD_KEYS");
-      return { id: explicit || derivedId(key), key };
+      return { id: explicit ? assertKeyId(explicit, "WANDERBIBLIOTHEK_BACKUP_KEY_ID") : derivedId(key), key };
     });
 }
 

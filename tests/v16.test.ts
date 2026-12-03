@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { before, test } from "node:test";
 
 import { countMailTo } from "./mail-queries.ts";
@@ -250,6 +251,14 @@ test("borrar la cuenta limpia clave, TOTP, alertas y correo pendiente", () => {
     )
     .run(user.id);
 
+  const reauthKey = `reauth:${createHash("sha256").update(user.id).digest("hex")}`;
+  dbModule
+    .getDb()
+    .prepare(
+      "INSERT INTO auth_attempts (attempt_key, created_at) VALUES (?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+    )
+    .run(reauthKey);
+
   repo.deleteAccount(user.id);
   const row = dbModule
     .getDb()
@@ -289,6 +298,14 @@ test("borrar la cuenta limpia clave, TOTP, alertas y correo pendiente", () => {
       .get(user.id) as { count: number }).count,
     0,
     "los archivados personales no sobreviven a la baja",
+  );
+  assert.equal(
+    (dbModule
+      .getDb()
+      .prepare("SELECT COUNT(*) AS count FROM auth_attempts WHERE attempt_key = ?")
+      .get(reauthKey) as { count: number }).count,
+    0,
+    "el contador de reautenticación no sobrevive a la baja",
   );
   assert.equal(
     (dbModule

@@ -47,15 +47,11 @@ test("ocho pasadas seguidas no se topan con el limitador", async () => {
   );
 });
 
-test("los intentos con token incorrecto también gastan la cuota", async () => {
-  let bloqueado = false;
-  for (let intento = 0; intento < 20; intento += 1) {
+test("los intentos con token incorrecto no bloquean al cron válido", async () => {
+  for (let intento = 0; intento < 30; intento += 1) {
     const response = await llamada("token-que-no-vale");
-    if (response.status === 429) {
-      bloqueado = true;
-      break;
-    }
     assert.equal(response.status, 401, "un token incorrecto no ejecuta el mantenimiento");
   }
-  assert.equal(bloqueado, true, "probar tokens a ciegas no puede ser gratis");
+  const valido = await llamada();
+  assert.equal(valido.status, 200, "la ventana del cron válido no se comparte con los fallos");
 });

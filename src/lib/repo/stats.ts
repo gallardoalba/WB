@@ -11,7 +11,7 @@ export function listActivity(limit = 8, city: string | null = null): ActivityVie
        JOIN users owner ON owner.id = l.owner_id
        JOIN books b ON b.id = l.book_id
        WHERE l.status <> 'removed' AND u.is_suspended = 0 AND owner.is_suspended = 0
-         AND (@city IS NULL OR l.city = @city)
+         AND (@city IS NULL OR (l.city = @city AND owner.city_precision <> 'hidden'))
        ORDER BY e.created_at DESC, e.rowid DESC
        LIMIT @take`,
     )
@@ -42,7 +42,8 @@ export function getStats(): StatsView {
   return {
     available: one(
       `SELECT COUNT(*) AS value FROM listings l JOIN users u ON u.id = l.owner_id
-       WHERE l.status = 'available' AND u.is_suspended = 0`,
+       WHERE l.status = 'available' AND u.is_suspended = 0
+          AND u.city_precision <> 'hidden'`,
     ),
     members: one("SELECT COUNT(*) AS value FROM users WHERE is_suspended = 0"),
     // Solo intercambios entre cuentas que siguen activas: si una se borra, su
@@ -57,14 +58,16 @@ export function getStats(): StatsView {
     cities: one(
       `SELECT COUNT(DISTINCT l.city) AS value FROM listings l
        JOIN users u ON u.id = l.owner_id
-       WHERE l.status = 'available' AND u.is_suspended = 0`,
+       WHERE l.status = 'available' AND u.is_suspended = 0
+          AND u.city_precision <> 'hidden'`,
     ),
     // Cuántos títulos distintos hay en circulación: «5 libros» dice menos que
     // «5 ejemplares de 4 títulos».
     titles: one(
       `SELECT COUNT(DISTINCT l.book_id) AS value FROM listings l
          JOIN users u ON u.id = l.owner_id
-        WHERE l.status = 'available' AND u.is_suspended = 0`,
+        WHERE l.status = 'available' AND u.is_suspended = 0
+          AND u.city_precision <> 'hidden'`,
     ),
     // Kilómetros que han viajado los libros ya intercambiados (misma tabla de
     // distancias que usa el recorrido de cada lector).

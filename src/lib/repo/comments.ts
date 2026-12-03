@@ -428,7 +428,7 @@ export function listRecentComments(
     .prepare(
       `${COMMENT_SELECT}
        WHERE c.parent_id IS NULL AND c.status = 'visible' AND ${COMMENT_FILTER}
-         AND (@city IS NULL OR u.city = @city)
+         AND (@city IS NULL OR (u.city = @city AND u.city_precision <> 'hidden'))
        ORDER BY c.created_at DESC, c.rowid DESC
        LIMIT @take`,
     )

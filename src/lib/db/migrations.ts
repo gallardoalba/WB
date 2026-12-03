@@ -2485,6 +2485,26 @@ function migrateToV78(db: Db) {
   db.pragma("user_version = 78");
 }
 
+/**
+ * v79: idempotencia acotada a la conversación.
+ *
+ * Un `client_message_id` debe ser único por remitente **dentro de un hilo**: dos
+ * conversaciones pueden reutilizar el mismo id sin devolver el mensaje ajeno.
+ */
+function migrateToV79(db: Db) {
+  db.exec(`
+    DROP INDEX IF EXISTS messages_sender_client_id;
+    DROP INDEX IF EXISTS dm_messages_sender_client_id;
+    CREATE UNIQUE INDEX IF NOT EXISTS messages_request_sender_client_id
+      ON messages(request_id, sender_id, client_message_id)
+      WHERE client_message_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS dm_messages_thread_sender_client_id
+      ON dm_messages(thread_id, sender_id, client_message_id)
+      WHERE client_message_id IS NOT NULL;
+  `);
+  db.pragma("user_version = 79");
+}
+
 export function migrate(db: Db) {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
@@ -2651,6 +2671,7 @@ export function migrate(db: Db) {
   if (userVersion(db) < 76) db.transaction(() => migrateToV76(db))();
   if (userVersion(db) < 77) db.transaction(() => migrateToV77(db))();
   if (userVersion(db) < 78) db.transaction(() => migrateToV78(db))();
+  if (userVersion(db) < 79) db.transaction(() => migrateToV79(db))();
 
   backfillSearchKeys(db);
 }

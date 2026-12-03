@@ -6,7 +6,7 @@ import {
   getTotpState,
   getUserWithPassword,
   verifyPasswordWithLockout,
-  verifySecondFactor,
+  verifySecondFactorWithLockout,
 } from "@/lib/repo";
 import { totpDisableSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
@@ -28,7 +28,7 @@ export const POST = route(
       }
       // Se acepta también un código de recuperación: quien perdió el teléfono
       // tiene que poder desactivarlo (y volver a activarlo con el nuevo).
-      if (!verifySecondFactor(user.id, input.code)) {
+      if (!(await verifySecondFactorWithLockout(user.id, input.code))) {
         throw new ApiError(422, "El código no es válido o ha caducado.");
       }
     }

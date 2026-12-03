@@ -137,6 +137,7 @@ export function privacyDocumentEN(config: LegalConfig): LegalDocument {
           "Access and data portability: “Download data” in the account produces a JSON file containing everything that is stored.",
           "Rectification: name, city and biography can be changed at any time.",
           "Erasure: “Delete account” anonymises the account and removes sessions, notices, lists, blocks, favourites, personal notes, the published device keys and reviews, including those received. Exchange messages are kept with the author already anonymised, because they form part of other people’s history; direct conversations are deleted entirely, including for the other person.",
+          "The transparency log keeps device public keys and revocations in append-only form, even after account deletion, so consistency proofs remain verifiable. It contains no private keys, messages or contact data.",
           "Objection to notification emails: at any time from the account.",
           "Complaint: to the competent data protection supervisory authority. In Germany, this is generally the authority for the relevant federal state; in Austria, it is the Austrian Data Protection Authority (Datenschutzbehörde, DSB).",
           "Restriction of processing: while an objection or an erasure is being examined, you may ask for processing to be restricted by writing to the contact address above.",

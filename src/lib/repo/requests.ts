@@ -18,6 +18,7 @@ import {
   areBlocked,
   assertNoV1WhenV2,
   assertV1StillAllowed,
+  isConstraintError,
   assertV2Envelopes,
   FALTAN_SOBRES,
   messageEnvelopesFor,
@@ -979,14 +980,23 @@ function storeMessage(input: {
   const user = getUserById(input.userId);
   if (!user) throw new ApiError(401, "Necesitas iniciar sesión.");
 
-  if (input.clientMessageId) {
-    const existing = db
-      .prepare("SELECT id FROM messages WHERE sender_id = ? AND client_message_id = ?")
-      .get(input.userId, input.clientMessageId) as { id: string } | undefined;
-    if (existing) return messageViewById(existing.id, input.userId);
-  }
+  let duplicateId: string | null = null;
 
   db.transaction(() => {
+    // Buscar el duplicado dentro de la transacción y antes de validar sobres:
+    // un reintento tras un timeout debe devolver el mensaje ya guardado aunque
+    // el destinatario haya cambiado de dispositivos entretanto.
+    if (input.clientMessageId) {
+      const existing = db
+        .prepare(
+          "SELECT id FROM messages WHERE request_id = ? AND sender_id = ? AND client_message_id = ?",
+        )
+        .get(input.requestId, input.userId, input.clientMessageId) as { id: string } | undefined;
+      if (existing) {
+        duplicateId = existing.id;
+        return;
+      }
+    }
     // La comprobación que vale es esta, dentro de la transacción: la de fuera
     // responde antes y con el mismo error, pero entre las dos puede entrar un
     // alta desde otro proceso y el mensaje se guardaría sin el sobre nuevo.
@@ -1011,23 +1021,38 @@ function storeMessage(input: {
       hasV1: usesV1,
       hasV2: Boolean(input.v2),
     });
-    db.prepare(
-      `INSERT INTO messages
-         (id, request_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id, client_message_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      id,
-      input.requestId,
-      input.userId,
-      input.body,
-      input.ciphertext,
-      input.iv,
-      input.keyId,
-      input.ciphertext || input.envelopes.length > 0 || input.v2 ? 1 : 0,
-      now,
-      input.senderDeviceId,
-      input.clientMessageId ?? null,
-    );
+    try {
+      db.prepare(
+        `INSERT INTO messages
+           (id, request_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id, client_message_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        id,
+        input.requestId,
+        input.userId,
+        input.body,
+        input.ciphertext,
+        input.iv,
+        input.keyId,
+        input.ciphertext || input.envelopes.length > 0 || input.v2 ? 1 : 0,
+        now,
+        input.senderDeviceId,
+        input.clientMessageId ?? null,
+      );
+    } catch (error) {
+      if (input.clientMessageId && isConstraintError(error)) {
+        const existing = db
+          .prepare(
+            "SELECT id FROM messages WHERE request_id = ? AND sender_id = ? AND client_message_id = ?",
+          )
+          .get(input.requestId, input.userId, input.clientMessageId) as { id: string } | undefined;
+        if (existing) {
+          duplicateId = existing.id;
+          return;
+        }
+      }
+      throw error;
+    }
     // Un sobre por cada clave activa del destinatario. El mensaje no guarda el
     // texto: cada aparato abre el suyo con su clave privada.
     const insertEnvelope = db.prepare(
@@ -1056,6 +1081,8 @@ function storeMessage(input: {
       private: true,
     });
   })();
+
+  if (duplicateId) return messageViewById(duplicateId, input.userId);
 
   // Aviso inmediato a las conexiones SSE de este proceso.
   publishRequestMessage(input.requestId);

@@ -16,6 +16,7 @@
 import { envFileProblem, loadEnvFile } from "../src/lib/env-file";
 import { parseMailTestArgs } from "../src/lib/mail-test-args";
 import { sendMail } from "../src/lib/mailer";
+import { maskEmail } from "./privacy";
 
 const { destinatario, entorno: ficheroEntorno } = parseMailTestArgs(process.argv.slice(2));
 
@@ -56,7 +57,7 @@ if (!proveedor) {
 Object.assign(process.env, { NODE_ENV: "production" });
 
 async function main() {
-  console.log(`Enviando a ${destinatario} por ${proveedor}…`);
+  console.log(`Enviando a ${maskEmail(destinatario!)} por ${proveedor}…`);
 
   const { delivered } = await sendMail({
     to: destinatario!,

@@ -18,8 +18,8 @@ index books_work_key :: CREATE INDEX books_work_key ON books(work_key)
 index device_keys_user :: CREATE INDEX device_keys_user ON device_keys(user_id)
 index device_one_time_keys_pending :: CREATE INDEX device_one_time_keys_pending ON device_one_time_keys(user_id, device_id, created_at)
 index device_one_time_keys_used_at :: CREATE INDEX device_one_time_keys_used_at ON device_one_time_keys_used(user_id, device_id, claimed_at)
-index dm_messages_sender_client_id :: CREATE UNIQUE INDEX dm_messages_sender_client_id ON dm_messages(sender_id, client_message_id) WHERE client_message_id IS NOT NULL
 index dm_messages_thread :: CREATE INDEX dm_messages_thread ON dm_messages(thread_id, created_at)
+index dm_messages_thread_sender_client_id :: CREATE UNIQUE INDEX dm_messages_thread_sender_client_id ON dm_messages(thread_id, sender_id, client_message_id) WHERE client_message_id IS NOT NULL
 index dm_threads_user_a :: CREATE INDEX dm_threads_user_a ON dm_threads(user_a, last_message_at DESC)
 index dm_threads_user_b :: CREATE INDEX dm_threads_user_b ON dm_threads(user_b, last_message_at DESC)
 index events_created :: CREATE INDEX events_created ON events(created_at DESC)
@@ -37,8 +37,8 @@ index listings_owner :: CREATE INDEX listings_owner ON listings(owner_id, status
 index listings_search :: CREATE INDEX listings_search ON listings(search_key)
 index listings_status :: CREATE INDEX listings_status ON listings(status, created_at DESC)
 index messages_request :: CREATE INDEX messages_request ON messages(request_id, created_at)
+index messages_request_sender_client_id :: CREATE UNIQUE INDEX messages_request_sender_client_id ON messages(request_id, sender_id, client_message_id) WHERE client_message_id IS NOT NULL
 index messages_sender :: CREATE INDEX messages_sender ON messages(sender_id, created_at DESC)
-index messages_sender_client_id :: CREATE UNIQUE INDEX messages_sender_client_id ON messages(sender_id, client_message_id) WHERE client_message_id IS NOT NULL
 index metrics_samples_created :: CREATE INDEX metrics_samples_created ON metrics_samples(created_at)
 index notifications_created :: CREATE INDEX notifications_created ON notifications(created_at)
 index notifications_user :: CREATE INDEX notifications_user ON notifications(user_id, read_at, created_at DESC)

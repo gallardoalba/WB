@@ -83,6 +83,17 @@ test("rotar la clave conserva las copias antiguas", () => {
   }
 });
 
+test("un id de clave con formato inválido se rechaza", () => {
+  const anterior = process.env.WANDERBIBLIOTHEK_BACKUP_KEY_ID;
+  try {
+    process.env.WANDERBIBLIOTHEK_BACKUP_KEY_ID = "id:no-valido";
+    assert.throws(() => encryptBackup(plain, path.join(dir, "no-valido.db.enc")), /id de 1-64/);
+  } finally {
+    if (anterior === undefined) delete process.env.WANDERBIBLIOTHEK_BACKUP_KEY_ID;
+    else process.env.WANDERBIBLIOTHEK_BACKUP_KEY_ID = anterior;
+  }
+});
+
 test("una copia modificada no pasa la autenticación", () => {
   const tampered = path.join(dir, "wanderbibliothek-manipulada.db.enc");
   const bytes = readFileSync(encrypted);

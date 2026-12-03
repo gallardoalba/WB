@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Lock, LogOut, ShieldCheck } from "lucide-react";
-import { api } from "@/lib/client-api";
+import { api, ClientApiError } from "@/lib/client-api";
 import { ensureIdentity } from "@/lib/e2e";
 import { localePath } from "@/lib/locale";
 import type { RequestView, SessionUser } from "@/lib/domain";
@@ -432,7 +432,13 @@ export function AccountSettings({
       await loadV2Devices();
     } catch (caught) {
       const status = (caught as { status?: number }).status;
-      if (status === 428) {
+      const details =
+        caught instanceof ClientApiError && caught.body && typeof caught.body === "object"
+          ? ((caught.body as { details?: { totpRequired?: boolean } }).details ?? {})
+          : {};
+      if (status === 428 && details.totpRequired) {
+        setV2Error(t("Confirma el código de verificación para publicar este dispositivo."));
+      } else if (status === 428) {
         setV2NeedsPassword(true);
         setV2Error(t("Confirma tu contraseña para publicar este dispositivo."));
       } else {

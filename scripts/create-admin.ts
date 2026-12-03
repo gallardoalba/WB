@@ -64,6 +64,6 @@ if (existing) {
     now,
   );
   console.log(
-    `Cuenta de ${moderator ? "moderación" : "administración"} creada para ${email}.`,
+    `Cuenta de ${moderator ? "moderación" : "administración"} creada para ${maskEmail(email)}.`,
   );
 }

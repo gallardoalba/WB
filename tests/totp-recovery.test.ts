@@ -175,3 +175,19 @@ test("rotar la clave de la instancia no invalida los códigos ya emitidos", asyn
     resetSecretBoxCache();
   }
 });
+
+test("el segundo factor de rutas sensibles se bloquea tras varios fallos", async () => {
+  const user = cuenta();
+  const secret = repo.startTotpSetup(user.id).secret;
+  repo.enableTotp(user.id, totp.totpCode(secret, totp.totpStep()));
+  for (let intento = 0; intento < 6; intento += 1) {
+    assert.equal(await repo.verifySecondFactorWithLockout(user.id, "000000"), false);
+  }
+  await assert.rejects(
+    () => repo.verifySecondFactorWithLockout(user.id, "000000"),
+    (error: unknown) =>
+      error instanceof Error &&
+      "status" in error &&
+      (error as { status: number }).status === 429,
+  );
+});

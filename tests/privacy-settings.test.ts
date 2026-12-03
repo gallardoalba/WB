@@ -243,3 +243,34 @@ test("el hilo directo no revela una ciudad oculta", () => {
   repo.setFollow("usr_diego", "usr_ana", false);
   repo.setUserPrivacy("usr_diego", DEFAULT_PRIVACY);
 });
+
+test("una obra con ciudad oculta sigue existiendo sin publicar la ciudad", () => {
+  const user = repo.createUser({
+    name: "Obra Reservada",
+    email: "obra-reservada@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Zzyzx",
+  });
+  const listing = repo.createListing(user.id, {
+    title: "Obra con una sola copia oculta",
+    author: "Autora Reservada",
+    category: "Ficción",
+    condition: "Buen estado",
+    isbn: null,
+    city: "Zzyzx",
+    tags: [],
+  });
+  repo.setUserPrivacy(user.id, {
+    profileVisibility: "members",
+    cityPrecision: "hidden",
+    signAs: "name",
+    dmPolicy: "mutual",
+  });
+  repo.invalidatePublicWorksCache();
+  const work = repo
+    .listPublicWorks()
+    .find((entry) => entry.id === listing.bookId || entry.title === "Obra con una sola copia oculta");
+  assert.ok(work, "la obra no desaparece del catálogo público");
+  assert.equal(work!.copies, 1);
+  assert.equal(work!.cities.length, 0, "la ciudad oculta no se publica");
+});

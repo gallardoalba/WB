@@ -8,7 +8,7 @@ import {
   getTotpState,
   getUserWithPassword,
   verifyPasswordWithLockout,
-  verifySecondFactor,
+  verifySecondFactorWithLockout,
 } from "@/lib/repo";
 import { createKeySnapshot } from "@/lib/transparency";
 import { deleteAccountSchema } from "@/lib/validation";
@@ -24,7 +24,7 @@ export const POST = route(
     }
     // El borrado es irreversible: con 2FA activo no basta una sesión robada y
     // la contraseña, hace falta también el segundo factor.
-    if (getTotpState(user.id).enabled && !verifySecondFactor(user.id, code ?? "")) {
+    if (getTotpState(user.id).enabled && !(await verifySecondFactorWithLockout(user.id, code ?? ""))) {
       throw new ApiError(403, "El código de verificación no es válido o ha caducado.");
     }
 

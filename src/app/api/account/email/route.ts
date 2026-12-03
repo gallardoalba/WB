@@ -14,7 +14,7 @@ import {
   verifyPasswordWithLockout,
   getUserWithPassword,
   requestEmailChange,
-  verifySecondFactor,
+  verifySecondFactorWithLockout,
 } from "@/lib/repo";
 import { route } from "@/lib/route";
 import { emailChangeSchema } from "@/lib/validation";
@@ -51,7 +51,7 @@ export const PATCH = route(
 
     // Con 2FA activo se pide también un código: una contraseña filtrada no
     // basta para llevarse la cuenta a otro buzón.
-    if (getTotpState(user.id).enabled && !verifySecondFactor(user.id, body.code ?? "")) {
+    if (getTotpState(user.id).enabled && !(await verifySecondFactorWithLockout(user.id, body.code ?? ""))) {
       throw new ApiError(422, "El código de verificación no es válido o ha caducado.");
     }
 

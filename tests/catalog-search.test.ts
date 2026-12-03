@@ -523,3 +523,27 @@ test("republicar un ISBN no reagrupa la obra aunque el título se escriba distin
     .get(isbn) as { count: number };
   assert.equal(books.count, 1, "no se ha creado una edición nueva");
 });
+
+test("ocultar la ciudad la quita del índice de búsqueda y no la revela por q", () => {
+  const user = nuevaCuenta("Ciudad Reservada", "ciudad-reservada@example.test");
+  const listing = publicar(user.id, "Libro de ciudad reservada", "Autora Reservada");
+  const db = dbModule.getDb();
+  db.prepare("UPDATE listings SET city = 'Zzyzx', search_key = ? WHERE id = ?").run(
+    "libro de ciudad reservada autora reservada zzyzx",
+    listing.id,
+  );
+  repo.setUserPrivacy(user.id, {
+    profileVisibility: "members",
+    cityPrecision: "hidden",
+    signAs: "name",
+    dmPolicy: "mutual",
+  });
+
+  const resultados = repo.catalogPage(null, catalogParams({ q: "zzyzx" }));
+  assert.equal(resultados.items.some((item) => item.id === listing.id), false);
+  const guardado = dbModule
+    .getDb()
+    .prepare("SELECT search_key FROM listings WHERE id = ?")
+    .get(listing.id) as { search_key: string };
+  assert.doesNotMatch(guardado.search_key, /zzyzx/);
+});

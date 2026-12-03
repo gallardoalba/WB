@@ -251,11 +251,11 @@ export default async function Page({ params, searchParams }: PageProps) {
         <dl className="journey-stats">
           <div>
             <dt>{t("Libros pasados")}</dt>
-            <dd>{journey.given}</dd>
+            <dd>{showJourney ? journey.given : "—"}</dd>
           </div>
           <div>
             <dt>{t("Libros recibidos")}</dt>
-            <dd>{journey.received}</dd>
+            <dd>{showJourney ? journey.received : "—"}</dd>
           </div>
           <div>
             <dt>{t("Kilómetros recorridos")}</dt>

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { getDb } from "../db";
 import { ApiError } from "../errors";
 import { deviceDirectoryLine, revokedSlotDirectoryLine } from "../key-directory-format";
@@ -54,6 +54,8 @@ export function deleteAccount(userId: string): void {
         );
       }
     }
+    const reauthKey = `reauth:${createHash("sha256").update(userId).digest("hex")}`;
+    db.prepare("DELETE FROM auth_attempts WHERE attempt_key = ?").run(reauthKey);
     // La ciudad no sobrevive a la baja: junto con las fechas del historial que
     // sí se conserva, identifica a la persona en un pueblo. El nombre y el
     // correo ya no dicen quién era, pero «Stuttgart, marzo y abril» sí.
@@ -89,6 +91,10 @@ export function deleteAccount(userId: string): void {
     db.prepare("DELETE FROM dm_reads WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM request_reads WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM reports WHERE reporter_id = ?").run(userId);
+    // Expedientes que apuntan a la cuenta: apelaciones y denuncias contra ella
+    // no deben sobrevivir a la baja.
+    db.prepare("DELETE FROM appeals WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM reports WHERE target_type = 'user' AND target_id = ?").run(userId);
     // La fila de `users` se anonimiza, así que los `ON DELETE CASCADE` no se
     // disparan. Hay que borrar a mano todo lo que sigue apuntando a la cuenta:
     // reseñas (también las recibidas) y likes.
@@ -332,7 +338,8 @@ export function exportAccountData(userId: string) {
   const following = db
     .prepare(
       `SELECT f.created_at, u.name,
-              CASE WHEN u.city_precision = 'hidden' THEN '' ELSE u.city END AS city
+              CASE WHEN u.city_precision = 'hidden' OR u.profile_visibility = 'private'
+                   THEN '' ELSE u.city END AS city
        FROM follows f JOIN users u ON u.id = f.followed_id
        WHERE f.follower_id = ? ORDER BY f.created_at DESC`,
     )
@@ -341,11 +348,16 @@ export function exportAccountData(userId: string) {
   const followers = db
     .prepare(
       `SELECT f.created_at, u.name,
-              CASE WHEN u.city_precision = 'hidden' THEN '' ELSE u.city END AS city
+              CASE WHEN u.city_precision = 'hidden' OR u.profile_visibility = 'private'
+                     OR (u.profile_visibility = 'followers' AND NOT EXISTS (
+                       SELECT 1 FROM follows f2
+                        WHERE f2.follower_id = ? AND f2.followed_id = u.id
+                     ))
+                   THEN '' ELSE u.city END AS city
        FROM follows f JOIN users u ON u.id = f.follower_id
        WHERE f.followed_id = ? ORDER BY f.created_at DESC`,
     )
-    .all(userId);
+    .all(userId, userId);
 
   const readingLists = db
     .prepare(

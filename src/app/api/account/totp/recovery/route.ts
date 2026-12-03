@@ -5,7 +5,7 @@ import {
   getTotpState,
   getUserWithPassword,
   verifyPasswordWithLockout,
-  verifySecondFactor,
+  verifySecondFactorWithLockout,
 } from "@/lib/repo";
 import { route } from "@/lib/route";
 import { totpRecoverySchema } from "@/lib/validation";
@@ -29,7 +29,7 @@ export const POST = route(
     if (!getTotpState(user.id).enabled) {
       throw new ApiError(409, "Activa la verificación en dos pasos antes de generar códigos.");
     }
-    if (!verifySecondFactor(user.id, input.code)) {
+    if (!(await verifySecondFactorWithLockout(user.id, input.code))) {
       throw new ApiError(422, "El código no es válido o ha caducado.");
     }
 

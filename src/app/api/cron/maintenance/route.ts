@@ -4,7 +4,7 @@ import { purgeMetricsSamples, recordMetricsSample } from "@/lib/metrics-history"
 import { bearerToken, safeEqual } from "@/lib/ops-auth";
 import { processOutbox, purgeOutbox } from "@/lib/outbox";
 import { runMaintenance } from "@/lib/repo";
-import { hit } from "@/lib/throttle";
+import { clientKey, hasClientIp, hit } from "@/lib/throttle";
 import { reportError } from "@/lib/observability";
 import { ensureDailyKeySnapshot, ensureDailySnapshot } from "@/lib/transparency";
 import { route } from "@/lib/route";
@@ -22,12 +22,19 @@ export const POST = route<undefined, "none">(
     const token = process.env.MAINTENANCE_TOKEN;
     if (!token) throw new ApiError(404, "No encontrado.");
 
-    // La cuota se cuenta antes de comparar el token: si alguien prueba claves
-    // a ciegas, esos intentos también consumen ventana. El timer dispara cada
-    // 15 minutos; 20/h deja margen para cinco veces el ritmo normal.
+    // Los intentos fallidos se limitan en su propio cubo: probar tokens a
+    // ciegas no puede consumir la ventana del cron legítimo y bloquear las
+    // purgas. El cubo válido mantiene 20/h (cinco veces el ritmo del timer).
+    if (!safeEqual(bearerToken(request), token)) {
+      hit({
+        bucket: "cron:maintenance:bad",
+        key: hasClientIp() ? clientKey(request) : "all",
+        limit: 60,
+        windowMs: 60 * 60 * 1000,
+      });
+      throw new ApiError(401, "Token no válido.");
+    }
     hit({ bucket: "cron:maintenance", key: "all", limit: 20, windowMs: 60 * 60 * 1000 });
-
-    if (!safeEqual(bearerToken(request), token)) throw new ApiError(401, "Token no válido.");
 
     // Cada tarea va aislada: un fallo en una (base bloqueada un instante, un
     // proveedor que devuelve algo inesperado) no puede impedir que se ejecuten

@@ -241,26 +241,27 @@ export function listReaders(options: {
   }[];
 
   return {
-    readers: rows.map((row) => ({
+    readers: rows.map((row) => {
+      const restricted = row.profile_visibility === "followers" && !row.is_following;
+      return {
       user: {
         id: row.id,
         name: row.name,
-        // Quien prefiere no enseñar su ciudad tampoco aparece con ella aquí.
-        city: row.city_precision === "hidden" ? "" : row.city,
-        // La biografía del perfil «solo a quienes sigo» no se enseña a quien no
-        // sigue: es la misma regla que en la ficha del perfil.
-        bio:
-          row.profile_visibility === "followers" && !row.is_following ? "" : row.bio,
+        // Quien prefiere no enseñar su ciudad tampoco aparece con ella aquí,
+        // y un perfil reservado no la revela a quien no lo sigue.
+        city: restricted || row.city_precision === "hidden" ? "" : row.city,
+        bio: restricted ? "" : row.bio,
       },
       published: row.published,
       followers: row.followers,
       isFollowing: Boolean(row.is_following),
       isMe: false,
       // Si la persona oculta su ciudad, la distancia también se oculta.
-      distanceKm: row.city_precision === "hidden" ? null : row.distance_km,
+      distanceKm: restricted || row.city_precision === "hidden" ? null : row.distance_km,
       sharedBooks: row.shared_books,
       lastActiveAt: row.last_active ? `${row.last_active.slice(0, 10)}T00:00:00.000Z` : null,
-    })),
+      };
+    }),
     total,
     hasMore: page * pageSize < total,
   };

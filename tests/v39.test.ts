@@ -338,6 +338,17 @@ test("seguir y dejar de seguir no repite el aviso el mismo día", () => {
   assert.equal(avisos.n, 1, "cuatro toggles generan un solo aviso");
 });
 
+test("reintentar un DM con el mismo clientMessageId no duplica", () => {
+  const input = { clientMessageId: "dm-idempotente-1", ...sobre(claraKey) };
+  const primero = repo.sendDirectMessage("usr_clara", "usr_ana", input);
+  const segundo = repo.sendDirectMessage("usr_clara", "usr_ana", input);
+  assert.equal(segundo.id, primero.id);
+  const guardados = repo
+    .directThread("usr_ana", "usr_clara")
+    .messages.filter((message) => message.id === primero.id);
+  assert.equal(guardados.length, 1);
+});
+
 test("borrar la cuenta se lleva también las conversaciones directas", () => {
   const hilos = () =>
     (

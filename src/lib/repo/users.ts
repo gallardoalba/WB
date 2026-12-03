@@ -6,6 +6,7 @@ import { KEY_PLATFORMS } from "../domain";
 import { keyIdFromJwk } from "../key-id";
 import { DEFAULT_LOCALE, normalizeLocale, type Locale } from "../locale";
 import { verifyPassword } from "../password";
+import { normalizeText } from "../text";
 import { recordSlotInDirectory } from "../transparency";
 import { assertPublicName, isConstraintError, nowIso } from "./shared";
 
@@ -250,6 +251,25 @@ export function clearAuthFailures(key: string): void {
 }
 
 /**
+ * Verifica el segundo factor con bloqueo, para las operaciones sensibles.
+ *
+ * El login ya tiene su propio contador `cuenta|totp`; las rutas de claves,
+ * dispositivos, borrado, exportación, contraseña y correo no pueden ser una vía
+ * paralela para probar códigos sin límite.
+ */
+export async function verifySecondFactorWithLockout(userId: string, code: string): Promise<boolean> {
+  const key = `totp:${createHash("sha256").update(userId).digest("hex")}`;
+  if (isAuthBlocked(key)) {
+    throw new ApiError(429, "Demasiados códigos incorrectos. Espera unos minutos antes de volver a probar.");
+  }
+  const { verifySecondFactor } = await import("./totp");
+  const valid = verifySecondFactor(userId, code);
+  if (valid) clearAuthFailures(key);
+  else recordAuthFailure(key);
+  return valid;
+}
+
+/**
  * Verifica una contraseña de reautenticación con el mismo bloqueo que el login.
  *
  * Las rutas que piden contraseña (claves, dispositivos, cambio de contraseña,
@@ -371,8 +391,8 @@ export function updateProfile(
       input.emailNotifications === false ? 0 : 1,
       userId,
     );
-    // Un aviso de «novedades» solo tiene sentido para la ciudad actual.
     if (previous && previous.city !== input.city) {
+      refreshOwnerSearchKeys(userId);
       db.prepare("DELETE FROM availability_alerts WHERE user_id = ? AND city <> ?").run(
         userId,
         input.city,
@@ -570,7 +590,7 @@ export async function changePublicKey(
   // de los clientes antiguos.
   const hasV2Identity = Boolean(
     getDb()
-      .prepare("SELECT 1 FROM device_keys WHERE user_id = ? AND revoked_at IS NULL LIMIT 1")
+      .prepare("SELECT 1 FROM device_keys WHERE user_id = ? LIMIT 1")
       .get(userId),
   );
   const occupying = listPublicKeyRecords(userId).length > 0 || hasV2Identity;
@@ -598,7 +618,7 @@ export async function changePublicKey(
   // los mensajes que se cifren a partir de ahí. Se comprueba después de la
   // contraseña para no gastar un código válido en un intento con contraseña
   // incorrecta.
-  const { getTotpState, verifySecondFactor } = await import("./totp");
+  const { getTotpState } = await import("./totp");
   if (getTotpState(userId).enabled) {
     if (!options.code) {
       throw new ApiError(
@@ -607,7 +627,7 @@ export async function changePublicKey(
         { details: { totpRequired: true } },
       );
     }
-    if (!verifySecondFactor(userId, options.code)) {
+    if (!(await verifySecondFactorWithLockout(userId, options.code))) {
       throw new ApiError(403, "El código de verificación no es válido o ha caducado.");
     }
   }
@@ -674,6 +694,26 @@ export function hasPublicKey(userId: string): boolean {
 }
 
 /** Guarda las preferencias de visibilidad (los enums los valida la ruta). */
+function refreshOwnerSearchKeys(userId: string): void {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT l.id, b.title, b.author, l.city, u.city_precision
+         FROM listings l
+         JOIN books b ON b.id = l.book_id
+         JOIN users u ON u.id = l.owner_id
+        WHERE l.owner_id = ?`,
+    )
+    .all(userId) as { id: string; title: string; author: string; city: string; city_precision: string }[];
+  const update = db.prepare("UPDATE listings SET search_key = ? WHERE id = ?");
+  db.transaction(() => {
+    for (const row of rows) {
+      const city = row.city_precision === "hidden" ? "" : row.city;
+      update.run(normalizeText(`${row.title} ${row.author} ${city}`), row.id);
+    }
+  })();
+}
+
 export function setUserPrivacy(
   userId: string,
   input: {
@@ -700,6 +740,7 @@ export function setUserPrivacy(
       input.showJourney === undefined ? null : input.showJourney ? 1 : 0,
       userId,
     );
+  refreshOwnerSearchKeys(userId);
 }
 
 /** Cierra la lista de primeros pasos en la cuenta; idempotente. */

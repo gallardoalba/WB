@@ -10,6 +10,7 @@ import {
   assertV2Envelopes,
   FALTAN_SOBRES,
   isBlocked,
+  isConstraintError,
   messageEnvelopesFor,
   nowIso,
   type V2MessageInput,
@@ -25,7 +26,7 @@ import {
  *
  * Las claves del cifrado son las mismas de la mensajería de los intercambios
  * (ECDH P-256 + HKDF + AES-GCM); lo único que cambia es el `info` de la
- * derivación (`dm:<threadId>`), de modo que un hilo directo y una conversación
+ * derivación (`dm:<idA>:<idB>`), de modo que un hilo directo y una conversación
  * de intercambio con la misma persona nunca comparten clave.
  */
 
@@ -373,17 +374,9 @@ export function sendDirectMessage(
   const legacy = usesV1 && envelopes.length === 0;
 
   const db = getDb();
-  if (input.clientMessageId) {
-    const existing = db
-      .prepare("SELECT id, sender_id, ciphertext, iv, key_id, encrypted, created_at, sender_device_id FROM dm_messages WHERE sender_id = ? AND client_message_id = ?")
-      .get(viewerId, input.clientMessageId) as MessageRow | undefined;
-    if (existing) {
-      const envelopes = messageEnvelopesFor("dm_message_envelopes", [existing.id]);
-      return toMessageView(existing, viewerId, envelopes.get(existing.id) ?? []);
-    }
-  }
   const [user_a, user_b] = pair(viewerId, peerId);
   const now = nowIso();
+  let duplicateId: string | null = null;
   const thread = db.transaction(() => {
     // Igual que en los intercambios: la comprobación que vale es la de dentro,
     // porque el conjunto de dispositivos puede cambiar entre la de fuera y este
@@ -403,23 +396,49 @@ export function sendDirectMessage(
     } else {
       db.prepare("UPDATE dm_threads SET last_message_at = ? WHERE id = ?").run(now, row.id);
     }
+    if (input.clientMessageId) {
+      const existing = db
+        .prepare(
+          "SELECT id FROM dm_messages WHERE thread_id = ? AND sender_id = ? AND client_message_id = ?",
+        )
+        .get(row.id, viewerId, input.clientMessageId) as { id: string } | undefined;
+      if (existing) {
+        duplicateId = existing.id;
+        return { thread: row, messageId: existing.id };
+      }
+    }
     const id = `dmm_${randomUUID()}`;
-    db.prepare(
-      `INSERT INTO dm_messages
-         (id, thread_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id, client_message_id)
-       VALUES (?, ?, ?, '', ?, ?, ?, 1, ?, ?, ?)`,
-    ).run(
-      id,
-      row.id,
-      viewerId,
-      legacy ? input.ciphertext : null,
-      legacy ? input.iv : null,
-      // `key_id` se queda con la ranura de v1: es lo que entra en el AAD de v1.
-      input.keyId ?? null,
-      now,
-      input.v2?.senderDeviceId ?? null,
-      input.clientMessageId ?? null,
-    );
+    try {
+      db.prepare(
+        `INSERT INTO dm_messages
+           (id, thread_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id, client_message_id)
+         VALUES (?, ?, ?, '', ?, ?, ?, 1, ?, ?, ?)`,
+      ).run(
+        id,
+        row.id,
+        viewerId,
+        legacy ? input.ciphertext : null,
+        legacy ? input.iv : null,
+        // `key_id` se queda con la ranura de v1: es lo que entra en el AAD de v1.
+        input.keyId ?? null,
+        now,
+        input.v2?.senderDeviceId ?? null,
+        input.clientMessageId ?? null,
+      );
+    } catch (error) {
+      if (input.clientMessageId && isConstraintError(error)) {
+        const existing = db
+          .prepare(
+            "SELECT id FROM dm_messages WHERE thread_id = ? AND sender_id = ? AND client_message_id = ?",
+          )
+          .get(row.id, viewerId, input.clientMessageId) as { id: string } | undefined;
+        if (existing) {
+          duplicateId = existing.id;
+          return { thread: row, messageId: existing.id };
+        }
+      }
+      throw error;
+    }
     const insertEnvelope = db.prepare(
       `INSERT INTO dm_message_envelopes (message_id, key_id, ciphertext, iv, protocol, type)
        VALUES (?, ?, ?, ?, ?, ?)`,
@@ -435,14 +454,15 @@ export function sendDirectMessage(
     return { thread: row, messageId: id };
   })();
 
-  notifyDirectMessage(peerId, thread.thread.id);
+  if (!duplicateId) notifyDirectMessage(peerId, thread.thread.id);
 
   const saved = db
     .prepare(
       "SELECT id, sender_id, ciphertext, iv, key_id, encrypted, created_at, sender_device_id FROM dm_messages WHERE id = ?",
     )
     .get(thread.messageId) as MessageRow;
-  return toMessageView(saved, viewerId, envelopes);
+  const storedEnvelopes = messageEnvelopesFor("dm_message_envelopes", [saved.id]);
+  return toMessageView(saved, viewerId, storedEnvelopes.get(saved.id) ?? []);
 }
 
 /**

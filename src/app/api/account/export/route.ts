@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/errors";
-import { exportAccountData, getTotpState, verifySecondFactor } from "@/lib/repo";
+import { exportAccountData, getTotpState, verifySecondFactorWithLockout } from "@/lib/repo";
 import { accountExportSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
 
@@ -16,7 +16,7 @@ export const POST = route(
     limit: { bucket: "account:export", limit: 5, windowMs: 60 * 60 * 1000 },
   },
   async ({ user, body }) => {
-    if (getTotpState(user.id).enabled && !verifySecondFactor(user.id, body.code ?? "")) {
+    if (getTotpState(user.id).enabled && !(await verifySecondFactorWithLockout(user.id, body.code ?? ""))) {
       throw new ApiError(403, "El código de verificación no es válido o ha caducado.");
     }
     const data = exportAccountData(user.id);

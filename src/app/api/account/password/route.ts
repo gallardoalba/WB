@@ -8,7 +8,7 @@ import {
   getTotpState,
   getUserWithPassword,
   verifyPasswordWithLockout,
-  verifySecondFactor,
+  verifySecondFactorWithLockout,
 } from "@/lib/repo";
 import { passwordChangeSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
@@ -25,7 +25,7 @@ export const PATCH = route(
     }
     // Cambiar la contraseña deja fuera a la víctima y conserva la sesión del
     // atacante; con 2FA activo se exige también el segundo factor.
-    if (getTotpState(user.id).enabled && !verifySecondFactor(user.id, code ?? "")) {
+    if (getTotpState(user.id).enabled && !(await verifySecondFactorWithLockout(user.id, code ?? ""))) {
       throw new ApiError(403, "El código de verificación no es válido o ha caducado.");
     }
 

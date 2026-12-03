@@ -237,7 +237,7 @@ export function distanceParts(viewerId: string | null | undefined) {
     join: city
       ? "LEFT JOIN city_distances nd ON nd.from_name = @fromCity AND nd.to_name = l.city"
       : "",
-    expression: city ? "COALESCE(nd.km, l.distance_km)" : "NULL",
+    expression: city ? "CASE WHEN u.city_precision = 'hidden' AND l.owner_id <> @userId THEN NULL ELSE COALESCE(nd.km, l.distance_km) END" : "NULL",
     fromCity: city?.name ?? "",
   };
 }

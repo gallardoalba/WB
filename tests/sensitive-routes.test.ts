@@ -54,12 +54,11 @@ test("métricas exige administración con 2FA en producción", () => {
   assert.match(code, /getTotpState/);
 });
 
-test("el cron limita antes de comparar el token", () => {
+test("el cron separa la cuota de los intentos fallidos", () => {
   const code = source("src/app/api/cron/maintenance/route.ts");
-  const hit = code.indexOf("hit({ bucket:");
-  const compara = code.indexOf("safeEqual(");
-  assert.ok(hit >= 0 && compara >= 0);
-  assert.ok(hit < compara, "la cuota tiene que contarse antes de validar el token");
+  assert.match(code, /cron:maintenance:bad/);
+  assert.match(code, /safeEqual/);
+  assert.match(code, /cron:maintenance"/);
 });
 
 test("los errores de render no llevan la query a los registros", () => {
