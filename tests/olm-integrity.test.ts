@@ -45,3 +45,45 @@ test("el paquete no añade ficheros nuevos sin que nos enteremos", () => {
   const declarados = [...declared().keys()].filter((name) => /\.(js|wasm)$/.test(name)).sort();
   assert.deepEqual(declarados, ["olm.js", "olm.wasm", "olm_legacy.js"]);
 });
+
+test("en producción, un manifiesto ausente falla cerrado", async () => {
+  const { verifyOlmAssets } = await import("../src/lib/olm-runtime.ts");
+  const env = process.env as Record<string, string | undefined>;
+  const original = {
+    document: (globalThis as { document?: unknown }).document,
+    fetch: globalThis.fetch,
+    nodeEnv: env.NODE_ENV,
+  };
+  try {
+    (globalThis as { document?: unknown }).document = {};
+    globalThis.fetch = async () => new Response("", { status: 404 });
+    env.NODE_ENV = "production";
+    await assert.rejects(() => verifyOlmAssets(), /integrity|verificar/i);
+  } finally {
+    (globalThis as { document?: unknown }).document = original.document;
+    globalThis.fetch = original.fetch;
+    if (original.nodeEnv === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = original.nodeEnv;
+  }
+});
+
+test("en desarrollo, un manifiesto ausente no bloquea", async () => {
+  const { verifyOlmAssets } = await import("../src/lib/olm-runtime.ts");
+  const env = process.env as Record<string, string | undefined>;
+  const original = {
+    document: (globalThis as { document?: unknown }).document,
+    fetch: globalThis.fetch,
+    nodeEnv: env.NODE_ENV,
+  };
+  try {
+    (globalThis as { document?: unknown }).document = {};
+    globalThis.fetch = async () => new Response("", { status: 404 });
+    env.NODE_ENV = "development";
+    await verifyOlmAssets();
+  } finally {
+    (globalThis as { document?: unknown }).document = original.document;
+    globalThis.fetch = original.fetch;
+    if (original.nodeEnv === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = original.nodeEnv;
+  }
+});

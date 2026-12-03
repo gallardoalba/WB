@@ -595,3 +595,28 @@ test("reintentar con el mismo clientMessageId no duplica el mensaje", async () =
   assert.equal(guardados.length, 1);
   assert.equal(guardados[0]?.senderDeviceId, deAna.deviceId);
 });
+
+test("el mismo clientMessageId en otra conversación no devuelve el mensaje ajeno", async () => {
+  const ana = cuenta("Ana Dos Hilos");
+  const bruno = cuenta("Bruno Dos Hilos");
+  const carla = cuenta("Carla Dos Hilos");
+  const deAna = await dispositivo(ana, "dispositivo-dos-hilos-ana");
+  const deBruno = await dispositivo(bruno, "dispositivo-dos-hilos-bruno");
+  const deCarla = await dispositivo(carla, "dispositivo-dos-hilos-carla");
+  const hiloBruno = intercambio(ana, bruno);
+  const hiloCarla = intercambio(ana, carla);
+  const id = "idem-mismo-id-dos-hilos";
+
+  const aBruno = repo.addEncryptedMessage(hiloBruno, ana, {
+    clientMessageId: id,
+    v2: { senderDeviceId: deAna.deviceId, envelopes: [sobre(deBruno.deviceId, "para-bruno")] },
+  });
+  const aCarla = repo.addEncryptedMessage(hiloCarla, ana, {
+    clientMessageId: id,
+    v2: { senderDeviceId: deAna.deviceId, envelopes: [sobre(deCarla.deviceId, "para-carla")] },
+  });
+
+  assert.notEqual(aBruno.id, aCarla.id);
+  assert.ok(repo.listMessages(hiloBruno, bruno).messages.some((message) => message.id === aBruno.id));
+  assert.ok(repo.listMessages(hiloCarla, carla).messages.some((message) => message.id === aCarla.id));
+});

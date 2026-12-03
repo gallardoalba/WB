@@ -365,3 +365,43 @@ test("borrar la cuenta se lleva también las conversaciones directas", () => {
   assert.equal(hilos(), 0);
   assert.equal(repo.countUnreadDirectMessages("usr_clara"), 0);
 });
+
+test("sin correo verificado no se pueden enviar DMs cuando la política lo exige", () => {
+  const anterior = process.env.REQUIRE_EMAIL_VERIFICATION;
+  const user = repo.createUser({
+    name: "DM Sin Verificar",
+    email: "dm-sin-verificar@example.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  const peer = repo.createUser({
+    name: "DM Peer",
+    email: "dm-peer@example.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  repo.setFollow(user.id, peer.id, true);
+  repo.setFollow(peer.id, user.id, true);
+  const key = repo.setPublicKey(user.id, {
+    kty: "EC",
+    crv: "P-256",
+    x: "dm-sin-verificar-x",
+    y: "dm-sin-verificar-y",
+  }).keyId;
+  repo.setPublicKey(peer.id, {
+    kty: "EC",
+    crv: "P-256",
+    x: "dm-peer-x",
+    y: "dm-peer-y",
+  });
+  try {
+    Object.assign(process.env, { REQUIRE_EMAIL_VERIFICATION: "1" });
+    assert.throws(
+      () => repo.sendDirectMessage(user.id, peer.id, sobre(key)),
+      /Confirma tu correo/i,
+    );
+  } finally {
+    if (anterior === undefined) delete process.env.REQUIRE_EMAIL_VERIFICATION;
+    else process.env.REQUIRE_EMAIL_VERIFICATION = anterior;
+  }
+});

@@ -182,7 +182,7 @@ src/lib/repo/works.ts
 
 ## Tests
 
-- Unitarios/integración: 141 ficheros en `tests/`.
+- Unitarios/integración: 142 ficheros en `tests/`.
 - Navegador: 14 ficheros en `e2e/`.
 
 ### Unitarios
@@ -210,6 +210,7 @@ tests/cover-route.test.ts
 tests/cron-maintenance.test.ts
 tests/db-concurrency.test.ts
 tests/db-file.test.ts
+tests/deploy-scripts.test.ts
 tests/devices.test.ts
 tests/dnb-marc.test.ts
 tests/docs-version.test.ts

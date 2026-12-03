@@ -274,3 +274,84 @@ test("una obra con ciudad oculta sigue existiendo sin publicar la ciudad", () =>
   assert.equal(work!.copies, 1);
   assert.equal(work!.cities.length, 0, "la ciudad oculta no se publica");
 });
+
+test("el directorio oculta la ciudad de un perfil solo para seguidores", () => {
+  const target = repo.createUser({
+    name: "Perfil Reservado",
+    email: "perfil-reservado@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  const viewer = repo.createUser({
+    name: "Visitante",
+    email: "visitante-directorio@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  repo.createListing(target.id, {
+    title: "Libro del perfil reservado",
+    author: "Autora",
+    category: "Ficción",
+    condition: "Buen estado",
+    isbn: null,
+    city: "Leipzig",
+    tags: [],
+  });
+  repo.setUserPrivacy(target.id, {
+    profileVisibility: "followers",
+    cityPrecision: "exact",
+    signAs: "name",
+    dmPolicy: "mutual",
+  });
+
+  const antes = repo.listReaders({ viewerId: viewer.id }).readers.find(
+    (entry) => entry.user.id === target.id,
+  );
+  assert.equal(antes?.user.city, "", "sin seguir el perfil, no se revela la ciudad");
+  assert.equal(antes?.distanceKm, null);
+
+  repo.setFollow(viewer.id, target.id, true);
+  const despues = repo.listReaders({ viewerId: viewer.id }).readers.find(
+    (entry) => entry.user.id === target.id,
+  );
+  assert.equal(despues?.user.city, "Leipzig");
+});
+
+test("actividad y comentarios filtrados por ciudad no revelan una ciudad oculta", () => {
+  const user = repo.createUser({
+    name: "Ciudad Ocultada",
+    email: "ciudad-ocultada-actividad@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Hiddenville",
+  });
+  const listing = repo.createListing(user.id, {
+    title: "Libro oculto en actividad",
+    author: "Autora",
+    category: "Ficción",
+    condition: "Buen estado",
+    isbn: null,
+    city: "Hiddenville",
+    tags: [],
+  });
+  repo.createBookComment({
+    bookId: listing.bookId,
+    authorId: user.id,
+    body: "Un comentario en una ciudad que no se muestra.",
+    spoiler: false,
+  });
+  repo.setUserPrivacy(user.id, {
+    profileVisibility: "members",
+    cityPrecision: "hidden",
+    signAs: "name",
+    dmPolicy: "mutual",
+  });
+
+  assert.equal(
+    repo.listActivity(50, "Hiddenville").some((item) => item.listingId === listing.id),
+    false,
+  );
+  assert.equal(
+    repo.listRecentComments(50, null, "Hiddenville").some((item) => item.bookId === listing.bookId),
+    false,
+  );
+});

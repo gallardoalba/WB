@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { DEMO_PASSWORD_HASH, SCHEMA_VERSION } from "../src/lib/db/schema";
 import { totpCode, totpStep } from "../src/lib/totp";
 import { localDatabase } from "./db";
+import { waitForHydration } from "./helpers";
 
 /**
  * Rutas sensibles contra el servidor real: 2FA en operaciones destructivas,
@@ -46,6 +47,7 @@ function cleanupAccount(id: string): void {
       "DELETE FROM device_one_time_keys WHERE user_id = ?",
       "DELETE FROM device_keys WHERE user_id = ?",
       "DELETE FROM notifications WHERE user_id = ?",
+      "DELETE FROM push_subscriptions WHERE user_id = ?",
       "DELETE FROM users WHERE id = ?",
     ]) {
       db.prepare(sql).run(id);
@@ -203,6 +205,111 @@ test("borrar la cuenta exige el segundo factor cuando está activo", async ({ re
       data: { password: PASSWORD, code: codeFor(secret) },
     });
     expect(conCodigo.status()).toBe(200);
+  } finally {
+    cleanupAccount(account.id);
+  }
+});
+
+test("la prueba de un dispositivo ajeno no es accesible sin relación", async ({ request }) => {
+  test.skip(!localDatabase(), "la prueba crea cuentas en la base local");
+  const yo = createAccount();
+  const otra = createAccount();
+  try {
+    await login(request, yo.email);
+    const response = await request.get(`/api/users/${otra.id}/devices/dev_ajeno_1234567890/proof`);
+    expect(response.status()).toBe(404);
+  } finally {
+    cleanupAccount(yo.id);
+    cleanupAccount(otra.id);
+  }
+});
+
+test("logout borra solo la suscripción push de esa cuenta", async ({ request }) => {
+  test.skip(!localDatabase(), "la prueba crea cuentas en la base local");
+  const yo = createAccount();
+  const otra = createAccount();
+  const endpointA = `https://push.example/${yo.id}`;
+  const endpointB = `https://push.example/${otra.id}`;
+  const db = localDatabase();
+  if (!db) throw new Error("sin base local");
+  try {
+    const now = new Date().toISOString();
+    const insert = db.prepare(
+      `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, user_agent, created_at)
+       VALUES (?, ?, ?, 'x', 'y', 'e2e', ?)`,
+    );
+    insert.run(`psh_${yo.id}`, yo.id, endpointA, now);
+    insert.run(`psh_${otra.id}`, otra.id, endpointB, now);
+  } finally {
+    db.close();
+  }
+  try {
+    await login(request, yo.email);
+    const response = await request.post("/api/auth/logout", { data: { endpoint: endpointA } });
+    expect(response.status()).toBe(200);
+    const comprobacion = localDatabase();
+    if (!comprobacion) throw new Error("sin base local");
+    try {
+      const propia = comprobacion
+        .prepare("SELECT COUNT(*) AS n FROM push_subscriptions WHERE endpoint = ?")
+        .get(endpointA) as { n: number };
+      const ajena = comprobacion
+        .prepare("SELECT COUNT(*) AS n FROM push_subscriptions WHERE endpoint = ?")
+        .get(endpointB) as { n: number };
+      expect(propia.n).toBe(0);
+      expect(ajena.n).toBe(1);
+    } finally {
+      comprobacion.close();
+    }
+  } finally {
+    cleanupAccount(yo.id);
+    cleanupAccount(otra.id);
+  }
+});
+
+test("con 2FA la cuenta muestra el campo de código para activar el cifrado", async ({
+  page,
+  request,
+}) => {
+  test.skip(!localDatabase(), "la prueba crea cuentas en la base local");
+  const account = createAccount();
+  try {
+    await login(request, account.email);
+    const setup = await request.post("/api/account/totp/setup", { data: { password: PASSWORD } });
+    expect(setup.status()).toBe(200);
+    const { secret } = (await setup.json()) as { secret: string };
+    const enable = await request.post("/api/account/totp/enable", {
+      data: { code: totpCode(secret, totpStep()) },
+    });
+    expect(enable.status()).toBe(200);
+    const { recoveryCodes } = (await enable.json()) as { recoveryCodes: string[] };
+
+    // Entra por la interfaz con un código de recuperación: así la cookie de
+    // sesión la crea el propio navegador y la página /cuenta carga como una
+    // persona real.
+    await page.goto("/");
+    await waitForHydration(page);
+    const dialog = page.getByRole("dialog");
+    await expect(async () => {
+      if (await dialog.isVisible()) return;
+      await page.getByRole("button", { name: "Entrar", exact: true }).click({ timeout: 2000 });
+      await expect(dialog).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 20_000 });
+    await dialog.locator('input[name="email"]').fill(account.email);
+    await dialog.locator('input[name="password"]').fill(PASSWORD);
+    await dialog.getByRole("button", { name: "Entrar", exact: true }).click();
+    await expect(dialog.locator('input[name="code"]')).toBeVisible();
+    await dialog.locator('input[name="code"]').fill(recoveryCodes[0]!);
+    await dialog.getByRole("button", { name: "Verificar", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Abrir menú de cuenta" })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await page.goto("/cuenta");
+    await waitForHydration(page);
+    await expect(
+      page.getByLabel("Código de verificación o de recuperación").first(),
+    ).toBeAttached({ timeout: 20_000 });
   } finally {
     cleanupAccount(account.id);
   }
