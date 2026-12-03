@@ -4,7 +4,7 @@ Status: **implemented on both sides**, with the limits listed here and in §13.
 Protocol version `wanderbibliothek:v2`. v1
 ([`e2e-protocol.md`](./e2e-protocol.md)) stays in service until the operator sets
 `E2E_V1_SUNSET`; this document says in every section what exists and what does
-not. This revision corresponds to release **1.1.7** (3 December 2026).
+not. This revision corresponds to release **1.1.8** (3 December 2026).
 
 ## 0. Why v2 exists
 
@@ -676,6 +676,9 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.1.8** (3 December 2026): no wire-format change. Deployment hotfix:
+  the pre-deploy backup now runs before `image.env` is rewritten, so the
+  backup guard verifies the image that is still active.
 - **1.1.7** (3 December 2026): no wire-format change. Documentation audit
   (v1/v2 threat models, DM ids, safety number, envelope/device details),
   secret-rotation and nginx/bootstrap fixes, and the impact/validation tooling
