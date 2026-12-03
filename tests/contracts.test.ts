@@ -182,7 +182,7 @@ test("la cuenta de Mastodon se declara con rel=me en el encabezado", () => {
   const perfil = /export const MASTODON = "([^"]+)"/.exec(brand)?.[1] ?? "";
   assert.equal(
     perfil,
-    "https://mastodon.social/@wanderbibliothek",
+    "https://openbiblio.social/@wanderbibliothek",
     "el perfil declarado tiene que ser la cuenta real del fediverso",
   );
 });
