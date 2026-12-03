@@ -19,12 +19,12 @@ test("los scripts de despliegue tienen sintaxis válida", () => {
   }
 });
 
-test("el despliegue por imagen hace copia antes de reiniciar", () => {
+test("el despliegue por imagen hace copia antes de reescribir image.env y reiniciar", () => {
   const code = source("deploy/deploy-image.sh");
-  assert.ok(code.includes("wanderbibliothek-backup.service"));
-  assert.ok(
-    code.indexOf("wanderbibliothek-backup.service") < code.indexOf('log "Reiniciar $SERVICE"'),
-  );
+  const backup = code.indexOf("wanderbibliothek-backup.service");
+  assert.ok(backup >= 0);
+  assert.ok(backup < code.indexOf('log "Fijar la imagen'));
+  assert.ok(backup < code.indexOf('log "Reiniciar $SERVICE"'));
 });
 
 test("los scripts recogen las guardas de seguridad del PR", () => {

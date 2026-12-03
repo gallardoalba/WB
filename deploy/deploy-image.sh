@@ -10,9 +10,10 @@
 # Qué hace:
 #   1. descarga la imagen y resuelve su digest (nunca fija una etiqueta móvil);
 #   2. verifica la firma keyless de cosign y la identidad del workflow;
-#   3. escribe `/etc/wanderbibliothek/image.env` de forma atómica;
-#   4. reinicia el servicio y comprueba `/api/health`;
-#   5. si no responde, restaura la imagen anterior y vuelve a arrancar.
+#   3. hace una copia de seguridad con la imagen que sigue activa;
+#   4. escribe `/etc/wanderbibliothek/image.env` de forma atómica;
+#   5. reinicia el servicio y comprueba `/api/health`;
+#   6. si no responde, restaura la imagen anterior y vuelve a arrancar.
 #
 # Requiere Docker y cosign en el host. Sin cosign se niega a desplegar salvo
 # `--allow-unverified`, que existe solo para una instalación de pruebas.
@@ -135,6 +136,23 @@ fi
 
 "$DOCKER" pull "$IMAGE" >/dev/null || fail "no se pudo descargar $IMAGE"
 
+# ── Copia previa ─────────────────────────────────────────────────────────
+# La guarda del backup compara la imagen del contenedor activo con image.env.
+# Hay que copiar antes de reescribir image.env; si no, la guarda ve la imagen
+# nueva y se niega a hacer la copia con el código que todavía está en marcha.
+log "Copia de seguridad previa"
+if systemctl cat wanderbibliothek-backup.service >/dev/null 2>&1; then
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '   → systemctl start wanderbibliothek-backup.service\n'
+  elif systemctl start wanderbibliothek-backup.service; then
+    ok "copia previa completada"
+  else
+    fail "la copia previa falló; no se reinicia"
+  fi
+else
+  warn "no hay wanderbibliothek-backup.service: se continúa sin copia previa"
+fi
+
 # ── Escribir image.env ────────────────────────────────────────────────────
 DB_PATH="$(sed -n 's/^WANDERBIBLIOTHEK_DB=//p' /etc/wanderbibliothek/env 2>/dev/null | head -1)"
 BACKUP_PATH="$(sed -n 's/^WANDERBIBLIOTHEK_BACKUP_DIR=//p' /etc/wanderbibliothek/env 2>/dev/null | head -1)"
@@ -169,21 +187,8 @@ install -d -m 700 -o "$RUN_UID" -g "$RUN_GID" "$CACHE_DIR"
 ok "caché escribible en $CACHE_DIR"
 
 # ── Activar y comprobar ───────────────────────────────────────────────────
-# La migración ocurre al arrancar. Sin copia previa, un fallo de la imagen nueva
-# deja la base en una versión que la imagen anterior puede no entender.
-log "Copia de seguridad previa"
-if systemctl cat wanderbibliothek-backup.service >/dev/null 2>&1; then
-  if [ "$DRY_RUN" -eq 1 ]; then
-    printf '   → systemctl start wanderbibliothek-backup.service\n'
-  elif systemctl start wanderbibliothek-backup.service; then
-    ok "copia previa completada"
-  else
-    fail "la copia previa falló; no se reinicia"
-  fi
-else
-  warn "no hay wanderbibliothek-backup.service: se continúa sin copia previa"
-fi
-
+# La migración ocurre al arrancar. La copia previa ya se hizo con la imagen
+# anterior antes de reescribir image.env.
 log "Reiniciar $SERVICE"
 systemctl restart "$SERVICE"
 
