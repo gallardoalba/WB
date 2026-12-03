@@ -85,7 +85,7 @@ The documentation is available both in the application at `/techdoc` and in the 
 - [`GOVERNANCE.md`](GOVERNANCE.md) says who decides what, how moderation and sanctions work, and how appeals are reviewed.
 - [`deploy/README.md`](deploy/README.md) walks through production setup with systemd, nginx, TLS, backups and timers.
 
-Project updates are posted on Mastodon at [@wanderbibliothek@mastodon.social](https://mastodon.social/@wanderbibliothek).
+Project updates are posted on Mastodon at [@wanderbibliothek@openbiblio.social](https://openbiblio.social/@wanderbibliothek).
 
 ## License and credits
 

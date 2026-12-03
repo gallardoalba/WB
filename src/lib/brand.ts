@@ -22,4 +22,4 @@ export const ISSUES = `${REPOSITORY}/issues`;
  * devuelve un `rel="me"` hacia ella (ver `src/app/layout.tsx`), y para eso el
  * dominio del perfil tiene que ser exactamente este.
  */
-export const MASTODON = "https://mastodon.social/@wanderbibliothek";
+export const MASTODON = "https://openbiblio.social/@wanderbibliothek";
