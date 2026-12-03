@@ -292,7 +292,7 @@ test("con 2FA la cuenta muestra el campo de código para activar el cifrado", as
     const dialog = page.getByRole("dialog");
     await expect(async () => {
       if (await dialog.isVisible()) return;
-      await page.getByRole("button", { name: "Entrar", exact: true }).click({ timeout: 2000 });
+      await page.locator("header").getByRole("button", { name: "Entrar", exact: true }).click({ timeout: 2000 });
       await expect(dialog).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 20_000 });
     await dialog.locator('input[name="email"]').fill(account.email);

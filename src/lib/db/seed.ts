@@ -133,13 +133,14 @@ desarrollo
  * una de administración— abiertas a cualquiera.
  */
 export function shouldSeedDemo(): boolean {
-  // Producción nunca siembra cuentas conocidas, ni siquiera con la bandera:
-  // `env-check` convierte esa combinación en error de arranque.
-  if (process.env.NODE_ENV === "production") return false;
   const flag = process.env.SEED_DEMO;
+  // La bandera explícita se respeta para permitir la semilla de E2E/CI. En un
+  // despliegue real `env-check` convierte SEED_DEMO=1 en error de arranque; el
+  // único camino que lo salta es WANDERBIBLIOTHEK_SKIP_ENV_CHECK=1, reservado
+  // para pruebas.
   if (flag === "1" || flag === "true") return true;
   if (flag === "0" || flag === "false") return false;
-  return true;
+  return process.env.NODE_ENV !== "production";
 }
 
 /** Primer administrador sin interfaz: `ADMIN_EMAIL` + `ADMIN_PASSWORD` (>= 12). */
