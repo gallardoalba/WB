@@ -68,8 +68,7 @@ const ORDER_BY: Record<SortMode, string> = {
 // Barajado determinista por consulta sin `RANDOM()` por fila: con `seed`
 // distinto en cada visita el escaparate cambia, pero SQLite no tiene que
 // evaluar una función aleatoria en cada fila del catálogo.
-const HOME_ORDER =
-  "((l.rowid + (SELECT abs(random() % 1000000))) * 2654435761) % 1000003";
+const HOME_ORDER = "(l.rowid * (@seed + 1) * 2654435761) % 2147483647";
 
 /** Lo que necesita el catálogo; `shuffle` solo lo pone la portada. */
 export type CatalogPageParams = CatalogParams & { shuffle?: boolean };
@@ -107,6 +106,12 @@ export function catalogPage(userId: string | null, params: CatalogPageParams): P
   ].filter(Boolean) as string[];
 
   const where = `WHERE ${clauses.join(" AND ")}`;
+  // Semilla aleatoria de SQLite, no de JavaScript: Next no la trata como un
+  // valor inestable durante el prerender y el orden no se evalúa con RANDOM()
+  // en cada fila.
+  const seed = params.shuffle
+    ? ((db.prepare("SELECT abs(random() % 1000000) AS seed").get() as { seed: number }).seed ?? 0)
+    : 0;
   const binds: Record<string, unknown> = {
     userId: viewer,
     category: params.category,
@@ -115,6 +120,7 @@ export function catalogPage(userId: string | null, params: CatalogPageParams): P
     match: ftsQuery(tokens),
     tag: params.tag,
     fromCity: distance.fromCity,
+    seed,
   };
 
   const { total } = db
