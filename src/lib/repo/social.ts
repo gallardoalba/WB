@@ -168,7 +168,7 @@ export function listReaders(options: {
       EXISTS (SELECT 1 FROM listings l WHERE l.owner_id = u.id AND l.status <> 'removed')
       OR EXISTS (SELECT 1 FROM book_comments c WHERE c.author_id = u.id AND c.status = 'visible')
     )
-    AND (@city IS NULL OR u.city = @city)
+    AND (@city IS NULL OR (u.city = @city AND u.city_precision <> 'hidden'))
     AND (@like = '%%' OR unaccent(u.name) LIKE unaccent(@like))
     AND NOT EXISTS (
       SELECT 1 FROM blocks bl
@@ -186,7 +186,7 @@ export function listReaders(options: {
 
   const withDistance = sort === "near" && Boolean(viewerCity);
   const distanceJoin = withDistance
-    ? "LEFT JOIN city_distances rd ON rd.from_name = @viewerCity AND rd.to_name = u.city"
+    ? "LEFT JOIN city_distances rd ON rd.from_name = @viewerCity AND rd.to_name = u.city AND u.city_precision <> 'hidden'"
     : "";
   const distanceExpr = withDistance ? "rd.km" : "NULL";
 
@@ -259,7 +259,7 @@ export function listReaders(options: {
       // Si la persona oculta su ciudad, la distancia también se oculta.
       distanceKm: row.city_precision === "hidden" ? null : row.distance_km,
       sharedBooks: row.shared_books,
-      lastActiveAt: row.last_active,
+      lastActiveAt: row.last_active ? `${row.last_active.slice(0, 10)}T00:00:00.000Z` : null,
     })),
     total,
     hasMore: page * pageSize < total,

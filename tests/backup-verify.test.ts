@@ -69,6 +69,20 @@ test("con otra clave la copia no se abre", () => {
   }
 });
 
+test("rotar la clave conserva las copias antiguas", () => {
+  const anterior = process.env.WANDERBIBLIOTHEK_BACKUP_KEY!;
+  try {
+    process.env.WANDERBIBLIOTHEK_BACKUP_KEY = "ef".repeat(32);
+    process.env.WANDERBIBLIOTHEK_BACKUP_OLD_KEYS = anterior;
+    const report = verifyBackupFile(encrypted);
+    assert.equal(report.encrypted, true);
+    assert.equal(report.integrity, "ok");
+  } finally {
+    process.env.WANDERBIBLIOTHEK_BACKUP_KEY = anterior;
+    delete process.env.WANDERBIBLIOTHEK_BACKUP_OLD_KEYS;
+  }
+});
+
 test("una copia modificada no pasa la autenticación", () => {
   const tampered = path.join(dir, "wanderbibliothek-manipulada.db.enc");
   const bytes = readFileSync(encrypted);

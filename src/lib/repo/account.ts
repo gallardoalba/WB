@@ -29,7 +29,12 @@ export function deleteAccount(userId: string): void {
     // El ejemplar no se borra (las solicitudes lo referencian), pero sus notas
     // son texto libre de la persona —«lo dejé a nombre de…»— y no tienen por
     // qué sobrevivir a la cuenta: fuera antes de retirarlo.
-    db.prepare("UPDATE listings SET status = 'removed', notes = '' WHERE owner_id = ?").run(userId);
+    db.prepare(
+      `UPDATE listings
+          SET status = 'removed', notes = '', city = '', search_key = '',
+              distance_km = NULL, created_at = '1970-01-01T00:00:00.000Z'
+        WHERE owner_id = ?`,
+    ).run(userId);
     // Cancelar sin más dejaría los ejemplares de la otra parte en `reserved`
     // para siempre; el helper reutiliza la misma transición que la UI.
     cancelExchangesForAccount(userId);
@@ -55,6 +60,7 @@ export function deleteAccount(userId: string): void {
     db.prepare(
       `UPDATE users
           SET name = 'Cuenta eliminada', email = ?, bio = '', city = '', is_suspended = 1,
+              is_admin = 0, is_moderator = 0,
               pending_email = NULL, email_verified_at = NULL, email_notifications = 0,
               suspended_until = NULL, suspension_reason = NULL,
               password_hash = ?, public_key = NULL, public_key_id = NULL,
@@ -199,7 +205,7 @@ export function exportAccountData(userId: string) {
   const messagesReceived = db
     .prepare(
       `SELECT m.id, m.body, m.ciphertext, m.iv, m.key_id, m.encrypted, m.created_at, m.request_id,
-              u.name AS sender
+              CASE WHEN u.sign_as = 'community' THEN '' ELSE u.name END AS sender
          FROM messages m
          JOIN requests r ON r.id = m.request_id
          JOIN users u ON u.id = m.sender_id
@@ -276,7 +282,8 @@ export function exportAccountData(userId: string) {
 
   const reviewsReceived = db
     .prepare(
-      `SELECT rv.id, rv.rating, rv.comment, rv.created_at, u.name AS author
+      `SELECT rv.id, rv.rating, rv.comment, rv.created_at,
+              CASE WHEN u.sign_as = 'community' THEN '' ELSE u.name END AS author
        FROM reviews rv JOIN users u ON u.id = rv.author_id
        WHERE rv.target_id = ? ORDER BY rv.created_at DESC`,
     )
@@ -324,16 +331,18 @@ export function exportAccountData(userId: string) {
 
   const following = db
     .prepare(
-      `SELECT f.created_at, u.name, u.city FROM follows f
-       JOIN users u ON u.id = f.followed_id
+      `SELECT f.created_at, u.name,
+              CASE WHEN u.city_precision = 'hidden' THEN '' ELSE u.city END AS city
+       FROM follows f JOIN users u ON u.id = f.followed_id
        WHERE f.follower_id = ? ORDER BY f.created_at DESC`,
     )
     .all(userId);
 
   const followers = db
     .prepare(
-      `SELECT f.created_at, u.name, u.city FROM follows f
-       JOIN users u ON u.id = f.follower_id
+      `SELECT f.created_at, u.name,
+              CASE WHEN u.city_precision = 'hidden' THEN '' ELSE u.city END AS city
+       FROM follows f JOIN users u ON u.id = f.follower_id
        WHERE f.followed_id = ? ORDER BY f.created_at DESC`,
     )
     .all(userId);
@@ -373,7 +382,8 @@ export function exportAccountData(userId: string) {
   const directMessages = db
     .prepare(
       `SELECT m.id, m.thread_id, m.body, m.ciphertext, m.iv, m.key_id,
-              m.encrypted, m.created_at, s.name AS sender
+              m.encrypted, m.created_at,
+              CASE WHEN s.sign_as = 'community' THEN '' ELSE s.name END AS sender
          FROM dm_messages m
          JOIN dm_threads t ON t.id = m.thread_id
          JOIN users s ON s.id = m.sender_id
@@ -403,6 +413,58 @@ export function exportAccountData(userId: string) {
     )
     .all(userId, userId, userId, userId, userId, userId);
 
+  const accountMeta = db
+    .prepare(
+      `SELECT created_at, email_verified_at, locale, profile_visibility, city_precision,
+              sign_as, dm_policy, show_journey
+         FROM users WHERE id = ?`,
+    )
+    .get(userId) as Record<string, unknown> | undefined;
+
+  const sessions = db
+    .prepare(
+      `SELECT user_agent, created_at, last_seen_at, expires_at
+         FROM sessions WHERE user_id = ? ORDER BY created_at DESC`,
+    )
+    .all(userId);
+
+  const pushSubscriptions = db
+    .prepare(
+      `SELECT endpoint, user_agent, created_at
+         FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC`,
+    )
+    .all(userId);
+
+  const devices = db
+    .prepare(
+      `SELECT device_id, identity_key, signing_key, created_at, updated_at, revoked_at
+         FROM device_keys WHERE user_id = ? ORDER BY created_at DESC`,
+    )
+    .all(userId);
+
+  const userKeys = db
+    .prepare(
+      `SELECT platform, key_id, public_jwk, created_at, updated_at
+         FROM user_keys WHERE user_id = ? ORDER BY created_at DESC`,
+    )
+    .all(userId);
+
+  const availabilityAlerts = db
+    .prepare("SELECT city, created_at FROM availability_alerts WHERE user_id = ? ORDER BY created_at DESC")
+    .all(userId);
+
+  const requestArchives = db
+    .prepare("SELECT request_id, archived_at FROM request_archives WHERE user_id = ? ORDER BY archived_at DESC")
+    .all(userId);
+
+  const appeals = db
+    .prepare(
+      `SELECT id, audit_id, sanction_reason, sanction_at, message, status, resolution,
+              created_at, resolved_at, reviewed_by_kind, reviewed_by_name
+         FROM appeals WHERE user_id = ? ORDER BY created_at DESC`,
+    )
+    .all(userId);
+
   // Una dirección pendiente de confirmar también está guardada: la exportación
   // la incluye (no llega a ser la del perfil, así que no va dentro de `user`).
   const pendingEmail = (
@@ -418,7 +480,15 @@ export function exportAccountData(userId: string) {
     encryptionNote:
       "Los mensajes con encrypted = 1 están cifrados de extremo a extremo; el servidor no puede descifrarlos. Los sobres (`messageEnvelopes` y `directEnvelopes`) traen uno por dispositivo y solo se abren con la clave privada de ese dispositivo.",
     user,
+    accountMeta: accountMeta ?? null,
     pendingEmail,
+    sessions,
+    pushSubscriptions,
+    devices,
+    userKeys,
+    availabilityAlerts,
+    requestArchives,
+    appeals,
     listings,
     requests,
     messages,

@@ -55,11 +55,6 @@ type BookRow = {
 
 type AvailableRow = { book_id: string; city: string };
 
-/** Una cuenta suspendida deja de ofrecer sus ejemplares. */
-const OWNER_OK = `NOT EXISTS (
-  SELECT 1 FROM users u WHERE u.id = l.owner_id AND u.is_suspended = 1
-)`;
-
 /**
  * Todas las ediciones de una obra comparten página.
  *
@@ -87,7 +82,9 @@ function readAvailable(): AvailableRow[] {
     .prepare(
       `SELECT l.book_id AS book_id, l.city AS city
          FROM listings l
-        WHERE l.status = 'available' AND ${OWNER_OK}`,
+         JOIN users u ON u.id = l.owner_id
+        WHERE l.status = 'available' AND u.is_suspended = 0
+          AND u.city_precision <> 'hidden'`,
     )
     .all() as AvailableRow[];
 }

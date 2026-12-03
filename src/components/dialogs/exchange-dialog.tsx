@@ -596,9 +596,10 @@ export function ExchangeDialog({
         )
         .catch(() => null);
 
-      let payload: Record<string, unknown>;
+      const clientMessageId = crypto.randomUUID();
+      let payload: Record<string, unknown> = { clientMessageId };
       if (v2?.status === "ok") {
-        payload = { v2: v2.payload };
+        payload = { clientMessageId, v2: v2.payload };
       } else if (v2?.status === "error") {
         // Un fallo de cifrado no puede convertirse en un envío en v1: si la
         // otra parte tiene dispositivo, el servidor lo rechazaría igual.
@@ -632,7 +633,7 @@ export function ExchangeDialog({
           body,
           messageAad(requestId, thread.me.id, thread.myKeyId),
         );
-        payload = { keyId: thread.myKeyId, envelopes };
+        payload = { clientMessageId, keyId: thread.myKeyId, envelopes };
       }
 
       const data = await api<{ message: MessageView }>(`/api/requests/${requestId}/messages`, {

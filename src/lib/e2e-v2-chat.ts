@@ -207,14 +207,14 @@ export async function hasV2Device(userId: string): Promise<boolean> {
  * Lanza un error con estado 428 si el servidor pide contraseña —la cuenta ya
  * tenía identidad— para que la interfaz la pida y vuelva a llamar con ella.
  */
-export async function activateV2(userId: string, password?: string): Promise<Session> {
+export async function activateV2(userId: string, password?: string, code?: string): Promise<Session> {
   if (!v2Supported() || !store) {
     throw new Error("Este navegador no puede guardar la clave de cifrado.");
   }
   // Dentro del cerrojo: dos pestañas activando a la vez publicarían dos
   // dispositivos y la segunda pisaría el estado de la primera.
   const created = await withLock(userId, () =>
-    openDevice({ userId, store, api: httpApi, password }),
+    openDevice({ userId, store, api: httpApi, password, code }),
   );
   if (session && session !== created) v2.freeAccount(session.account);
   session = created;

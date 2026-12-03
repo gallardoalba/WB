@@ -88,7 +88,7 @@ export function privacyDocumentEN(config: LegalConfig): LegalDocument {
           "Resolved appeals: 2 years after they are submitted.",
           "Resolved reports: 1 year after they are submitted.",
           "Account and profile: until the account is deleted.",
-          "Server logs: IP address, path without the query string and response code, following the system’s rotation (`logrotate`, 14 days by default). Search terms and single-use links are not logged.",
+          "Server logs: IP address, path without the query string, response code, size, time and a random request id, following the system’s rotation (`logrotate`, 14 days by default). The User-Agent, search terms and single-use links are not logged.",
         ],
       },
       {
@@ -106,7 +106,7 @@ export function privacyDocumentEN(config: LegalConfig): LegalDocument {
       {
         heading: "5. Cookies and local storage",
         body: [
-          "Two technical cookies and no others: the session cookie (HttpOnly, Secure, SameSite=Lax, 14 days) for sign-in and, only after a manual language change, the language preference (1 year). Neither is used for advertising or analytics, and both are strictly necessary to provide the service (Germany: § 25(2) TDDDG; Austria: § 165(3) TKG 2021).",
+          "Two technical cookies and no others: the session cookie (HttpOnly, Secure, SameSite=Lax, 14 days) for sign-in and the language preference (1 year), saved when the selector is used or an `?lang=`/`/es`/`/en` link is opened. Neither is used for advertising or analytics, and both are strictly necessary to provide the service (Germany: § 25(2) TDDDG; Austria: § 165(3) TKG 2021).",
           "The browser retains the chosen theme, dismissed onboarding tour and messaging-key fingerprints until site data is cleared; these values are not sent to the server. The dismissed checklist is stored in the account.",
           "For end-to-end encryption, the browser stores a non-exportable private key in IndexedDB. The server does not receive it; the application can use it for cryptographic operations. After account deletion, the local key remains until the browser's site data is cleared.",
           "In production, a service worker is registered automatically; it does not cache page responses and supports Push. A Push subscription is created only after activation and browser permission; that permission does not replace information about data processing.",
@@ -118,8 +118,8 @@ export function privacyDocumentEN(config: LegalConfig): LegalDocument {
       {
         heading: "6. Visibility of the data",
         body: [
-          "The profile (name, city, biography, books) is visible to signed-in users: this is what the community lives on.",
-          "You can choose who sees your profile (the whole community, only people you follow, or nobody), whether your city is shown, whether the journey of your copies is told (cities and months, never people), whether you sign reviews and comments with your name or as a community member, and who may message you directly. The exact city is still shown in an accepted exchange, since without it you cannot meet.",
+          "The profile (name, city, biography and shelf) is visible to signed-in users: this is what the community lives on. Available copies still appear in the catalogue even when the profile is restricted; the owner identity is shown according to the session.",
+          "You can choose who sees your profile page, shelf and directory entry (the whole community, only people you follow, or nobody), whether your city is shown, whether the journey of your copies is told (cities and months, never people), whether you sign reviews and comments with your name or as a community member, and who may message you directly. The exact city is still shown in an accepted exchange, since without it you cannot meet.",
           "The home page and the catalogue can be browsed without an account. Without signing in, each copy shows only the book details and the city: never who offers it, their note or the exact date. When signed in, the record can tell the copy's journey: cities and months, never people.",
           "The catalogue, work pages, reading lists, reader directory and profiles carry a `noindex` directive and are omitted from the sitemap. Crawlers must be able to access those pages to read the directive; `robots.txt` is not access control. The directive does not prevent access to public content, and removal from existing search results may take time.",
         ],

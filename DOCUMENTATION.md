@@ -22,14 +22,14 @@ src/
     proxy.ts           CSP with nonce and security headers
   components/          server shell and interactive islands
   lib/
-    db/                connection, base schema (v2), migrations (v3–v77), seed
+    db/                connection, base schema (v2), migrations (v3–v78), seed
     repo/              SQL queries per domain; `repo.ts` only re-exports
     validation.ts      Zod schemas with translated messages
     secret-box.ts      reversible encryption with a key ring (TOTP)
     e2e.ts             end-to-end encryption (ECDH + HKDF + AES-GCM)
     e2e-v2*.ts         device identity, ratchet, key directory and safety numbers
     route.ts           route wrapper: session, body, quota, errors
-tests/                 1052 unit and integration tests (141 files)
+tests/                 1061 unit and integration tests (141 files)
 e2e/                   73 browser tests in Chromium with Playwright (+ WebCrypto smoke in Firefox and WebKit)
 deploy/                systemd, nginx, environment template and guide
 ```
@@ -102,7 +102,7 @@ The API has 80 route files under `src/app/api`. `route()` (`src/lib/route.ts`) a
 - `appeals` keeps a snapshot of the sanction (reason, date and sanctioner), the appeal text and its review, including whether it was reviewed by the team or by an external reviewer and that person's name; a partial unique index allows only one open appeal per sanction.
 - Provenance: every copy created by closing an exchange keeps `from_listing_id` (where it came from) and `from_request_id` (which exchange; unique, so a retry cannot duplicate the copy). `getCopyJourney()` walks that chain and returns an **aggregate** journey — ordered cities, month and year, and accumulated kilometres — with no names or identifiers; a stop whose owner hides their city (v48) carries no city and does not add kilometres. `users.show_journey` (v56, on by default) lets the current owner hide the whole journey: it then returns nothing for everyone else and stays visible to them, marked as hidden.
 
-Migrations are versioned with `PRAGMA user_version` (currently v77). A new installation starts from `SCHEMA_V2` and its indexes and runs the 75 steps up to v77; existing ones climb the ladder in `src/lib/db/migrations.ts`, which keeps the data. Twenty-seven of them matter for reading today's code:
+Migrations are versioned with `PRAGMA user_version` (currently v78). A new installation starts from `SCHEMA_V2` and its indexes and runs the 76 steps up to v78; existing ones climb the ladder in `src/lib/db/migrations.ts`, which keeps the data. Twenty-eight of them matter for reading today's code:
 
 - **v40** — One key slot per device and one encrypted envelope per key.
 - **v44** — When an exchange closes, the receiver gets a copy of their own.
@@ -131,6 +131,7 @@ Migrations are versioned with `PRAGMA user_version` (currently v77). A new insta
 - **v75** — Claimed one-time keys leave a tombstone (`device_one_time_keys_used`), so a lost publication response cannot republish a key that was already handed out.
 - **v76** — A new email address waits in `pending_email` until its link is opened, and TOTP recovery codes are stored hashed in `totp_recovery_codes`.
 - **v77** — `books.created_by` separates ownership of the shared bibliographic record from owning a copy; city indexes speed up the directory and the catalogue.
+- **v78** — Messages and direct messages accept a `client_message_id`, unique per sender, so a retried send returns the already stored message instead of duplicating it.
 
 The detail of every step lives in that file and in its git history.
 
@@ -173,7 +174,7 @@ Messages within an exchange and direct messages are encrypted end to end (see **
 - Registration with honeypot, minimum elapsed time and optional Cloudflare Turnstile; the answer is generic so addresses are not disclosed.
 - Web Push subscriptions only accept endpoints from the standard browser push providers (`fcm.googleapis.com`, Mozilla, Apple and Windows Notification Service); an arbitrary HTTPS endpoint would turn the server into an SSRF proxy.
 - Account tokens are single-use, hashed and expire (24 hours for verification, 1 hour for password reset, 30 days for appeals); changing the password ends every session.
-- `POST /api/account/export` returns all data as JSON (with 2FA active it also requires the code; `GET` remains only as compatibility for accounts without 2FA) (profile, listings, exchanges, messages sent and received **with their envelopes**, direct messages with theirs, reviews, lists, follows, blocks, reports and notifications). Deleting the account anonymises the profile, withdraws its copies, deletes its device keys and direct conversations, removes its reviews and clears its likes. It keeps the exchange history without tearing other people's threads. `GET /api/notifications` also reports the number of unread items.
+- `POST /api/account/export` returns the account data and activity as JSON: profile metadata, listings, exchanges, messages sent and received **with their envelopes**, direct messages with theirs, reviews, lists, follows, blocks, reports, notifications, sessions, push subscriptions, devices and public keys (with 2FA active it also requires the code; `GET` remains only as compatibility for accounts without 2FA). Security-only records (hashes, tokens, private keys and abuse counters) are excluded. Deleting the account anonymises the profile, withdraws its copies, deletes its device keys and direct conversations, removes its reviews and clears its likes. It keeps the exchange history without tearing other people's threads. `GET /api/notifications` also reports the number of unread items.
 - Notifications that identify another person keep their text in the in-app inbox, but the email and push copies use a generic text and an opaque `/api/notifications/<id>/go` link: the mail provider and the push service never receive the sender or the direct link. This removes copies of the graph from logs and third parties; it does **not** remove `dm_threads(user_a, user_b)` or `requests(requester_id, owner_id)`, which is the remaining limit described in [`docs/e2e-protocol-v2.md`](docs/e2e-protocol-v2.md) §9.1.
 
 ## Transparency
@@ -257,7 +258,7 @@ The canonical template is `deploy/env.example`: every variable — the ones in t
 
 ## Tests and continuous integration
 
-`npm test` runs 1052 unit and integration tests in 141 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 73 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
+`npm test` runs 1061 unit and integration tests in 141 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 73 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
 
 `npm run test:coverage` enforces minimum thresholds of 92 % lines, 80 % branches and 88 % functions. Two of the browser tests are guards rather than features: `e2e/accesibilidad.spec.ts` runs **axe** (WCAG 2.0/2.1 A and AA) on the home page, the catalogue, a copy page and the sign-in dialog and fails on `serious` or `critical` findings, and `e2e/rendimiento.spec.ts` checks that a catalogue visit stays under a **byte budget** and that no single image goes over 250 KB — the guard against covers going back to the 1.3 MB originals. The budget is measured against the production build, so it only runs in CI. Continuous integration (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, `test`, `test:coverage`, `build`, `npm audit --omit=dev`, the browser tests and a build of the Docker image, which is then scanned with Trivy: the job only fails on **critical vulnerabilities that have a fix**, because an advisory with no available patch cannot be solved at that moment but is still recorded.
 

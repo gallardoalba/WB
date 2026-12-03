@@ -204,9 +204,9 @@ export function checkEnv(env: EnvLike = process.env): EnvIssue[] {
   }
 
   if (!has(env, "MAINTENANCE_TOKEN")) {
-    warn(
+    error(
       "MAINTENANCE_TOKEN",
-      "El cron de mantenimiento responderá 404: no se purgan sesiones, cuotas ni avisos viejos, y los correos fallidos no se reintentan.",
+      "Sin MAINTENANCE_TOKEN el cron responde 404 y no se purgan sesiones, cuotas, avisos ni correos: los plazos de retención publicados no se cumplen. Genera uno con `openssl rand -hex 32`.",
     );
   } else if ((env.MAINTENANCE_TOKEN ?? "").trim().length < 24) {
     warn(
@@ -237,10 +237,10 @@ export function checkEnv(env: EnvLike = process.env): EnvIssue[] {
     }
   }
 
-  if (env.SEED_DEMO === "1") {
-    warn(
+  if (env.SEED_DEMO === "1" || env.SEED_DEMO === "true") {
+    error(
       "SEED_DEMO",
-      "Está sembrando cuentas de demostración con contraseña conocida en producción.",
+      "SEED_DEMO no puede estar activo en producción: crearía cuentas de demostración con contraseña conocida, incluida una administradora.",
     );
   }
 

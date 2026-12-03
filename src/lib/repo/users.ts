@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { getDb } from "../db";
 import { ApiError } from "../errors";
 import type { KeyPlatform, SessionUser } from "../domain";
@@ -247,6 +247,28 @@ export function recordAuthFailure(key: string): void {
 
 export function clearAuthFailures(key: string): void {
   getDb().prepare("DELETE FROM auth_attempts WHERE attempt_key = ?").run(key);
+}
+
+/**
+ * Verifica una contraseña de reautenticación con el mismo bloqueo que el login.
+ *
+ * Las rutas que piden contraseña (claves, dispositivos, cambio de contraseña,
+ * borrado, correo y TOTP) no pueden ser una vía paralela para probar
+ * contraseñas sin límite.
+ */
+export async function verifyPasswordWithLockout(
+  userId: string,
+  stored: string,
+  password: string,
+): Promise<boolean> {
+  const key = `reauth:${createHash("sha256").update(userId).digest("hex")}`;
+  if (isAuthBlocked(key)) {
+    throw new ApiError(429, "Demasiados intentos. Espera unos minutos antes de volver a probar.");
+  }
+  const valid = await verifyPassword(password, stored);
+  if (valid) clearAuthFailures(key);
+  else recordAuthFailure(key);
+  return valid;
 }
 
 /** Correo actual y dirección pendiente de confirmar (si la hay). */
@@ -543,7 +565,15 @@ export async function changePublicKey(
   // con una sesión robada, el atacante instalaría *su* clave en un dispositivo
   // nuevo y leería los mensajes que se cifren a partir de ahí, sin tocar la
   // clave existente (que seguiría funcionando y nadie notaría nada).
-  const occupying = listPublicKeyRecords(userId).length > 0;
+  // Una cuenta "solo v2" también tiene identidad que proteger: sin esto, una
+  // sesión robada podía inscribir una clave v1 sin contraseña y leer el tráfico
+  // de los clientes antiguos.
+  const hasV2Identity = Boolean(
+    getDb()
+      .prepare("SELECT 1 FROM device_keys WHERE user_id = ? AND revoked_at IS NULL LIMIT 1")
+      .get(userId),
+  );
+  const occupying = listPublicKeyRecords(userId).length > 0 || hasV2Identity;
   if (previous || occupying) {
     if (!options.password) {
       throw new ApiError(
@@ -557,7 +587,7 @@ export async function changePublicKey(
     const row = getDb()
       .prepare("SELECT password_hash FROM users WHERE id = ?")
       .get(userId) as { password_hash: string } | undefined;
-    const valid = row ? await verifyPassword(options.password, row.password_hash) : false;
+    const valid = row ? await verifyPasswordWithLockout(userId, row.password_hash, options.password) : false;
     if (!valid) {
       throw new ApiError(403, "La contraseña no es correcta.");
     }
@@ -589,12 +619,17 @@ export async function changePublicKey(
 export function listConversationPeers(userId: string, limit = 20): string[] {
   const rows = getDb()
     .prepare(
-      `SELECT DISTINCT CASE WHEN owner_id = ? THEN requester_id ELSE owner_id END AS peer
-         FROM requests
-        WHERE status IN ('accepted','completed') AND (owner_id = ? OR requester_id = ?)
-        LIMIT ?`,
+      `SELECT DISTINCT peer FROM (
+         SELECT CASE WHEN owner_id = ? THEN requester_id ELSE owner_id END AS peer
+           FROM requests
+          WHERE status IN ('accepted','completed') AND (owner_id = ? OR requester_id = ?)
+         UNION
+         SELECT CASE WHEN user_a = ? THEN user_b ELSE user_a END AS peer
+           FROM dm_threads
+          WHERE user_a = ? OR user_b = ?
+       ) LIMIT ?`,
     )
-    .all(userId, userId, userId, limit) as { peer: string }[];
+    .all(userId, userId, userId, userId, userId, userId, limit) as { peer: string }[];
   return rows.map((row) => row.peer).filter((peer) => peer !== userId);
 }
 

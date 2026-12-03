@@ -133,6 +133,10 @@ export function getPublicProfile(
     isMe: viewerId === userId,
     restricted,
     memberSince,
+    showJourney: Boolean(
+      (db.prepare("SELECT show_journey FROM users WHERE id = ?").get(userId) as { show_journey: number })
+        .show_journey,
+    ),
   };
 }
 

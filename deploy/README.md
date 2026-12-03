@@ -826,15 +826,18 @@ reference document is [`GOVERNANCE.md`](../GOVERNANCE.md).
 
 ## 11. Docker
 
-An alternative to the systemd service, with the same behaviour. The `Dockerfile`
-is multi-stage (the runtime only carries production dependencies) and
+An alternative to the systemd service for development or a small self-hosted
+instance. It is not equivalent to the image/systemd mode: Compose gives the web
+process the backup key, so production should prefer the signed-image path. The
+`Dockerfile` is multi-stage (the runtime only carries production dependencies) and
 `docker-compose.yml` mounts two volumes: data and backups.
 
 ```bash
 cp deploy/env.example .env
 # Fill in at least: NEXT_PUBLIC_SITE_URL, APP_ENCRYPTION_KEY,
-# WANDERBIBLIOTHEK_BACKUP_KEY and a mail provider (BREVO_API_KEY + MAIL_FROM
-# or MAIL_WEBHOOK_URL). Without them the container starts unhealthy by design.
+# WANDERBIBLIOTHEK_BACKUP_KEY, MAINTENANCE_TOKEN and a mail provider
+# (BREVO_API_KEY + MAIL_FROM or MAIL_WEBHOOK_URL). Without them the container
+# starts unhealthy by design.
 docker compose up -d --build
 docker compose ps               # it must be "healthy"
 curl -fsS http://127.0.0.1:3000/api/health

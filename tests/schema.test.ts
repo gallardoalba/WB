@@ -387,3 +387,23 @@ test("una base más nueva que el código se rechaza en vez de leerse a medias", 
   assert.throws(() => migrate(db), /más nueva que la que entiende este código/);
   assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION + 1, "no se toca");
 });
+
+test("reabrir una base actual repara search_key vacío sin repetir la escalera", () => {
+  const db = new Database(":memory:");
+  migrate(db);
+  db.prepare(
+    "INSERT INTO users (id, name, email, password_hash, city, bio, created_at) VALUES ('usr_repair', 'Reparar', 'reparar@example.test', 'x', 'Stuttgart', '', '2026-01-01T00:00:00Z')",
+  ).run();
+  db.prepare(
+    "INSERT INTO books (id, title, title_key, author, category, created_at) VALUES ('bok_repair', 'Libro reparado', 'libro reparado', 'Autora', 'Ficción', '2026-01-01T00:00:00Z')",
+  ).run();
+  db.prepare(
+    "INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at) VALUES ('lst_repair', 'bok_repair', 'usr_repair', 'Buen estado', 'Stuttgart', 'available', '', '2026-01-01T00:00:00Z')",
+  ).run();
+
+  migrate(db);
+  const row = db.prepare("SELECT search_key FROM listings WHERE id = 'lst_repair'").get() as {
+    search_key: string;
+  };
+  assert.match(row.search_key, /libro reparado/);
+});

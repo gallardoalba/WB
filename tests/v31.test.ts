@@ -93,3 +93,26 @@ test("los avisos de cambio de clave llegan a las contrapartes del intercambio", 
   assert.deepEqual(repo.listConversationPeers("usr_ana"), ["usr_lucia"]);
   assert.deepEqual(repo.listConversationPeers("usr_admin"), []);
 });
+
+test("una cuenta solo v2 no permite inscribir una clave v1 sin contraseña", async () => {
+  const user = repo.createUser({
+    name: "Solo v2",
+    email: "solo-v2@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Stuttgart",
+  });
+  dbModule.getDb()
+    .prepare(
+      `INSERT INTO device_keys
+         (user_id, device_id, identity_key, signing_key, bundle_signature, created_at, updated_at)
+       VALUES (?, 'dev_solo_v2', 'id', 'sig', 'bundle', ?, ?)`,
+    )
+    .run(user.id, new Date().toISOString(), new Date().toISOString());
+  await assert.rejects(
+    () => repo.changePublicKey(user.id, jwk("z")),
+    (error: unknown) =>
+      error instanceof Error &&
+      "status" in error &&
+      (error as { status: number }).status === 428,
+  );
+});

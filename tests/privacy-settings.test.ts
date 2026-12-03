@@ -175,13 +175,9 @@ test("una lista anónima no publica quién la firma", () => {
     showOwner: false,
   });
 
-  // Sin sesión no se recibe el nombre ni el id; con sesión se sigue viendo,
-  // que es lo que ya hacía la página.
+  // Sin firma, el nombre y el id solo los ve la propia persona.
   assert.deepEqual(repo.getReadingList(list.id, null)?.owner, { id: "", name: "" });
-  assert.deepEqual(repo.getReadingList(list.id, "usr_diego")?.owner, {
-    id: "usr_ana",
-    name: "Ana Martínez",
-  });
+  assert.deepEqual(repo.getReadingList(list.id, "usr_diego")?.owner, { id: "", name: "" });
   assert.deepEqual(repo.getReadingList(list.id, "usr_ana")?.owner, {
     id: "usr_ana",
     name: "Ana Martínez",

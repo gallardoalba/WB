@@ -11,7 +11,7 @@ import { chmodSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { encryptBackup } from "./backup-crypto";
+import { encryptBackup, validateBackupKey } from "./backup-crypto";
 
 /**
  * En producción no se genera una copia en claro: una ejecución manual sin el
@@ -27,6 +27,7 @@ export function assertBackupKeyConfigured(env = process.env): void {
 
 async function main() {
   assertBackupKeyConfigured();
+  if (process.env.WANDERBIBLIOTHEK_BACKUP_KEY) validateBackupKey();
   const source = process.env.WANDERBIBLIOTHEK_DB ?? path.join(process.cwd(), ".data", "wanderbibliothek.db");
   const targetDir =
     process.env.WANDERBIBLIOTHEK_BACKUP_DIR ?? path.join(process.cwd(), ".data", "backups");
@@ -77,8 +78,19 @@ async function main() {
   let finalFile = target;
   if (process.env.WANDERBIBLIOTHEK_BACKUP_KEY) {
     finalFile = `${target}.enc`;
-    encryptBackup(target, finalFile);
-    unlinkSync(target);
+    try {
+      encryptBackup(target, finalFile);
+      unlinkSync(target);
+    } catch (error) {
+      // Si el cifrado falla, el .db plano no puede quedarse en el directorio
+      // de copias: contiene correos, hashes y mensajes.
+      try {
+        unlinkSync(target);
+      } catch {
+        // Nada que limpiar.
+      }
+      throw error;
+    }
     console.log(`Copia cifrada en ${finalFile}`);
   }
 

@@ -1,10 +1,10 @@
 import { json, readJson } from "@/lib/api";
 import { ApiError } from "@/lib/errors";
-import { verifyPassword } from "@/lib/password";
 import {
   generateRecoveryCodes,
   getTotpState,
   getUserWithPassword,
+  verifyPasswordWithLockout,
   verifySecondFactor,
 } from "@/lib/repo";
 import { route } from "@/lib/route";
@@ -23,7 +23,7 @@ export const POST = route(
     const input = totpRecoverySchema.parse(await readJson(request));
 
     const account = getUserWithPassword(user.email);
-    if (!account || !(await verifyPassword(input.password, account.passwordHash))) {
+    if (!account || !(await verifyPasswordWithLockout(user.id, account.passwordHash, input.password))) {
       throw new ApiError(401, "La contraseña no es correcta.");
     }
     if (!getTotpState(user.id).enabled) {

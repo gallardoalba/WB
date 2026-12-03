@@ -50,7 +50,7 @@ npm run dev        # http://localhost:3000
 
 The SQLite database is created automatically on first startup. In development mode, it is populated with demo data.
 
-For production deployments, you need at least `NEXT_PUBLIC_SITE_URL` over HTTPS, `APP_ENCRYPTION_KEY`, `WANDERBIBLIOTHEK_BACKUP_KEY` and an email provider (`BREVO_API_KEY` + `MAIL_FROM`, or `MAIL_WEBHOOK_URL` for anything else). Production refuses to start if a mandatory key is missing. The full guide is in [`deploy/README.md`](deploy/README.md).
+For production deployments, you need at least `NEXT_PUBLIC_SITE_URL` over HTTPS, `APP_ENCRYPTION_KEY`, `WANDERBIBLIOTHEK_BACKUP_KEY`, `MAINTENANCE_TOKEN` and an email provider (`BREVO_API_KEY` + `MAIL_FROM`, or `MAIL_WEBHOOK_URL` for anything else). Production refuses to start if a mandatory key is missing. The full guide is in [`deploy/README.md`](deploy/README.md).
 
 Create an admin account using `ADMIN_EMAIL` and `ADMIN_PASSWORD`, or run `npm run admin:create`.
 

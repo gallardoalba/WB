@@ -2458,6 +2458,33 @@ function migrateToV77(db: Db) {
   db.pragma("user_version = 77");
 }
 
+/**
+ * v78: idempotencia de mensajes.
+ *
+ * El cliente puede mandar un `clientMessageId`; si el envío se reintenta tras
+ * un timeout, el servidor devuelve el mensaje ya guardado en vez de duplicarlo.
+ * El índice es parcial para no afectar a los clientes antiguos, que no lo envían.
+ */
+function migrateToV78(db: Db) {
+  for (const table of ["messages", "dm_messages"]) {
+    const columns = (db.pragma(`table_info(${table})`) as { name: string }[]).map(
+      (column) => column.name,
+    );
+    if (!columns.includes("client_message_id")) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN client_message_id TEXT`);
+    }
+  }
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS messages_sender_client_id
+      ON messages(sender_id, client_message_id)
+      WHERE client_message_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS dm_messages_sender_client_id
+      ON dm_messages(sender_id, client_message_id)
+      WHERE client_message_id IS NOT NULL;
+  `);
+  db.pragma("user_version = 78");
+}
+
 export function migrate(db: Db) {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
@@ -2483,7 +2510,16 @@ export function migrate(db: Db) {
         "Restaura una copia anterior o vuelve a desplegar la imagen que migró la base.",
     );
   }
-  if (version === SCHEMA_VERSION) return;
+  if (version === SCHEMA_VERSION) {
+    // Una base que ya está en la versión actual puede tener filas restauradas o
+    // escritas sin `search_key` (intervención manual, backup, corte a mitad del
+    // backfill). Se repara de forma barata sin repetir la escalera.
+    const missing = db
+      .prepare("SELECT 1 FROM listings WHERE search_key = '' LIMIT 1")
+      .get();
+    if (missing) backfillSearchKeys(db);
+    return;
+  }
 
   renameLegacyCityColumns(db);
 
@@ -2614,6 +2650,7 @@ export function migrate(db: Db) {
   if (userVersion(db) < 75) db.transaction(() => migrateToV75(db))();
   if (userVersion(db) < 76) db.transaction(() => migrateToV76(db))();
   if (userVersion(db) < 77) db.transaction(() => migrateToV77(db))();
+  if (userVersion(db) < 78) db.transaction(() => migrateToV78(db))();
 
   backfillSearchKeys(db);
 }

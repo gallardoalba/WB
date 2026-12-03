@@ -2,11 +2,12 @@ import { cookies } from "next/headers";
 import { json, readJson } from "@/lib/api";
 import { createSession, destroyUserSessions, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 import { ApiError } from "@/lib/errors";
-import { hashPassword, verifyPassword } from "@/lib/password";
+import { hashPassword } from "@/lib/password";
 import {
   changePassword,
   getTotpState,
   getUserWithPassword,
+  verifyPasswordWithLockout,
   verifySecondFactor,
 } from "@/lib/repo";
 import { passwordChangeSchema } from "@/lib/validation";
@@ -19,7 +20,7 @@ export const PATCH = route(
       await readJson(request),
     );
     const account = getUserWithPassword(user.email);
-    if (!account || !(await verifyPassword(currentPassword, account.passwordHash))) {
+    if (!account || !(await verifyPasswordWithLockout(user.id, account.passwordHash, currentPassword))) {
       throw new ApiError(401, "La contraseña actual no es correcta.");
     }
     // Cambiar la contraseña deja fuera a la víctima y conserva la sesión del

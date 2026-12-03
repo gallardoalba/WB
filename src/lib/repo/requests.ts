@@ -824,6 +824,45 @@ export function requestMessageStamp(
   return { count: row.count, lastId: row.last_id };
 }
 
+function messageViewById(messageId: string, viewerId: string): MessageView {
+  const row = getDb()
+    .prepare(
+      `SELECT m.id, m.body, m.ciphertext, m.iv, m.key_id, m.encrypted, m.created_at,
+              m.sender_device_id, u.id AS sender_id, u.name AS sender_name
+         FROM messages m JOIN users u ON u.id = m.sender_id
+        WHERE m.id = ?`,
+    )
+    .get(messageId) as
+    | {
+        id: string;
+        body: string;
+        ciphertext: string | null;
+        iv: string | null;
+        key_id: string | null;
+        encrypted: number;
+        created_at: string;
+        sender_device_id: string | null;
+        sender_id: string;
+        sender_name: string;
+      }
+    | undefined;
+  if (!row) throw new ApiError(404, "El mensaje no existe.");
+  const envelopes = messageEnvelopesFor("message_envelopes", [row.id]);
+  return {
+    id: row.id,
+    body: row.encrypted ? "" : row.body,
+    ciphertext: row.ciphertext,
+    iv: row.iv,
+    keyId: row.key_id,
+    senderDeviceId: row.sender_device_id,
+    envelopes: envelopes.get(row.id) ?? [],
+    encrypted: Boolean(row.encrypted),
+    createdAt: row.created_at,
+    sender: { id: row.sender_id, name: row.sender_name },
+    isMine: row.sender_id === viewerId,
+  };
+}
+
 export function listMessages(
   requestId: string,
   userId: string,
@@ -932,12 +971,20 @@ function storeMessage(input: {
   senderDeviceId: string | null;
   envelopes: MessageEnvelopeView[];
   v2: V2MessageInput | null;
+  clientMessageId?: string;
 }): MessageView {
   const db = getDb();
   const id = `msg_${randomUUID()}`;
   const now = nowIso();
   const user = getUserById(input.userId);
   if (!user) throw new ApiError(401, "Necesitas iniciar sesión.");
+
+  if (input.clientMessageId) {
+    const existing = db
+      .prepare("SELECT id FROM messages WHERE sender_id = ? AND client_message_id = ?")
+      .get(input.userId, input.clientMessageId) as { id: string } | undefined;
+    if (existing) return messageViewById(existing.id, input.userId);
+  }
 
   db.transaction(() => {
     // La comprobación que vale es esta, dentro de la transacción: la de fuera
@@ -966,8 +1013,8 @@ function storeMessage(input: {
     });
     db.prepare(
       `INSERT INTO messages
-         (id, request_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, request_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id, client_message_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       input.requestId,
@@ -979,6 +1026,7 @@ function storeMessage(input: {
       input.ciphertext || input.envelopes.length > 0 || input.v2 ? 1 : 0,
       now,
       input.senderDeviceId,
+      input.clientMessageId ?? null,
     );
     // Un sobre por cada clave activa del destinatario. El mensaje no guarda el
     // texto: cada aparato abre el suyo con su clave privada.
@@ -1071,6 +1119,7 @@ export function addEncryptedMessage(
   requestId: string,
   userId: string,
   input: {
+    clientMessageId?: string;
     keyId?: string;
     ciphertext?: string;
     iv?: string;
@@ -1115,6 +1164,7 @@ export function addEncryptedMessage(
     senderDeviceId: input.v2?.senderDeviceId ?? null,
     envelopes,
     v2: input.v2 ?? null,
+    clientMessageId: input.clientMessageId,
   });
 }
 

@@ -3,8 +3,13 @@ import { cookies } from "next/headers";
 import { json, readJson } from "@/lib/api";
 import { SESSION_COOKIE } from "@/lib/auth";
 import { ApiError } from "@/lib/errors";
-import { verifyPassword } from "@/lib/password";
-import { deleteAccount, getTotpState, getUserWithPassword, verifySecondFactor } from "@/lib/repo";
+import {
+  deleteAccount,
+  getTotpState,
+  getUserWithPassword,
+  verifyPasswordWithLockout,
+  verifySecondFactor,
+} from "@/lib/repo";
 import { createKeySnapshot } from "@/lib/transparency";
 import { deleteAccountSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
@@ -14,7 +19,7 @@ export const POST = route(
   async ({ request, user }) => {
     const { password, code } = deleteAccountSchema.parse(await readJson(request));
     const account = getUserWithPassword(user.email);
-    if (!account || !(await verifyPassword(password, account.passwordHash))) {
+    if (!account || !(await verifyPasswordWithLockout(user.id, account.passwordHash, password))) {
       throw new ApiError(401, "La contraseña no es correcta.");
     }
     // El borrado es irreversible: con 2FA activo no basta una sesión robada y

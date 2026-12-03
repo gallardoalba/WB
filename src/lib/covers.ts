@@ -33,6 +33,15 @@ export const MIN_UPLOADED_COVER_BYTES = 1_000;
 /** Mínimo de una cabecera JPEG válida después de retirar los metadatos. */
 const MIN_STORED_BYTES = 4;
 const sanitizedCovers = new Set<string>();
+const MAX_SANITIZED_CACHE = 2_000;
+
+function rememberSanitized(file: string): void {
+  if (sanitizedCovers.size >= MAX_SANITIZED_CACHE) {
+    const oldest = sanitizedCovers.values().next().value;
+    if (oldest) sanitizedCovers.delete(oldest);
+  }
+  sanitizedCovers.add(file);
+}
 
 /** Carpeta de portadas: junto a la base de datos (volumen persistente). */
 export function coverCacheDir(): string {
@@ -162,7 +171,7 @@ export function sanitizeUploadedCover(bookId: string): boolean {
     writeCoverAtomically(file, sanitized);
   }
 
-  sanitizedCovers.add(file);
+  rememberSanitized(file);
   return true;
 }
 
@@ -209,7 +218,7 @@ export function saveUploadedCover(bookId: string, data: Buffer): Cover | null {
   if (sanitized.byteLength < MIN_STORED_BYTES || sanitized.byteLength > MAX_BYTES) return null;
   mkdirSync(coverCacheDir(), { recursive: true, mode: 0o700 });
   writeCoverAtomically(file, sanitized);
-  sanitizedCovers.add(file);
+  rememberSanitized(file);
   return { data: sanitized, contentType };
 }
 

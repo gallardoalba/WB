@@ -38,7 +38,8 @@ export function getReaderJourney(userId: string): ReaderJourney {
   // Kilómetros y ciudades: solo de intercambios cerrados (libros que viajaron).
   const swaps = db
     .prepare(
-      `SELECT own.city AS owner_city, req.city AS requester_city
+      `SELECT CASE WHEN own.city_precision = 'hidden' THEN '' ELSE own.city END AS owner_city,
+              CASE WHEN req.city_precision = 'hidden' THEN '' ELSE req.city END AS requester_city
        FROM requests r
        JOIN users own ON own.id = r.owner_id
        JOIN users req ON req.id = r.requester_id
@@ -52,8 +53,9 @@ export function getReaderJourney(userId: string): ReaderJourney {
   let km = 0;
   const cities = new Set<string>();
   for (const swap of swaps) {
-    cities.add(swap.owner_city);
-    cities.add(swap.requester_city);
+    if (swap.owner_city) cities.add(swap.owner_city);
+    if (swap.requester_city) cities.add(swap.requester_city);
+    if (!swap.owner_city || !swap.requester_city) continue;
     const row = kmFor.get(swap.owner_city, swap.requester_city) as { km: number } | undefined;
     if (row) km += row.km;
   }

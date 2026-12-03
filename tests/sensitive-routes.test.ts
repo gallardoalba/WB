@@ -96,3 +96,16 @@ test("la ficha compartida se autoriza por created_by, no por publicar un ISBN", 
   assert.match(code, /SELECT created_by FROM books/);
   assert.match(code, /created_by === userId/);
 });
+
+test("la prueba de dispositivo no es un directorio abierto", () => {
+  const code = source("src/app/api/users/[userId]/devices/[deviceId]/proof/route.ts");
+  assert.match(code, /canExchangeKeys/);
+  assert.match(code, /params\.userId !== user\.id/);
+});
+
+test("los DMs exigen correo verificado y los avisos de seguridad incluyen DMs", () => {
+  const direct = source("src/lib/repo/direct.ts");
+  assert.match(direct, /assertVerified\(viewerId\)/);
+  const users = source("src/lib/repo/users.ts");
+  assert.match(users, /dm_threads/);
+});

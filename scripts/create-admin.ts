@@ -8,6 +8,7 @@
 import { hashPasswordSync } from "../src/lib/password";
 import { getDb } from "../src/lib/db";
 import { randomUUID } from "node:crypto";
+import { maskEmail } from "./privacy";
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--moderator");
 const [rawEmail, rawPassword] = args;
@@ -42,7 +43,7 @@ if (existing) {
       WHERE id = ?`,
   ).run(moderator ? 0 : 1, moderator ? 1 : 0, hashPasswordSync(password), existing.id);
   console.log(
-    `Cuenta ${email} ascendida a ${moderator ? "moderación" : "administración"} y contraseña actualizada.`,
+    `Cuenta ${maskEmail(email)} ascendida a ${moderator ? "moderación" : "administración"} y contraseña actualizada.`,
   );
 } else {
   const now = (

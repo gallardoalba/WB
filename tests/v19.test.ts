@@ -22,7 +22,8 @@ test("las listas públicas se pueden descubrir y las privadas de cuentas suspend
   const found = page.lists.find((entry) => entry.id === list.id);
   assert.ok(found);
   assert.equal(found!.items, 1);
-  assert.equal(found!.owner.name, "Clara Montes");
+  // La lista no se firmó: el nombre solo lo ve su dueña.
+  assert.equal(found!.owner.name, "");
 
   const filtered = repo.listPublicReadingLists({ viewerId: null, q: "trimestre" });
   assert.ok(filtered.lists.some((entry) => entry.id === list.id));

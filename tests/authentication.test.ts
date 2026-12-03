@@ -219,3 +219,23 @@ test("cambiar la contraseña invalida la anterior", async () => {
     "la contraseña anterior deja de valer",
   );
 });
+
+test("la reautenticación aplica el mismo bloqueo que el login", async () => {
+  const hash = await password.hashPassword(CORRECTA);
+  const user = repo.createUser({
+    name: "Reautenticación",
+    email: "reauth@wanderbibliothek.test",
+    passwordHash: hash,
+    city: "Stuttgart",
+  });
+  for (let intento = 0; intento < 6; intento += 1) {
+    assert.equal(await repo.verifyPasswordWithLockout(user.id, hash, INCORRECTA), false);
+  }
+  await assert.rejects(
+    () => repo.verifyPasswordWithLockout(user.id, hash, CORRECTA),
+    (error: unknown) =>
+      error instanceof Error &&
+      "status" in error &&
+      (error as { status: number }).status === 429,
+  );
+});

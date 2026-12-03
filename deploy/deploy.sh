@@ -62,6 +62,7 @@ PROJECT_ROOT="${PROJECT_ROOT:-/srv/wanderbibliothek}"
 RELEASES_DIR="${RELEASES_DIR:-$PROJECT_ROOT/releases}"
 CURRENT_LINK="${CURRENT_LINK:-$PROJECT_ROOT/current}"
 SERVICE="${SERVICE:-wanderbibliothek}"
+APP_USER="${APP_USER:-wanderbibliothek}"
 NGINX_SITE="${NGINX_SITE:-/etc/nginx/sites-available/wanderbibliothek}"
 BACKUP_SERVICE="${BACKUP_SERVICE:-wanderbibliothek-backup.service}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3000/api/health}"
@@ -257,6 +258,18 @@ if [ "$DRY_RUN" -eq 1 ]; then
 else
   DEPLOYED_COMMIT="$(git -C "$RELEASE_DIR" rev-parse --short HEAD)"
   ok "clonado en $(basename "$RELEASE_DIR") (${DEPLOYED_COMMIT})"
+  # El código se instala y compila como el usuario del servicio: un postinstall
+  # comprometido no debe poder leer /etc/wanderbibliothek/env como root.
+  if id "$APP_USER" >/dev/null 2>&1; then
+    chown -R "$APP_USER:$APP_USER" "$RELEASE_DIR"
+  else
+    warn "no existe el usuario $APP_USER: se compila como root (crea el usuario para evitarlo)"
+  fi
+fi
+
+AS_APP=()
+if [ "$(id -u)" -eq 0 ] && id "$APP_USER" >/dev/null 2>&1; then
+  AS_APP=(sudo -u "$APP_USER")
 fi
 
 # ── Paso 4: copia de la base ───────────────────────────────────────────────
@@ -281,20 +294,20 @@ step "Instalar dependencias y compilar"
 # bundle. Ver `cargar_publicas`.
 cargar_publicas
 if [ "$DRY_RUN" -eq 1 ]; then
-  run "$NPM_BIN" --prefix "$RELEASE_DIR" ci
-  run "$NPM_BIN" --prefix "$RELEASE_DIR" run build
-  run "$NPM_BIN" --prefix "$RELEASE_DIR" prune --omit=dev
+  run "${AS_APP[@]}" "$NPM_BIN" --prefix "$RELEASE_DIR" ci
+  run "${AS_APP[@]}" "$NPM_BIN" --prefix "$RELEASE_DIR" run build
+  run "${AS_APP[@]}" "$NPM_BIN" --prefix "$RELEASE_DIR" prune --omit=dev
 else
   # El build necesita TypeScript, Tailwind y los tipos: se instala todo y
   # después se recortan las dependencias de desarrollo.
-  if "$NPM_BIN" --prefix "$RELEASE_DIR" ci >/tmp/wanderbibliothek-npm-ci.log 2>&1; then
+  if "${AS_APP[@]}" "$NPM_BIN" --prefix "$RELEASE_DIR" ci >/tmp/wanderbibliothek-npm-ci.log 2>&1; then
     ok "dependencias instaladas"
   else
     tail -20 /tmp/wanderbibliothek-npm-ci.log >&2
     fail "falló npm ci"
     exit 1
   fi
-  if "$NPM_BIN" --prefix "$RELEASE_DIR" run build >/tmp/wanderbibliothek-build.log 2>&1; then
+  if "${AS_APP[@]}" "$NPM_BIN" --prefix "$RELEASE_DIR" run build >/tmp/wanderbibliothek-build.log 2>&1; then
     ok "build terminado"
     # Identidad de lo desplegado: `/api/version` y el pie de página la publican
     # para que se pueda contrastar con el repositorio. Se escribe después del
@@ -307,7 +320,7 @@ else
     fail "falló el build (detalle en /tmp/wanderbibliothek-build.log)"
     exit 1
   fi
-  if "$NPM_BIN" --prefix "$RELEASE_DIR" prune --omit=dev >/dev/null 2>&1; then
+  if "${AS_APP[@]}" "$NPM_BIN" --prefix "$RELEASE_DIR" prune --omit=dev >/dev/null 2>&1; then
     ok "dependencias de desarrollo retiradas"
   else
     warn "no se pudieron retirar las devDependencies (no es bloqueante)"
@@ -319,9 +332,9 @@ else
   # usuario del servicio; sin esto cada visita recompone la imagen en CPU.
   # De paso se tira la caché de compilación (`turbopack`, ~80 MB por release),
   # que en producción no se usa.
-  if id -u wanderbibliothek >/dev/null 2>&1; then
+  if id -u "$APP_USER" >/dev/null 2>&1; then
     rm -rf "$RELEASE_DIR/.next/cache/turbopack"
-    install -d -o wanderbibliothek -g wanderbibliothek -m 700 "$RELEASE_DIR/.next/cache"
+    install -d -o "$APP_USER" -g "$APP_USER" -m 700 "$RELEASE_DIR/.next/cache"
     ok "caché de Next podada y cedida al usuario del servicio"
   fi
 fi

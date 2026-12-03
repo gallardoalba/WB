@@ -175,7 +175,8 @@ export default async function Page({ params, searchParams }: PageProps) {
       ? listFollowEdges(profile.user.id, tab, viewer?.id ?? null)
       : [];
   const journey = getReaderJourney(profile.user.id);
-  const earned = journey.badges.filter((badge) => badge.earned);
+  const showJourney = profile.isMe || profile.showJourney;
+  const earned = showJourney ? journey.badges.filter((badge) => badge.earned) : [];
   const name = profile.user.name.split(" ")[0] ?? profile.user.name;
 
   return (
@@ -258,11 +259,11 @@ export default async function Page({ params, searchParams }: PageProps) {
           </div>
           <div>
             <dt>{t("Kilómetros recorridos")}</dt>
-            <dd>{formatNumber(journey.km, locale)} km</dd>
+            <dd>{showJourney ? `${formatNumber(journey.km, locale)} km` : "—"}</dd>
           </div>
           <div>
             <dt>{t("Ciudades")}</dt>
-            <dd>{journey.cities}</dd>
+            <dd>{showJourney ? journey.cities : "—"}</dd>
           </div>
         </dl>
         {/* Solo las conseguidas: las pendientes eran ruido y desvelaban

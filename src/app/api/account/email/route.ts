@@ -7,11 +7,11 @@ import {
 } from "@/lib/account-tokens";
 import { ApiError } from "@/lib/errors";
 import { processOutbox } from "@/lib/outbox";
-import { verifyPassword } from "@/lib/password";
 import {
   cancelEmailChange,
   getAccountEmail,
   getTotpState,
+  verifyPasswordWithLockout,
   getUserWithPassword,
   requestEmailChange,
   verifySecondFactor,
@@ -45,7 +45,7 @@ export const PATCH = route(
   { body: emailChangeSchema, limit: { bucket: "account:email", limit: 5, windowMs: 60 * 60 * 1000 } },
   async ({ user, body }) => {
     const account = getUserWithPassword(user.email);
-    if (!account || !(await verifyPassword(body.password, account.passwordHash))) {
+    if (!account || !(await verifyPasswordWithLockout(user.id, account.passwordHash, body.password))) {
       throw new ApiError(401, "La contraseña no es correcta.");
     }
 

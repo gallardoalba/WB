@@ -58,11 +58,11 @@ test("en producción faltan el correo, la URL y las dos claves", () => {
   assert.deepEqual(keys(issues, "error").sort(), [
     "APP_ENCRYPTION_KEY",
     "MAIL_WEBHOOK_URL",
+    "MAINTENANCE_TOKEN",
     "NEXT_PUBLIC_SITE_URL",
     "WANDERBIBLIOTHEK_BACKUP_KEY",
   ]);
   // El resto son avisos: la app arranca, pero el operador debe saberlo.
-  assert.ok(keys(issues, "warn").includes("MAINTENANCE_TOKEN"));
   assert.ok(keys(issues, "warn").includes("TRUST_PROXY"));
   assert.ok(keys(issues, "warn").includes("WANDERBIBLIOTHEK_DB"));
   // Que la copia no salga del servidor sí es un aviso: la copia existe y está
@@ -210,7 +210,7 @@ test("faltan los datos del responsable: aviso, no bloqueo", () => {
 });
 
 test("los avisos no bloquean el arranque y los errores sí", () => {
-  const warningsOnly = complete({ MAINTENANCE_TOKEN: "", TRUST_PROXY: "", WANDERBIBLIOTHEK_DB: "" });
+  const warningsOnly = complete({ TRUST_PROXY: "", WANDERBIBLIOTHEK_DB: "" });
 
   assert.deepEqual(
     assertEnv(warningsOnly, () => {}).filter((issue) => issue.severity === "error"),
@@ -221,6 +221,14 @@ test("los avisos no bloquean el arranque y los errores sí", () => {
     () => assertEnv({ NODE_ENV: "production" }, () => {}),
     /Entorno de producción incompleto/,
   );
+});
+
+test("sembrar la demo en producción es un error, no un aviso", () => {
+  const issue = checkEnv(complete({ SEED_DEMO: "1" })).find(
+    (item) => item.key === "SEED_DEMO",
+  );
+  assert.equal(issue?.severity, "error");
+  assert.match(issue!.message, /contraseña conocida/);
 });
 
 test("la comprobación se puede saltar a propósito", () => {

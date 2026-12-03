@@ -492,7 +492,7 @@ protocol change, not a hardening pass. What the implementation does reduce:
    instead of a `caller:target` key in the `throttle` table (§9.1).
 6. Notifications that identify another person keep their text in the in-app
    inbox, but the email and push copies carry a generic text and an opaque
-   `/api/notifications/<id>/go` link that only the account owner can resolve
+   `/api/notifications/<id>/go` link whose destination is an internal page that still requires the session for any action
    (§9.1). `device_one_time_keys_used` still does not record who claimed a key.
 7. Sealed sender, batching and delay: still evaluated; each costs latency and
    abuse control. Removing the pair from the database requires the mailbox

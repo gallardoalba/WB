@@ -571,3 +571,27 @@ test("publicar un dispositivo con 2FA activo exige el código", async () => {
   assert.equal(result.change, "another");
   assert.ok(primero.deviceId);
 });
+
+test("reintentar con el mismo clientMessageId no duplica el mensaje", async () => {
+  const ana = cuenta("Ana Idempotente");
+  const bruno = cuenta("Bruno Idempotente");
+  const deAna = await dispositivo(ana, "dispositivo-idempotente-ana");
+  const deBruno = await dispositivo(bruno, "dispositivo-idempotente-bruno");
+  const hilo = intercambio(ana, bruno);
+  const input = {
+    clientMessageId: "idem-mensaje-1",
+    v2: {
+      senderDeviceId: deAna.deviceId,
+      envelopes: [sobre(deBruno.deviceId, "cuerpo-idempotente")],
+    },
+  };
+
+  const primero = repo.addEncryptedMessage(hilo, ana, input);
+  const segundo = repo.addEncryptedMessage(hilo, ana, input);
+  assert.equal(segundo.id, primero.id);
+  const guardados = repo
+    .listMessages(hilo, bruno)
+    .messages.filter((message) => message.id === primero.id);
+  assert.equal(guardados.length, 1);
+  assert.equal(guardados[0]?.senderDeviceId, deAna.deviceId);
+});

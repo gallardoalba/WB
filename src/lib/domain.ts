@@ -654,6 +654,8 @@ export type PublicProfile = {
   restricted: boolean;
   /** Fecha de registro, para mostrar la antigüedad de la cuenta. */
   memberSince: string;
+  /** Si la persona permite enseñar el recorrido agregado de sus ejemplares. */
+  showJourney: boolean;
 };
 
 export type ReadingListView = {

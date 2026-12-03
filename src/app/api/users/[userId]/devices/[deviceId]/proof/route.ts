@@ -1,7 +1,7 @@
 import { json } from "@/lib/api";
 import { ApiError } from "@/lib/errors";
 import { getDb } from "@/lib/db";
-import { getDevice } from "@/lib/repo";
+import { canExchangeKeys, getDevice } from "@/lib/repo";
 import { keyInclusion, latestKeySnapshot } from "@/lib/transparency";
 import { deviceIdSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
@@ -21,8 +21,13 @@ export const GET = route<undefined, "user", { userId: string; deviceId: string }
   // Descomprimir la instantánea y calcular la rama cuesta O(n) por petición y no
   // hace falta sesión: con cuota, igual que el resto de rutas del directorio.
   { limit: { bucket: "device:proof", limit: 120, windowMs: 60 * 60 * 1000 } },
-  ({ params }) => {
+  ({ user, params }) => {
     const deviceId = deviceIdSchema.parse(params.deviceId);
+    // La prueba lleva la línea del directorio (cuenta, claves y fechas). No es
+    // un directorio abierto: solo la propia cuenta o un par autorizado.
+    if (params.userId !== user.id && !canExchangeKeys(user.id, params.userId)) {
+      throw new ApiError(404, "Ese dispositivo no existe.");
+    }
     const device = getDevice(params.userId, deviceId);
     if (!device) {
       throw new ApiError(404, "Ese dispositivo no existe.");

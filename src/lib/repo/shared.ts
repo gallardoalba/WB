@@ -251,7 +251,7 @@ export function distanceParts(viewerId: string | null | undefined) {
 export function citiesInUse(limit = 200): string[] {
   const rows = getDb()
     .prepare(
-      `SELECT city FROM users WHERE is_suspended = 0 AND city <> ''
+      `SELECT city FROM users WHERE is_suspended = 0 AND city <> '' AND city_precision <> 'hidden'
         GROUP BY city ORDER BY city LIMIT ?`,
     )
     .all(limit) as { city: string }[];

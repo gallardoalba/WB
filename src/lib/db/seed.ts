@@ -133,10 +133,13 @@ desarrollo
  * una de administración— abiertas a cualquiera.
  */
 export function shouldSeedDemo(): boolean {
+  // Producción nunca siembra cuentas conocidas, ni siquiera con la bandera:
+  // `env-check` convierte esa combinación en error de arranque.
+  if (process.env.NODE_ENV === "production") return false;
   const flag = process.env.SEED_DEMO;
   if (flag === "1" || flag === "true") return true;
   if (flag === "0" || flag === "false") return false;
-  return process.env.NODE_ENV !== "production";
+  return true;
 }
 
 /** Primer administrador sin interfaz: `ADMIN_EMAIL` + `ADMIN_PASSWORD` (>= 12). */
@@ -165,7 +168,7 @@ export function ensureInitialAdmin(db: Db) {
     now,
     now,
   );
-  console.log("[db] administrador inicial creado para", email);
+  console.log("[db] administrador inicial creado.");
 }
 
 export function seed(db: Db) {

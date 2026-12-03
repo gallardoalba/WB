@@ -275,6 +275,13 @@ test("borrar la cuenta limpia clave, TOTP, alertas y correo pendiente", () => {
     0,
     "los códigos de recuperación no sobreviven a la baja",
   );
+  const listing = dbModule
+    .getDb()
+    .prepare("SELECT city, search_key, created_at FROM listings WHERE id = ?")
+    .get(libro.id) as { city: string; search_key: string; created_at: string };
+  assert.equal(listing.city, "", "la ciudad del ejemplar no sobrevive a la baja");
+  assert.equal(listing.search_key, "");
+  assert.equal(listing.created_at, "1970-01-01T00:00:00.000Z");
   assert.equal(
     (dbModule
       .getDb()
@@ -331,4 +338,47 @@ test("la solicitud no guarda el texto inicial en claro", () => {
     .prepare("SELECT message FROM requests WHERE id = ?")
     .get(created.id) as { message: string };
   assert.equal(row.message, "");
+});
+
+test("la exportación incluye sesiones, push y dispositivos y respeta la ciudad oculta", () => {
+  const user = repo.createUser({
+    name: "Exportación completa",
+    email: "exportacion-completa@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Stuttgart",
+  });
+  const otro = repo.createUser({
+    name: "Ciudad oculta",
+    email: "ciudad-oculta@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  const db = dbModule.getDb();
+  db.prepare("UPDATE users SET city_precision = 'hidden' WHERE id = ?").run(otro.id);
+  repo.setFollow(user.id, otro.id, true);
+  repo.setAvailabilityAlert(user.id, "Stuttgart", true);
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO sessions (id, user_id, created_at, expires_at, user_agent, last_seen_at)
+     VALUES ('ses_export', ?, ?, ?, 'prueba', ?)`,
+  ).run(user.id, now, now, now);
+  db.prepare(
+    `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, user_agent, created_at)
+     VALUES ('psh_export', ?, 'https://push.example/1', 'x', 'y', 'prueba', ?)`,
+  ).run(user.id, now);
+  db.prepare(
+    `INSERT INTO device_keys (user_id, device_id, identity_key, signing_key, bundle_signature, created_at, updated_at)
+     VALUES (?, 'dev_export', 'id', 'sig', 'bundle', ?, ?)`,
+  ).run(user.id, now, now);
+
+  const data = repo.exportAccountData(user.id) as {
+    sessions: unknown[];
+    pushSubscriptions: unknown[];
+    devices: unknown[];
+    following: { city: string }[];
+  };
+  assert.equal(data.sessions.length, 1);
+  assert.equal(data.pushSubscriptions.length, 1);
+  assert.equal(data.devices.length, 1);
+  assert.equal(data.following[0]?.city, "", "la ciudad oculta de un tercero no se filtra");
 });

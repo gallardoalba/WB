@@ -20,7 +20,7 @@ import { ApiError } from "../errors";
 import { getDb, type Db } from "../db";
 import { bundleMessage, oneTimeKeyMessage } from "../e2e-v2-format";
 import { verifyEd25519 } from "../ed25519";
-import { verifyPassword } from "../password";
+import { verifyPasswordWithLockout } from "./users";
 import { recordDeviceInDirectory } from "../transparency";
 
 /** Tope de claves de un solo uso por dispositivo: el máximo de libolm. */
@@ -420,7 +420,9 @@ async function assertPassword(
   const row = db
     .prepare("SELECT password_hash FROM users WHERE id = ?")
     .get(userId) as { password_hash: string } | undefined;
-  const valid = row ? await verifyPassword(password, row.password_hash) : false;
+  const valid = row
+    ? await verifyPasswordWithLockout(userId, row.password_hash, password)
+    : false;
   if (!valid) throw new ApiError(403, "La contraseña no es correcta.");
 }
 

@@ -5,6 +5,7 @@
  *   npm run admin:2fa-off -- admin@ejemplo.com
  */
 import { getDb } from "../src/lib/db";
+import { maskEmail } from "./privacy";
 
 const [, , rawEmail] = process.argv;
 const email = rawEmail?.trim().toLowerCase();
@@ -20,7 +21,7 @@ const row = db.prepare("SELECT id, name FROM users WHERE email = ?").get(email) 
   | undefined;
 
 if (!row) {
-  console.error(`No existe ninguna cuenta con ${email}.`);
+  console.error(`No existe ninguna cuenta con ${maskEmail(email)}.`);
   process.exit(1);
 }
 
@@ -32,6 +33,6 @@ const { changes } = db
 
 console.log(
   changes > 0
-    ? `Verificación en dos pasos desactivada para ${row.name} <${email}>.`
+    ? `Verificación en dos pasos desactivada para ${row.name} <${maskEmail(email)}>.`
     : "No había nada que desactivar.",
 );

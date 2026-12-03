@@ -118,11 +118,13 @@ export function AccountSettings({
   const [keys, setKeys] = useState<StoredKeys | null>(null);
   const [localKeyId, setLocalKeyId] = useState<string | null>(null);
   const [keyPassword, setKeyPassword] = useState("");
+  const [keyCode, setKeyCode] = useState("");
   const [keyBusy, setKeyBusy] = useState(false);
   const [v2Active, setV2Active] = useState(false);
   const [v2Orphan, setV2Orphan] = useState(false);
   const [v2Busy, setV2Busy] = useState(false);
   const [v2Password, setV2Password] = useState("");
+  const [v2Code, setV2Code] = useState("");
   const [v2NeedsPassword, setV2NeedsPassword] = useState(false);
   const [v2Msg, setV2Msg] = useState("");
   const [v2Error, setV2Error] = useState("");
@@ -291,7 +293,8 @@ export function AccountSettings({
   async function logout() {
     setPending(true);
     try {
-      await api("/api/auth/logout", { method: "POST" });
+      const { currentPushEndpoint } = await import("@/lib/push-client");
+      await api("/api/auth/logout", { method: "POST", body: { endpoint: await currentPushEndpoint() } });
       router.replace(localePath(locale, "/"));
       router.refresh();
     } finally {
@@ -340,6 +343,7 @@ export function AccountSettings({
       // Añadir la ranura a una cuenta que ya cifra pide la contraseña igual que
       // rotarla: si no, una sesión abierta bastaría para instalar otra clave.
       if ((keys?.keys?.length ?? 0) > 0) body.password = keyPassword;
+      if (totp?.enabled) body.code = keyCode;
       const saved = await api<StoredKeys>("/api/account/keys", {
         method: "PUT",
         body,
@@ -347,6 +351,7 @@ export function AccountSettings({
       setKeys(saved);
       setLocalKeyId(identity.keyId);
       setKeyPassword("");
+      setKeyCode("");
       setKeyMsg(t("Cifrado activado en este navegador."));
       router.refresh();
     } catch (caught) {
@@ -415,11 +420,12 @@ export function AccountSettings({
       // cero: publicar el mismo id no lo resucita y la clave privada antigua
       // ya no sirve para las sesiones nuevas.
       if (v2Orphan) await activated.forgetV2Device(user.id);
-      await activated.activateV2(user.id, v2Password || undefined);
+      await activated.activateV2(user.id, v2Password || undefined, v2Code || undefined);
       setV2Orphan(false);
       setV2Active(true);
       setV2NeedsPassword(false);
       setV2Password("");
+      setV2Code("");
       setV2Msg(t("Cifrado v2 activado en este navegador."));
       const fresh = await import("@/lib/e2e-v2-chat");
       setMyDeviceId(await fresh.deviceIdFor(user.id).catch(() => null));
@@ -1073,14 +1079,37 @@ export function AccountSettings({
           </ul>
 
           {keys !== null && !keyActive && !hasAnySlot && (
-            <button
-              className="secondary-button small"
-              type="button"
-              disabled={keyBusy}
-              onClick={() => void activateKey()}
-            >
-              {keyBusy ? t("Activando…") : t("Activar el cifrado en este navegador")}
-            </button>
+            totp?.enabled ? (
+              <form onSubmit={(event) => { event.preventDefault(); void activateKey(); }}>
+                <label htmlFor="key-code">
+                  {t("Código de verificación o de recuperación")}
+                  <input
+                    id="key-code"
+                    type="text"
+                    autoComplete="one-time-code"
+                    value={keyCode}
+                    onChange={(event) => setKeyCode(event.target.value)}
+                    required
+                  />
+                </label>
+                <button
+                  className="secondary-button small"
+                  type="submit"
+                  disabled={keyBusy || !keyCode}
+                >
+                  {keyBusy ? t("Activando…") : t("Activar el cifrado en este navegador")}
+                </button>
+              </form>
+            ) : (
+              <button
+                className="secondary-button small"
+                type="button"
+                disabled={keyBusy}
+                onClick={() => void activateKey()}
+              >
+                {keyBusy ? t("Activando…") : t("Activar el cifrado en este navegador")}
+              </button>
+            )
           )}
 
           {keys !== null && !keyActive && hasAnySlot && (
@@ -1099,6 +1128,19 @@ export function AccountSettings({
                   required
                 />
               </label>
+              {totp?.enabled && (
+                <label htmlFor="key-code-existing">
+                  {t("Código de verificación o de recuperación")}
+                  <input
+                    id="key-code-existing"
+                    type="text"
+                    autoComplete="one-time-code"
+                    value={keyCode}
+                    onChange={(event) => setKeyCode(event.target.value)}
+                    required
+                  />
+                </label>
+              )}
               <p className="form-hint">
                 {keys.keyId
                   ? t(
@@ -1111,7 +1153,7 @@ export function AccountSettings({
               <button
                 className="secondary-button small"
                 type="submit"
-                disabled={keyBusy || !keyPassword}
+                disabled={keyBusy || !keyPassword || (Boolean(totp?.enabled) && !keyCode)}
               >
                 {keyBusy ? t("Activando…") : t("Usar la clave de este navegador")}
               </button>
@@ -1192,10 +1234,27 @@ export function AccountSettings({
                     />
                   </label>
                 )}
+                {totp?.enabled && (
+                  <label htmlFor="v2-code">
+                    {t("Código de verificación o de recuperación")}
+                    <input
+                      id="v2-code"
+                      type="text"
+                      autoComplete="one-time-code"
+                      value={v2Code}
+                      onChange={(event) => setV2Code(event.target.value)}
+                      required
+                    />
+                  </label>
+                )}
                 <button
                   className="secondary-button small"
                   type="submit"
-                  disabled={v2Busy || (v2NeedsPassword && !v2Password)}
+                  disabled={
+                    v2Busy ||
+                    (v2NeedsPassword && !v2Password) ||
+                    (Boolean(totp?.enabled) && !v2Code)
+                  }
                 >
                   {v2Busy
                     ? t("Activando…")

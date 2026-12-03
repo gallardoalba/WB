@@ -40,6 +40,15 @@ ssh "$HOST" "sudo tar -C '$REMOTE' -cf - ." | tar -C "$DEST" -xf -
 # `-shm`/`-wal` huérfanos que el `tar` volvía a traer en cada pasada.
 rm -f "$DEST"/wanderbibliothek-*.db-shm "$DEST"/wanderbibliothek-*.db-wal
 
+# Copias antiguas sin cifrar: no se rotan con la regla de `.enc` y pueden
+# quedarse ahí para siempre. Mejor fallar y que el operador las trate.
+PLAIN=$(ls -1 "$DEST"/wanderbibliothek-*.db "$DEST"/covers-*.tar.gz 2>/dev/null || true)
+if [ -n "$PLAIN" ]; then
+  echo "Hay copias sin cifrar en $DEST; elimínalas o cítralas antes de continuar:" >&2
+  printf '%s\n' "$PLAIN" >&2
+  exit 1
+fi
+
 # Rotación local: se conservan las N más recientes.
 ls -1t "$DEST"/wanderbibliothek-*.db.enc 2>/dev/null \
   | tail -n +$((KEEP + 1)) \

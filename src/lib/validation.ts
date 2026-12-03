@@ -84,7 +84,7 @@ export const loginSchema = z.object({
     .toLowerCase()
     .max(254, "El correo es demasiado largo.")
     .refine((value) => z.email().safeParse(value).success, "Introduce un correo válido."),
-  password: z.string().min(1, "Escribe tu contraseña."),
+  password: z.string().min(1, "Escribe tu contraseña.").max(200, "La contraseña es demasiado larga."),
   // Segundo factor opcional: solo se pide cuando la cuenta lo tiene activo.
   // Vale el código de 6 dígitos de la aplicación o uno de los de recuperación
   // (diez caracteres con un guion en medio).
@@ -291,6 +291,14 @@ const envelopeFields = {
  */
 export const encryptedMessageSchema = z
   .object({
+    /** Idempotencia del cliente: un reintento devuelve el mensaje ya guardado. */
+    clientMessageId: z
+      .string()
+      .trim()
+      .min(8, "El identificador del mensaje es demasiado corto.")
+      .max(100, "El identificador del mensaje es demasiado largo.")
+      .regex(/^[A-Za-z0-9._-]+$/, "El identificador del mensaje no es válido.")
+      .optional(),
     keyId: envelopeFields.keyId.optional(),
     envelopes: z.array(z.object(envelopeFields)).min(1).max(4).optional(),
     ciphertext: envelopeFields.ciphertext.optional(),
@@ -466,6 +474,10 @@ export const deleteAccountSchema = z.object({
   password: z.string().min(1, "Escribe tu contraseña para confirmar."),
   // Con 2FA activo, borrar la cuenta exige también el segundo factor.
   code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
+});
+
+export const logoutSchema = z.object({
+  endpoint: z.string().url("El endpoint Push no es válido.").max(2_000).optional(),
 });
 
 export const accountExportSchema = z.object({

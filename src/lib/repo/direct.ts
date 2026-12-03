@@ -3,7 +3,7 @@ import { getDb } from "../db";
 import { ApiError } from "../errors";
 import type { DirectMessageView, DirectThreadView, MessageEnvelopeView } from "../domain";
 import { notify } from "./notifications";
-import { getUserById, listPublicKeyRecords, toPublicKeyEntries } from "./users";
+import { assertVerified, getUserById, listPublicKeyRecords, toPublicKeyEntries } from "./users";
 import {
   assertNoV1WhenV2,
   assertV1StillAllowed,
@@ -312,6 +312,7 @@ export function sendDirectMessage(
   viewerId: string,
   peerId: string,
   input: {
+    clientMessageId?: string;
     keyId?: string;
     ciphertext?: string;
     iv?: string;
@@ -319,6 +320,7 @@ export function sendDirectMessage(
     v2?: V2MessageInput;
   },
 ): DirectMessageView {
+  assertVerified(viewerId);
   if (!canDirectMessage(viewerId, peerId)) {
     throw new ApiError(403, "Solo puedes escribir a quien también te sigue o con quien has intercambiado un libro.");
   }
@@ -371,6 +373,15 @@ export function sendDirectMessage(
   const legacy = usesV1 && envelopes.length === 0;
 
   const db = getDb();
+  if (input.clientMessageId) {
+    const existing = db
+      .prepare("SELECT id, sender_id, ciphertext, iv, key_id, encrypted, created_at, sender_device_id FROM dm_messages WHERE sender_id = ? AND client_message_id = ?")
+      .get(viewerId, input.clientMessageId) as MessageRow | undefined;
+    if (existing) {
+      const envelopes = messageEnvelopesFor("dm_message_envelopes", [existing.id]);
+      return toMessageView(existing, viewerId, envelopes.get(existing.id) ?? []);
+    }
+  }
   const [user_a, user_b] = pair(viewerId, peerId);
   const now = nowIso();
   const thread = db.transaction(() => {
@@ -395,8 +406,8 @@ export function sendDirectMessage(
     const id = `dmm_${randomUUID()}`;
     db.prepare(
       `INSERT INTO dm_messages
-         (id, thread_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id)
-       VALUES (?, ?, ?, '', ?, ?, ?, 1, ?, ?)`,
+         (id, thread_id, sender_id, body, ciphertext, iv, key_id, encrypted, created_at, sender_device_id, client_message_id)
+       VALUES (?, ?, ?, '', ?, ?, ?, 1, ?, ?, ?)`,
     ).run(
       id,
       row.id,
@@ -407,6 +418,7 @@ export function sendDirectMessage(
       input.keyId ?? null,
       now,
       input.v2?.senderDeviceId ?? null,
+      input.clientMessageId ?? null,
     );
     const insertEnvelope = db.prepare(
       `INSERT INTO dm_message_envelopes (message_id, key_id, ciphertext, iv, protocol, type)
