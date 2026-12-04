@@ -3,9 +3,10 @@ Description=Wanderbibliothek (wanderbibliothek)
 Documentation=https://github.com/gallardoalba/WB/blob/main/deploy/README.md
 After=network-online.target
 Wants=network-online.target
-# Si el entorno está incompleto el proceso arranca y responde 500 (no muere),
-# así que estos límites solo cubren un fallo real de arranque (puerto ocupado,
-# base corrupta…). Sin ellos systemd reintentaría en bucle cada 3 s.
+# Si el entorno está incompleto, assertEnv() lanza en el arranque y el proceso
+# muere; estos límites evitan un bucle infinito de reintentos (puerto ocupado,
+# base corrupta, configuración incompleta…). Sin ellos systemd reintentaría
+# cada 3 s.
 StartLimitIntervalSec=300
 StartLimitBurst=10
 
