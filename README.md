@@ -2,37 +2,37 @@
 
 **Books travel, ideas connect people.**
 
-Wanderbibliothek is a community project with no commercial purpose: a space to share the books that have shaped us and give them new readers.
+Wanderbibliothek is a community project with no commercial purpose: a place to share the books that have shaped us and give them new readers. Nothing is sold, there is no advertising and no data is sold.
 
-Nothing is sold, and no one is rewarded for taking part.
+**Live instance:** [wanderbibliothek.org](https://wanderbibliothek.org) — the interface is available in German, Spanish and English.
 
 ## Why it exists
 
-Some books stay with us because of what they mean to us and the lasting mark they leave. Passing them on is a way of sharing what we have learned from them and of treating the library as a commons rather than a private collection.
+Some books stay with us because of what they mean and the mark they leave. Passing them on is a way of sharing what we learned from them and of treating the library as a commons rather than a private collection.
 
 Knowledge is not something each of us owns and keeps to ourselves, but a commons that grows through circulation. A book passed from hand to hand gives rise to new readings, conversations and disagreements. That is why this platform is about books that matter, not about stock.
 
 ## What you can do
 
-- **Share books.** List a book you'd like to pass on, including its condition and city. Entering an ISBN automatically retrieves bibliographic details from Open Library or the German National Library (DNB); the Austrian National Library is not currently queried, so Austrian-edition coverage depends on those catalogues. Covers are uploaded by users.
-- **Exchange books.** Every exchange follows a simple, mutual process: one reader requests a book, the owner accepts, and both confirm the handover. Neither side can complete an exchange on their own. Once it's done, both readers can leave each other feedback. The book that has changed hands remains in the platform's history, while the recipient's own copy is temporarily paused.
-- **No addresses, no shipping.** The platform never asks for postal addresses, postcodes or delivery details. Books are exchanged directly between readers.
-- **Private messages.** Every exchange comes with an end-to-end encrypted conversation. Readers who follow each other can also send private messages by default; each account can restrict direct messages to people it has already exchanged a book with.
-- **Lists and nearby readers.** Start public reading lists and browse a directory of readers by distance. Your home page shows what is happening around you.
-- **Self-hosted and lightweight.** The entire platform can run on a single small server using SQLite. Book catalogue and location lookups are handled server-side and cached locally, so the browser never connects directly to external services.
-- **Germany and Austria.** City search and validation cover both countries. Distance filters use a curated set of cities; other municipalities can still be selected, but do not have a precomputed distance. Austrian names that collide with German ones (Baden, Linz) carry `(AT)`. Cross-border exchanges are supported and arranged directly between readers; the platform does not handle shipping.
+- **Share books.** List a book with its condition and city. An ISBN fetches the bibliographic record from Open Library and the German National Library; covers are uploaded by readers.
+- **Exchange books.** One reader requests a book, the owner accepts, and both confirm the hand-over; neither side can close an exchange alone. After it is completed, both can rate each other. The copy that changed hands stays in the history and the receiver gets a copy of their own, paused until they activate it.
+- **No addresses, no shipping.** The platform never asks for postal addresses, postcodes or delivery details. Readers arrange the hand-over directly.
+- **Private messages.** Every exchange opens an end-to-end encrypted conversation. Mutual followers can message by default; each account can restrict messages to people it has already exchanged a book with.
+- **Lists and nearby readers.** Create public or private reading lists and browse the reader directory by distance. The community view gathers conversations, activity, readers and lists.
+- **Self-hosted and lightweight.** The whole platform runs on a single small server with SQLite. Catalogue and city lookups are made server-side and cached; the browser only contacts Cloudflare Turnstile when it is enabled and its push service after the reader opts in.
+- **Germany and Austria.** City search and distance filters cover both countries; other municipalities can be selected, but have no precomputed distance. Cross-border exchanges are arranged directly between readers.
 
 ## Principles
 
-**Reciprocity.** Nobody has to give something back. Anyone can request any book, and whoever has it is free to give it away or exchange it. Every contribution helps keep books in circulation and knowledge within reach of more people; there is no currency, no balance and no points.
+**Reciprocity.** Nobody has to give something back. Anyone can request any book, and whoever has it is free to give it away or exchange it. Every contribution helps keep books in circulation; there is no currency, no balance and no points.
 
 **Non-profit and no market.** The project charges nothing and shows no advertising. It does not sell data. There is no premium tier and no paid placement: everything the platform offers is available to every account.
 
-**Books as commons.** Once you have read a book, it can travel on to someone else. The platform handles handovers, not ownership: passing a copy on does not lose it, it puts it back into circulation.
+**Books as commons.** Once you have read a book, it can travel on to someone else. The platform handles hand-overs, not ownership: passing a copy on does not lose it, it puts it back into circulation.
 
-**Transparency.** The source code is open, the documentation is public and every release is published as a signed image with its commit. Each instance publishes the commit and image digest it runs, and snapshots of the public catalogue (signed when the operator configures `TRANSPARENCY_SIGNING_KEY`), so what happens can be checked rather than taken on trust.
+**Transparency.** The source code is open, the documentation is public and every release is published as a signed image with an SBOM and SLSA provenance. Each instance publishes the commit and image digest it runs, and snapshots of the public catalogue (signed when the operator configures `TRANSPARENCY_SIGNING_KEY`), so what happens can be checked rather than taken on trust.
 
-**Privacy.** Signing up asks for a name, a city and an email address; the password is stored only as a hash and the biography is optional. There is no third-party analytics and no tracking pixels: the project's own counters stay in the database and expire after 180 days. You can export your data as JSON or delete the account permanently.
+**Privacy.** Signing up asks for a name, a city, an email address and a password, which is stored only as a hash; the biography is optional. There is no third-party analytics and no tracking pixels: notifications and activity data stay in the database and are purged (read notifications after 90 days; notifications and activity events after 180). You can export your data as JSON or delete the account permanently.
 
 **Autonomy.** No dependence on a corporate platform or a payment provider. Anyone can run their own instance.
 
@@ -41,7 +41,7 @@ Knowledge is not something each of us owns and keeps to ourselves, but a commons
 Requires Node.js 24 or newer.
 
 ```bash
-git clone https://github.com/gallardoalba/WB.git
+git clone https://github.com/gallardoalba/WB.git wanderbibliothek
 cd wanderbibliothek
 
 npm install
@@ -52,33 +52,21 @@ The SQLite database is created automatically on first startup. In development mo
 
 For production deployments, you need at least `NEXT_PUBLIC_SITE_URL` over HTTPS, `APP_ENCRYPTION_KEY`, `WANDERBIBLIOTHEK_BACKUP_KEY`, `MAINTENANCE_TOKEN` and an email provider (`BREVO_API_KEY` + `MAIL_FROM`, or `MAIL_WEBHOOK_URL` for anything else). Production refuses to start if a mandatory key is missing. The full guide is in [`deploy/README.md`](deploy/README.md).
 
-Create an admin account using `ADMIN_EMAIL` and `ADMIN_PASSWORD`, or run `npm run admin:create`.
+Create an admin account with `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters, removed from the environment after the first start), or run `npm run admin:create`.
 
 ## Verifying a deployment
 
 An instance can show what it runs instead of asking for trust:
 
-- **`/api/version`** publishes the commit, image digest and build time, with links
-  to the exact source. If the deployment does not know them, the fields are `null`
-  rather than invented.
-- **Signed releases.** Every `v*` tag is built into a GHCR image pinned by digest,
-  with SLSA provenance and an SBOM, signed with cosign in keyless mode.
-  `deploy/verify-release.sh` checks the signature against this repository.
-- **Signed content.** With `TRANSPARENCY_SIGNING_KEY` configured, `/api/transparency` publishes daily Ed25519-signed snapshots
-  of the public catalogue (Merkle root + payload hash). Anyone can download the
-  exact NDJSON and recompute it with `npm run transparency:verify -- --url …`;
-  `--key-fingerprint` and `--pin` let an external witness fix the signing key and
-  the Merkle root between checks.
-  It contains only what is already public: never who owns a copy.
+- **`/api/version`** publishes the commit, image digest and build time, with links to the exact source. If the deployment does not know them, the fields are `null` rather than invented.
+- **Signed releases.** Every `v*` tag is built into a GHCR image pinned by digest, with an SBOM and SLSA provenance from `slsa-github-generator`, signed with cosign in keyless mode. `deploy/verify-release.sh` checks both signatures against this repository.
+- **Signed content.** With `TRANSPARENCY_SIGNING_KEY` configured, `/api/transparency` publishes daily Ed25519-signed snapshots of the public catalogue (Merkle root + payload hash). Anyone can download the exact NDJSON and recompute it with `npm run transparency:verify -- --url …`; `--key-fingerprint` and `--pin` let an external witness fix the signing key and the Merkle root between checks. It contains only what is already public: never who owns a copy.
 
-None of this proves by itself that the answering process is the signed image;
-without hardware attestation (TPM 2.0 or a confidential VM), tampering is
-**detectable**, not impossible. [`deploy/README.md`](deploy/README.md) explains
-what each layer covers and what is deliberately left out.
+None of this proves by itself that the answering process is the signed image; without hardware attestation (TPM 2.0 or a confidential VM), tampering is **detectable**, not impossible. [`deploy/README.md`](deploy/README.md) explains what each layer covers and what is deliberately left out.
 
 ## Documentation and contributing
 
-The documentation is available both in the application at `/techdoc` and in the repository.
+A summary is available in the application at `/techdoc`; the full reference is [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
 - [`DOCUMENTATION.md`](DOCUMENTATION.md) covers architecture, routes, the data model, security and operations.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) explains the local environment, the checks a change has to pass, and the commit, migration and translation conventions.
