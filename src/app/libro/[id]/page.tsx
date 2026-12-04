@@ -191,6 +191,7 @@ export default async function Page({ params }: PageProps) {
           ownerName={listing.owner.name}
           status={listing.status}
           isMine={listing.isMine}
+          canEdit={listing.isMine || Boolean(user?.isAdmin)}
           isFavorite={listing.isFavorite}
           isAuthenticated={Boolean(user)}
           myRequestStatus={listing.myRequestStatus}

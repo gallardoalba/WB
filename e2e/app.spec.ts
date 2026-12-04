@@ -307,6 +307,37 @@ test("el panel de administración abre con sus secciones", async ({ page }) => {
   }
 });
 
+test("la administración corrige la ficha de un ejemplar ajeno", async ({ page }) => {
+  await login(page, "admin@wanderbibliothek.test");
+  // `lst_4` es de Marcos: la administración no es la dueña del ejemplar.
+  await page.goto("/libro/lst_4");
+  await waitForHydration(page);
+
+  const edit = page.locator("details.edit-box");
+  await expect(edit).toBeVisible();
+  await edit.locator("summary").click();
+  await expect(edit.getByText("Portada del libro")).toBeVisible();
+
+  const titleInput = edit.locator('input[name="title"]');
+  const original = await titleInput.inputValue();
+  const corregido = `${original} (corregido)`;
+  try {
+    await titleInput.fill(corregido);
+    await edit.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.locator(".action-feedback")).toContainText("Publicación actualizada.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(corregido);
+  } finally {
+    // El título es de la obra y lo comparten todas las copias: se devuelve el
+    // seed a su estado para no alterar las pruebas que vienen después.
+    if (!(await edit.evaluate((element) => (element as HTMLDetailsElement).open))) {
+      await edit.locator("summary").click();
+    }
+    await edit.locator('input[name="title"]').fill(original);
+    await edit.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(original);
+  }
+});
+
 test("el panel de comunidad carga cada pestaña por separado", async ({ page }) => {  await page.goto("/");
   await waitForHydration(page);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
@@ -542,6 +573,9 @@ test("la portada del libro también abre la ficha", async ({ page }) => {
 test("las miniaturas sin portada no dejan imágenes rotas", async ({ page }) => {
   await loginAsDemo(page);
   await page.goto("/intercambios");
+  // La pestaña solo cambia de estado cuando el componente ya está hidratado:
+  // sin esta espera el clic se perdía y el historial seguía oculto.
+  await waitForHydration(page);
 
   // Los libros del seed no tienen imagen en los proveedores: el hueco se
   // resuelve con el icono, no con el icono de «imagen rota» del navegador.

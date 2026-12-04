@@ -120,6 +120,34 @@ test("solo el dueño edita la ficha de su ejemplar", () => {
   assert.equal(repo.getListing(listing.id, "usr_clara")?.condition, "Como nuevo");
 });
 
+test("la administración corrige la ficha y la portada de un ejemplar ajeno", () => {
+  const listing = ejemplar("usr_clara");
+
+  repo.editListing(
+    "usr_admin",
+    listing.id,
+    {
+      condition: "Como nuevo",
+      city: "Berlin",
+      notes: "Corregido por el equipo",
+      tags: [],
+      title: "Título corregido",
+      author: "Autoría corregida",
+      publisher: "Editorial corregida",
+    },
+    true,
+  );
+
+  const editado = repo.getListing(listing.id, "usr_admin");
+  assert.equal(editado?.condition, "Como nuevo");
+  assert.equal(editado?.title, "Título corregido");
+  assert.equal(editado?.author, "Autoría corregida");
+  assert.equal(editado?.publisher, "Editorial corregida");
+  // La portada comparte el mismo permiso que la ficha de la obra.
+  assert.equal(repo.canManageBookCover(listing.bookId, "usr_admin", true), true);
+  assert.equal(repo.canManageBookCover(listing.bookId, "usr_diego", false), false);
+});
+
 test("un ejemplar retirado o inexistente responde 404, no 403", () => {
   const error = errorDe(() => repo.setListingStatus("usr_clara", "lst_inexistente", "paused"));
   assert.equal(error.status, 404);
