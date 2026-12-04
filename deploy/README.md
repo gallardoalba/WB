@@ -949,6 +949,27 @@ Notes:
 
 ## Verifying a release and deploying a signed image
 
+An instance can show what it runs instead of asking for trust:
+
+- **`/api/version`** publishes the commit, image digest and build time, with
+  links to the exact source. If the deployment does not know them, the fields
+  are `null` rather than invented.
+- **Signed releases.** Every `v*` tag is built into a GHCR image pinned by
+  digest, with an SBOM and SLSA provenance from `slsa-github-generator`, signed
+  with cosign in keyless mode. `deploy/verify-release.sh` checks both signatures
+  against this repository.
+- **Signed content.** With `TRANSPARENCY_SIGNING_KEY` configured,
+  `/api/transparency` publishes daily Ed25519-signed snapshots of the public
+  catalogue (Merkle root + payload hash). Anyone can download the exact NDJSON
+  and recompute it with `npm run transparency:verify -- --url …`;
+  `--key-fingerprint` and `--pin` let an external witness fix the signing key and
+  the Merkle root between checks. It contains only what is already public: never
+  who owns a copy.
+
+None of this proves by itself that the answering process is the signed image;
+without hardware attestation (TPM 2.0 or a confidential VM), tampering is
+**detectable**, not impossible.
+
 The long procedures live in two focused documents:
 
 - [`docs/deploy-verification.md`](../docs/deploy-verification.md): what a
