@@ -4,12 +4,16 @@ name: Release
 #
 # Lo que sale de aquí es lo que hace comprobable el despliegue:
 #   - la imagen va a GHCR identificada por digest (no solo por etiqueta);
-#   - lleva provenance SLSA y un SBOM adjuntos, generados por el propio build;
+#   - la provenance SLSA la genera `slsa-github-generator`, de modo que
+#     `slsa-verifier` pueda comprobarla además de cosign;
 #   - cosign la firma en clave corta (keyless) con la identidad de este workflow;
 #   - la release adjunta el SBOM y las sumas para quien prefiera comparar a mano.
 #
 # Las acciones van fijadas por SHA, igual que en `ci.yml`: una etiqueta como
 # `@v4` es un puntero móvil. Dependabot (ecosistema `github-actions`) las mueve.
+# La única excepción es el workflow reutilizable de `slsa-github-generator`:
+# exige una etiqueta `@vX.Y.Z` (falla si se referencia por SHA) porque su
+# identidad de builder forma parte de la provenance que se verifica.
 
 on:
   push:
@@ -23,13 +27,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # crear la release y subir los adjuntos
+      contents: read
       packages: write # publicar la imagen en GHCR
-      id-token: write # firma keyless y attestations
-      attestations: write
+      id-token: write # firma keyless
+
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,7 +60,11 @@ jobs:
       # GHCR exige el nombre en minúsculas; `github.repository` conserva las
       # mayúsculas del repositorio.
       - name: Nombre de la imagen
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+        id: image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE=${image}" >> "$GITHUB_ENV"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
 
       - name: Fecha del build
         id: stamp
@@ -92,13 +103,6 @@ jobs:
           provenance: mode=max
           sbom: true
 
-      - name: Attestation de provenance (SLSA)
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ env.IMAGE }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
-
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
 
       - name: Firmar la imagen (keyless)
@@ -120,6 +124,45 @@ jobs:
           sha256sum sbom.cdx.json > SHA256SUMS
           printf '%s\n' "${{ steps.build.outputs.digest }}" > image-digest.txt
           printf '%s\n' "${{ env.IMAGE }}@${{ steps.build.outputs.digest }}" > image-reference.txt
+
+      # Los adjuntos se publican en la release solo después de que la
+      # provenance esté disponible (job `publish`).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: |
+            sbom.cdx.json
+            SHA256SUMS
+            image-digest.txt
+            image-reference.txt
+
+  # La provenance la emite el generador de SLSA, no `actions/attest-build-provenance`:
+  # este último usa un `buildType` que `slsa-verifier` todavía no interpreta.
+  provenance:
+    needs: [build]
+    permissions:
+      actions: read # detectar el entorno de GitHub Actions
+      id-token: write # firmar la provenance
+      packages: write # publicarla en GHCR
+    if: startsWith(github.ref, 'refs/tags/')
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@v2.1.0
+    with:
+      image: ${{ needs.build.outputs.image }}
+      digest: ${{ needs.build.outputs.digest }}
+      registry-username: ${{ github.actor }}
+    secrets:
+      registry-password: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    needs: [build, provenance]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # crear la release y subir los adjuntos
+
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-assets
 
       - name: Publicar la release con los adjuntos
         env:

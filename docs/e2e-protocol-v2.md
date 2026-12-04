@@ -4,7 +4,7 @@ Status: **implemented on both sides**, with the limits listed here and in §13.
 Protocol version `wanderbibliothek:v2`. v1
 ([`e2e-protocol.md`](./e2e-protocol.md)) stays in service until the operator sets
 `E2E_V1_SUNSET`; this document says in every section what exists and what does
-not. This revision corresponds to release **1.1.10** (4 December 2026).
+not. This revision corresponds to release **1.1.11** (4 December 2026).
 
 ## 0. Why v2 exists
 
@@ -676,6 +676,9 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.1.11** (4 December 2026): no wire-format change. The release workflow
+  emits container provenance with `slsa-github-generator`, so `slsa-verifier`
+  can validate the published image in addition to cosign.
 - **1.1.10** (4 December 2026): no wire-format change. The project page is
   rewritten in the three languages with more precise privacy, reciprocity and
   language claims. `/techdoc` becomes a short overview that points to
