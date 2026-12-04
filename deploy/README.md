@@ -32,7 +32,7 @@ sudo /srv/wanderbibliothek/current/deploy/deploy.sh
 
 | Mode | What it runs | Upgrade | Recommended use |
 |---|---|---|---|
-| **Signed image** | The immutable GHCR digest; backup and public assets come from that same image. The watchdog is installed at a fixed host path. | `wanderbibliothek-deploy-image --ref <version>` | Recommended so that third parties can compare the artefact with GitHub. |
+| **Signed image** | The immutable GHCR digest; backup and public assets come from that same image. The watchdog is installed at a fixed host path. | `wanderbibliothek-deploy-image --ref 1.1.12` (or `v1.1.12`) | Recommended so that third parties can compare the artefact with GitHub. |
 | **Code** | The release under `current`; the backup uses its script and the host's Node application. | `current/deploy/deploy.sh` | Alternative for hosts without Docker or for development. |
 
 `deploy.sh` is kept as a deliberate alternative, not as the image instance's
@@ -45,6 +45,12 @@ change Docker, systemd or nginx.
 `bootstrap.sh` and `deploy.sh` both accept `--dry-run` and explain each step with
 `OK`, `AVISO` (warning) and `FALLO` (failure). What neither script can guess —
 email, Impressum, administration account — is listed at the end of the run.
+
+`deploy-image.sh --ref` accepts the image tag with or without the `v` prefix
+(`1.1.12` or `v1.1.12`). After a successful deploy it leaves the same revision
+installed in `/usr/local/sbin/wanderbibliothek-deploy-image`, so the next run
+does not fall back to an older wrapper; `wanderbibliothek-deploy-image
+--version` shows which revision is installed.
 The following sections are the manual, step-by-step version, useful for
 understanding what each thing does or for debugging.
 
@@ -700,8 +706,9 @@ someone says "it was slow yesterday".
 The service invokes `/usr/local/sbin/wanderbibliothek-watchdog`, not a path in
 the checkout. `bootstrap.sh` installs it and `install-image-operations.sh`
 refreshes it in image mode; `deploy.sh` does **not** reinstall the units or the
-wrappers. If you change them, reinstall them as in section 5 and run
-`systemctl daemon-reload`.
+wrappers. `deploy-image.sh` refreshes its own installed copy after a successful
+deploy when it runs from the checkout. If you change the other wrappers,
+reinstall them as in section 5 and run `systemctl daemon-reload`.
 
 With `WATCHDOG_PING_URL` (for example a healthchecks.io check), each run sends a
 `GET` to that URL and, when something fails, to `<URL>/fail`: the external

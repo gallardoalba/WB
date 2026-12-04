@@ -47,13 +47,18 @@ sudo install -d -m 700 -o wanderbibliothek -g wanderbibliothek \
 sudo install -m 755 deploy/deploy-image.sh /usr/local/sbin/wanderbibliothek-deploy-image
 
 # 5. First image, verified and pinned by digest.
-sudo deploy/deploy-image.sh --ref <version>
+sudo deploy/deploy-image.sh --ref 1.1.12        # v1.1.12 also works
 ```
 
 `deploy-image.sh` pulls the tag, resolves the digest, **verifies the keyless
 signature** against this repository, writes `/etc/wanderbibliothek/image.env`
 (root-owned 600) and restarts the service. If `/api/health` does not respond, it
 restores the previous image and starts again.
+
+The image tag has no `v` prefix (`1.1.12`), but `--ref` accepts both forms. After
+a successful deploy from the checkout, the script updates the installed copy in
+`/usr/local/sbin/wanderbibliothek-deploy-image`; `wanderbibliothek-deploy-image
+--version` prints its revision.
 
 Check:
 
@@ -71,7 +76,7 @@ In an existing installation, first deploy a signed image (the current release,
 for example), then run the installer from the checkout:
 
 ```bash
-sudo wanderbibliothek-deploy-image --ref <version>
+sudo wanderbibliothek-deploy-image --ref 1.1.12
 ```
 
 And then:
@@ -103,11 +108,12 @@ published or copied to external storage together with the data.
 ### Upgrading and rolling back
 
 ```bash
-sudo deploy/deploy-image.sh --ref <version>     # new signed release
+sudo deploy/deploy-image.sh --ref 1.1.12        # new signed release
 sudo deploy/deploy-image.sh --rollback          # back to the previous one
 
 # or, if installed in /usr/local/sbin:
-sudo wanderbibliothek-deploy-image --ref <version>
+sudo wanderbibliothek-deploy-image --ref 1.1.12
+sudo wanderbibliothek-deploy-image --version
 ```
 
 The application's real rollback is changing the digest. After installing the

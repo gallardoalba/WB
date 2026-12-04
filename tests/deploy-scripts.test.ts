@@ -27,6 +27,20 @@ test("el despliegue por imagen hace copia antes de reescribir image.env y reinic
   assert.ok(backup < code.indexOf('log "Reiniciar $SERVICE"'));
 });
 
+test("el despliegue por imagen acepta la etiqueta con o sin prefijo v", () => {
+  const code = source("deploy/deploy-image.sh");
+  assert.match(code, /candidates=\("\$REF"\)/);
+  assert.match(code, /REF#v/);
+});
+
+test("el wrapper instalado se identifica y se actualiza desde el checkout", () => {
+  const code = source("deploy/deploy-image.sh");
+  assert.match(code, /SCRIPT_VERSION="\d{4}-\d{2}-\d{2}"/);
+  assert.match(code, /--version\)/);
+  assert.match(code, /update_installed_copy/);
+  assert.match(code, /wanderbibliothek-deploy-image/);
+});
+
 test("los scripts recogen las guardas de seguridad del PR", () => {
   const deploy = source("deploy/deploy.sh");
   assert.match(deploy, /AS_APP=/);
