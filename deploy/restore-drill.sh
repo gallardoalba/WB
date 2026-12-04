@@ -80,6 +80,7 @@ printf '\nPaso 2: arrancar %s contra la base restaurada en 127.0.0.1:%s...\n' "$
   -e WANDERBIBLIOTHEK_DB=/data/wanderbibliothek.db \
   -e WANDERBIBLIOTHEK_BACKUP_DIR=/backups \
   -e NEXT_PUBLIC_SITE_URL="http://127.0.0.1:$PORT" \
+  -e WANDERBIBLIOTHEK_SKIP_ENV_CHECK=1 \
   -e APP_IMAGE="$IMAGE" \
   -e NODE_OPTIONS=--max-old-space-size=1024 \
   -e TZ=Europe/Berlin \

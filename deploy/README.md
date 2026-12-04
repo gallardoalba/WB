@@ -50,9 +50,9 @@ understanding what each thing does or for debugging.
 
 ## 1. Requirements
 
-- Debian 13 / Ubuntu 24.04 or similar, with **nginx >= 1.25.1** for `http2 on`
-  and HTTP/3; 1 vCPU and 1 GB of RAM are enough to start. On Debian 12 /
-  Ubuntu 22.04 (nginx 1.18–1.22) use the compatibility notes below.
+- Debian 13 or similar, with **nginx >= 1.25.1** for `http2 on` and HTTP/3;
+  1 vCPU and 1 GB of RAM are enough to start. Ubuntu 24.04 ships nginx 1.24 and
+  Debian 12 / Ubuntu 22.04 ship 1.18–1.22: use the compatibility notes below.
 - Node.js 24 (NodeSource or a system-wide nvm install).
 - nginx and certbot: `sudo apt install nginx certbot python3-certbot-nginx`.
 - `build-essential` and `python3` in case `better-sqlite3` has no prebuilt
@@ -61,7 +61,8 @@ understanding what each thing does or for debugging.
 ### nginx version and older systems
 
 The full vhost uses `http2 on;`, `listen 443 quic` and `ssl_reject_handshake`,
-so it needs **nginx >= 1.25.1**. Debian 13 and Ubuntu 24.04 satisfy this.
+so it needs **nginx >= 1.25.1**. Debian 13 satisfies this; Ubuntu 24.04 ships
+nginx 1.24 and needs the compatibility variant.
 
 On Debian 12 / Ubuntu 22.04 (`nginx 1.18–1.22`), `bootstrap.sh` detects the
 version and keeps the simple HTTP proxy vhost instead of installing the full
@@ -70,7 +71,7 @@ this compatible variant by hand:
 
 - replace `listen 443 ssl;` + `http2 on;` with `listen 443 ssl http2;`;
 - remove the two `listen 443 quic` lines and the `Alt-Svc` header (keep HTTP/2);
-- keep `ssl_reject_handshake on;` (nginx >= 1.19.4).
+- keep `ssl_reject_handshake on;` on nginx >= 1.19.4; remove it on older versions.
 
 With 1 GB of RAM, `npm run build` is the most memory-hungry part: add 2 GB of
 swap before building (`fallocate -l 2G /swapfile && chmod 600 /swapfile &&
@@ -85,7 +86,7 @@ sudo mkdir -p /srv/wanderbibliothek/releases /var/lib/wanderbibliothek /var/back
 sudo chown -R wanderbibliothek:wanderbibliothek /srv/wanderbibliothek /var/lib/wanderbibliothek /var/backups/wanderbibliothek
 ```
 
-- `/srv/wanderbibliothek/releases/<date>/` — each deployed version.
+- `/srv/wanderbibliothek/releases/<timestamp>-<commit>/` — each deployed version.
 - `/srv/wanderbibliothek/current` — symlink to the active version.
 - `/var/lib/wanderbibliothek/wanderbibliothek.db` — the database (outside the application).
 - `/var/backups/wanderbibliothek/` — backups.
@@ -94,7 +95,7 @@ sudo chown -R wanderbibliothek:wanderbibliothek /srv/wanderbibliothek /var/lib/w
 ## 3. Installing dependencies
 
 ```bash
-cd /srv/wanderbibliothek/releases/2026-11-04
+cd /srv/wanderbibliothek/releases/<timestamp>-<commit>
 npm ci
 npm run build
 ```
@@ -126,11 +127,18 @@ their consequences are commented in the file itself; the summary:
 | `BREVO_API_KEY` + `MAIL_FROM` (or `MAIL_WEBHOOK_URL`) | Nobody can confirm their email (required to publish in production) or reset their password |
 | `APP_ENCRYPTION_KEY` | The TOTP secret cannot be stored; without 2FA, administration returns 403 in production |
 | `APP_ENCRYPTION_OLD_KEYS` | Only used when **rotating** the key: the new one in `APP_ENCRYPTION_KEY`, the previous one here so it can still be read |
-| `MAINTENANCE_TOKEN` | The cron returns 404: no purges, no email retries |
+| `MAINTENANCE_TOKEN` | Startup fails: without it the cron would return 404 and retention and mail retries stop. With `WANDERBIBLIOTHEK_SKIP_ENV_CHECK=1`, it returns 404 |
 | `TRUST_PROXY=1` | All requests share the global quota: one client can exhaust the site's login |
 | `WANDERBIBLIOTHEK_DB` | The database is created inside the release and lost on the next deployment |
-| `WANDERBIBLIOTHEK_BACKUP_KEY` | The backup is stored in plain text with emails, password hashes and messages inside, and that backup leaves the server |
+| `WANDERBIBLIOTHEK_BACKUP_KEY` | Startup fails: without it the backup would be stored in plain text with emails, password hashes and messages inside, and that backup leaves the server |
 | `LEGAL_CONTROLLER` / `LEGAL_ADDRESS` / `LEGAL_CONTACT_EMAIL` | `/datenschutz` and `/aviso-legal` show a notice that data is missing; the Impressum is mandatory in Germany |
+
+Production options that change behaviour but are not required to start:
+`TRANSPARENCY_SIGNING_KEY` (signed catalogue snapshots and v2 device
+activation; without it v2 answers 503), `E2E_V1_SUNSET` (date from which v1
+envelopes are rejected), `SSE_MAX_STREAMS` (global live-stream cap, default
+`500`) and `WANDERBIBLIOTHEK_BACKUP_OLD_KEYS` / `_KEY_ID` for key rotation.
+See `deploy/env.example` for the full list.
 
 On startup, `[env]` also warns (without blocking) about errors that would only
 be noticed weeks later: a `MAINTENANCE_TOKEN` shorter than 24 characters,
@@ -244,12 +252,16 @@ reason — the 401 or the 400 with Brevo's `code` — is one line above. The cro
 
 **Check that the domain inspires trust.** `mail:test` says whether the provider
 accepts the message; it does not say whether the mailbox will want it. That
-depends on three DNS records and the real queue:
+depends on three DNS records and the real queue. Unlike `mail:test`,
+`mail:health` does not read `/etc/wanderbibliothek/env`; load it first or export
+the mail variables and `WANDERBIBLIOTHEK_DB`:
 
 ```bash
-sudo npm --prefix /srv/wanderbibliothek/current run mail:health
+sudo sh -c 'set -a; . /etc/wanderbibliothek/env; set +a; \
+  exec npm --prefix /srv/wanderbibliothek/current run mail:health'
 # or as JSON, to chain it:
-sudo npm --prefix /srv/wanderbibliothek/current run mail:health -- --json
+sudo sh -c 'set -a; . /etc/wanderbibliothek/env; set +a; \
+  exec npm --prefix /srv/wanderbibliothek/current run mail:health -- --json'
 ```
 
 It reads `MAIL_FROM` to learn the domain and `MAIL_DKIM_SELECTOR` (the name the
@@ -276,26 +288,34 @@ sudo install -Dm644 deploy/backup-key.sh /usr/local/lib/wanderbibliothek/backup-
 # (`ReadWritePaths`), where `sharp` stores the resized images.
 sudo install -Dm644 deploy/wanderbibliothek-hardening.conf \
   /etc/systemd/system/wanderbibliothek.service.d/hardening.conf
-sudo ln -sfn /srv/wanderbibliothek/releases/2026-11-04 /srv/wanderbibliothek/current
+sudo ln -sfn /srv/wanderbibliothek/releases/<timestamp>-<commit> /srv/wanderbibliothek/current
 sudo systemctl daemon-reload
 sudo systemctl enable --now wanderbibliothek wanderbibliothek-maintenance.timer \
   wanderbibliothek-backup.timer wanderbibliothek-watchdog.timer \
   wanderbibliothek-verify.timer
 
-sudo cp deploy/nginx.conf /etc/nginx/sites-available/wanderbibliothek
 # Proxy image cache (covers): nginx needs it created and writable.
 sudo install -d -o www-data -g www-data -m 700 /var/cache/nginx/wb_images
 # AI crawler blocking by User-Agent (`http` context).
 sudo install -m 644 deploy/nginx-ai.conf /etc/nginx/conf.d/wanderbibliothek-ai.conf
-sudo ln -s /etc/nginx/sites-available/wanderbibliothek /etc/nginx/sites-enabled/
 # `nginx.conf` declares the 80 and 443 `default_server` to close the connection
 # for anyone arriving via the bare IP or a domain we do not serve. Debian ships
 # its own in `sites-enabled/default`: with both, `nginx -t` fails with
 # "duplicate default server".
 sudo rm -f /etc/nginx/sites-enabled/default
-sudo certbot --nginx -d biblioteca.example.com
-sudo nginx -t && sudo systemctl reload nginx
+
+# On a clean server the 443 block cannot start until the certificate exists.
+# Stop nginx, obtain it on port 80, then install the full vhost.
+sudo systemctl stop nginx
+sudo certbot certonly --standalone -d biblioteca.example.com
+sudo cp deploy/nginx.conf /etc/nginx/sites-available/wanderbibliothek
+sudo ln -s /etc/nginx/sites-available/wanderbibliothek /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl start nginx
 ```
+
+`deploy/bootstrap.sh` does this in the right order (HTTP-only vhost, certbot,
+then the full vhost); the manual version above is for hosts that already have
+the certificate or prefer `certbot certonly`.
 
 The unit listens on `127.0.0.1:3000`; nginx serves the public side. The
 `^~ /api/requests` location (the exact route and everything below it) runs
@@ -387,9 +407,9 @@ ignoreip = 127.0.0.1/8 ::1 <server public IP>
 ```
 
 The second jail's `ignoreip` matters: fail2ban already ignores its own IP
-(`ignoreself`), but it is worth writing it down because the server itself
-requests its public site when generating each book's social card, and a banned
-IP would break those announcements.
+(`ignoreself`), but it is worth writing it down because the host may request its
+own public URL (smoke tests, uptime checks, monitoring), and banning the public
+IP would also cut those requests.
 
 ### `www` and the canonical form
 
@@ -436,15 +456,26 @@ The first database access creates the database and applies every pending
 migration (from v3 onward), so it may take a few seconds: run the `curl`
 yourself instead of leaving it to the first visitor.
 
-If the environment is incomplete, the service **starts but returns 500** and
-leaves the reason in the log (`[env] ERROR …`). This is deliberate: it shows in
-`systemctl status` without entering a restart loop.
+If the environment is incomplete, `assertEnv()` throws during `register()`
+(`[env] ERROR …`), the process exits and systemd retries it until
+`StartLimitBurst`; `/api/health` never becomes healthy. Only
+`WANDERBIBLIOTHEK_SKIP_ENV_CHECK=1` lets it start anyway, for test environments.
 
 Administration:
 
+Operational scripts (`admin:create`, `mail:health`, `informe:moderacion`,
+`rotate:secrets`) do not read `/etc/wanderbibliothek/env` on their own. Load it
+first, or pass at least
+`WANDERBIBLIOTHEK_DB=/var/lib/wanderbibliothek/wanderbibliothek.db`; otherwise
+they can create a second database under `current/.data`.
+
 ```bash
-sudo -u wanderbibliothek ADMIN_PASSWORD='long-password' \
-  npm --prefix /srv/wanderbibliothek/current run admin:create -- admin@biblioteca.example.com
+sudo -u wanderbibliothek sh -c '
+  read -rsp "Admin password (>= 12 chars): " ADMIN_PASSWORD; echo
+  export ADMIN_PASSWORD
+  export WANDERBIBLIOTHEK_DB=/var/lib/wanderbibliothek/wanderbibliothek.db
+  exec npm --prefix /srv/wanderbibliothek/current run admin:create -- admin@biblioteca.example.com
+'
 ```
 
 Go to `/cuenta`, enable two-step verification (mandatory for moderating in
@@ -467,20 +498,29 @@ BASE_URL=https://biblioteca.example.com npm --prefix /srv/wanderbibliothek/curre
 # 1) Back up before touching anything (migrations do not undo themselves)
 sudo systemctl start wanderbibliothek-backup.service
 
-# 2) New release and build (can be done in CI and copied)
-cd /srv/wanderbibliothek/releases && git clone --depth 1 … 2026-11-20
-cd 2026-11-20 && npm ci && npm run build
+# 2) New release and build (or let deploy.sh do steps 1–4)
+cd /srv/wanderbibliothek/releases
+sudo -u wanderbibliothek git clone --depth 1 --branch <tag> \
+  https://github.com/gallardoalba/WB.git <release>
+cd <release>
+sudo -u wanderbibliothek npm ci
+sudo -u wanderbibliothek npm run build
 
 # 3) Switch the symlink and restart
-sudo ln -sfn /srv/wanderbibliothek/releases/2026-11-20 /srv/wanderbibliothek/current
+sudo ln -sfn /srv/wanderbibliothek/releases/<release> /srv/wanderbibliothek/current
 sudo systemctl restart wanderbibliothek
 
 # 4) Check, and roll back if something goes wrong
 curl -fsS https://biblioteca.example.com/api/health
 BASE_URL=https://biblioteca.example.com npm --prefix /srv/wanderbibliothek/current run smoke
 # rollback:
-# sudo ln -sfn /srv/wanderbibliothek/releases/2026-11-04 /srv/wanderbibliothek/current && sudo systemctl restart wanderbibliothek
+# sudo ln -sfn /srv/wanderbibliothek/releases/<previous-release> /srv/wanderbibliothek/current && sudo systemctl restart wanderbibliothek
 ```
+
+This manual version omits what `deploy.sh` does for you: it writes
+`.build-info.json`, fixes ownership and the Next cache, refreshes the nginx
+proxy cache and rolls back automatically if `/api/health` fails. Prefer the
+script; use these commands only to understand or debug a step.
 
 Old releases can be deleted once that date's backup is off the server.
 
@@ -596,6 +636,7 @@ sudo -u wanderbibliothek WANDERBIBLIOTHEK_BACKUP_KEY="$KEY" \
   node --import tsx scripts/decrypt-backup.ts \
   /var/backups/wanderbibliothek/wanderbibliothek-2026-11-04T03-20-00-000Z.db.enc /tmp/restore.db
 sudo install -m 600 -o wanderbibliothek -g wanderbibliothek /tmp/restore.db /var/lib/wanderbibliothek/wanderbibliothek.db
+sudo rm -f /tmp/restore.db
 sudo rm -f /var/lib/wanderbibliothek/wanderbibliothek.db-wal /var/lib/wanderbibliothek/wanderbibliothek.db-shm
 sudo systemctl start wanderbibliothek
 curl -fsS https://biblioteca.example.com/api/health
@@ -657,8 +698,10 @@ of an hour; the CSV lets you look at the week (`awk -F, '$8 != "ok"' …`) when
 someone says "it was slow yesterday".
 
 The service invokes `/usr/local/sbin/wanderbibliothek-watchdog`, not a path in
-the checkout, so its code is fixed when installed and updated together with the
-units.
+the checkout. `bootstrap.sh` installs it and `install-image-operations.sh`
+refreshes it in image mode; `deploy.sh` does **not** reinstall the units or the
+wrappers. If you change them, reinstall them as in section 5 and run
+`systemctl daemon-reload`.
 
 With `WATCHDOG_PING_URL` (for example a healthchecks.io check), each run sends a
 `GET` to that URL and, when something fails, to `<URL>/fail`: the external
@@ -704,7 +747,7 @@ Environment=URL=https://your-domain/api/health
 
 | Symptom | Usual cause |
 |---|---|
-| Everything returns 500 and the log says `[env] ERROR …` | A required variable from section 4 is missing |
+| The service does not start and the log says `[env] ERROR …` | A required variable from section 4 is missing; `/api/health` never becomes healthy |
 | Login "works" but there is no session after reloading | The site is served over HTTP: the `__Host-` cookie needs TLS |
 | Verification emails do not arrive | The provider is missing (`BREVO_API_KEY` + `MAIL_FROM`, or `MAIL_WEBHOOK_URL`) or the provider rejects it; the reason appears in `journalctl \| grep '\[mail\]'` and retries in the cron outbox |
 | `/admin` and moderation routes return 403 | The admin account does not have 2FA enabled (or `APP_ENCRYPTION_KEY` is missing) |
@@ -747,7 +790,8 @@ Two details worth knowing:
 
 It exits with code 1 when there is something to review (5xx, `Accepted
 password` over SSH, `/api/health` not 200 or fail2ban with no bans despite
-failures), so it works as-is in a cron job with `ERROR_WEBHOOK_URL`.
+failures), so a cron wrapper can use that status to send the JSON to your
+`ERROR_WEBHOOK_URL`.
 
 ## Continuity and handover
 
@@ -759,7 +803,7 @@ An instance should not depend on a single person. Before opening registration:
 - Document who controls the domain, DNS, the server provider, email and the repository.
 - Write down the handover procedure: which credentials must be transferred, where the backups are and how a restore is checked (`npm run db:verify`).
 - Once a year, check that the second person can log in, restore a backup and publish a change.
-- Once a year, publish the moderation report (`npm run informe:moderacion -- --days 365`). It prints aggregate figures with no names: reports and their outcome, measures applied, active suspensions and appeals with their average response time.
+- Once a year, publish the moderation report (`npm run informe:moderacion -- --days 365`). It prints aggregate figures with no names: reports and their outcome, measures applied, active suspensions and appeals with their average response time. Run it from the release with `WANDERBIBLIOTHEK_DB=/var/lib/wanderbibliothek/wanderbibliothek.db`; like the other operational scripts, it does not read `/etc/wanderbibliothek/env`.
 
 The rules of conduct, moderation and appeals are published at `/normas`; the
 reference document is [`GOVERNANCE.md`](../GOVERNANCE.md).
@@ -837,7 +881,7 @@ cp deploy/env.example .env
 # Fill in at least: NEXT_PUBLIC_SITE_URL, APP_ENCRYPTION_KEY,
 # WANDERBIBLIOTHEK_BACKUP_KEY, MAINTENANCE_TOKEN and a mail provider
 # (BREVO_API_KEY + MAIL_FROM or MAIL_WEBHOOK_URL). Without them the container
-# starts unhealthy by design.
+# exits and restarts; /api/health never becomes healthy.
 docker compose up -d --build
 docker compose ps               # it must be "healthy"
 curl -fsS http://127.0.0.1:3000/api/health
@@ -865,10 +909,13 @@ browser treats localhost as a secure context and accepts the `__Host-` cookie.
 Jobs and administration inside the container:
 
 ```bash
-# Administrator (first time only): pass the password through the environment,
-# never as an argument (it would be visible in `ps` and shell history).
-docker compose exec -T -e ADMIN_PASSWORD='long-password' app \
-  node --import tsx scripts/create-admin.ts admin@your-domain
+# Administrator (first time only): read the password without echoing it and
+# pass it through the environment, never as an argument.
+docker compose exec app sh -c '
+  read -rsp "Admin password (>= 12 chars): " ADMIN_PASSWORD; echo
+  export ADMIN_PASSWORD
+  exec node --import tsx scripts/create-admin.ts admin@your-domain
+'
 
 # Verify an email by hand
 docker compose exec -T app node --import tsx scripts/verify-user.ts someone@example.com
@@ -880,7 +927,10 @@ docker compose exec -T app node --import tsx scripts/verify-user.ts someone@exam
 Schedule from the **host** (systemd timer or cron), not inside the container:
 
 ```cron
-*/15 * * * *  set -a; . /srv/wanderbibliothek/.env; set +a; curl -fsS -X POST -H "Authorization: Bearer $MAINTENANCE_TOKEN" http://127.0.0.1:3000/api/cron/maintenance
+# /root/.wb-curl is 0600 and holds:
+#   header = "Authorization: Bearer <MAINTENANCE_TOKEN>"
+# (see the metrics example above; the token never appears in argv).
+*/15 * * * *  curl -fsS -K /root/.wb-curl -X POST http://127.0.0.1:3000/api/cron/maintenance
 20 3 * * *    cd /srv/wanderbibliothek && docker compose exec -T app node --import tsx scripts/backup.ts
 ```
 
@@ -889,7 +939,7 @@ Notes:
 - `docker compose exec` needs the container running; if the service is down,
   start it first with `docker compose start app`.
 - The `HEALTHCHECK` (and compose's) queries `/api/health`: if the environment is
-  incomplete, the container stays **unhealthy** and `docker compose logs` shows
+  incomplete, the container exits and restarts, and `docker compose logs` shows
   the `[env] ERROR …` lines.
 - Releases are changed with `docker compose pull` + `up -d --no-build` if the
   image is pinned by digest, or with `docker compose build` + `up -d` if it is
@@ -911,7 +961,9 @@ The long procedures live in two focused documents:
 Operational summary: deploy by digest (`deploy/deploy-image.sh --digest …`),
 verify with `deploy/verify-release.sh`, keep the previous digest for rollback,
 and never enable a third-party attestation as a substitute for the checks you
-can run yourself.
+can run yourself. The image is signed with cosign keyless and its SLSA
+provenance is emitted by `slsa-github-generator`; `verify-release.sh` runs
+cosign and, when installed, `slsa-verifier`.
 
 ## 12. Privacy and data retention
 
@@ -946,10 +998,10 @@ Safeguards the application already provides: quotas store a **daily pseudonym**
 of the IP address (an HMAC with a salt derived from `APP_ENCRYPTION_KEY`, not the
 address), **covers are downloaded on the server** and cached in
 `WANDERBIBLIOTHEK_COVER_CACHE` (the browser does not contact Open Library), the
-catalogue is visible without a session but **what gets indexed are work pages**
-(`/werk/<id>`, without the name of whoever offers it), `/descubrir`, `/libro`,
-`/u` and the other views with personal data are in `robots.txt`'s `disallow`,
-and registration requires **declaring that you are 16 or older**.
+catalogue is visible without a session but work pages (`/werk/<id>`), the
+catalogue, copy pages, lists and profiles are `noindex` and omitted from the
+sitemap, `robots.txt` blocks the private views, and registration requires
+**declaring that you are 16 or older**.
 
 Three decisions remain yours:
 
@@ -1013,7 +1065,7 @@ this checklist cannot be silently forgotten.
 - [ ] Competent supervisory authority for the controller's registered office
       (Baden-Württemberg: LfDI).
 - [ ] A real restore from backup has been rehearsed on the **current schema
-      (v77)** and the retention period declared in the policy confirmed. The
+      (v79)** and the retention period declared in the policy confirmed. The
       last documented drill ran on v48 and is no longer evidence for today's
       schema; repeat it and record the date and `user_version`.
 - [ ] Text reviewed by whoever assumes legal responsibility: what is there is an
@@ -1024,10 +1076,15 @@ this checklist cannot be silently forgotten.
 `APP_ENCRYPTION_KEY` protects each account's TOTP secret. Values store the id
 of the key they were encrypted with, so it can be changed without losing
 anything. `rotate:secrets` only touches columns that exist in the current
-schema (the old shipping columns were removed), so it works on legacy and v77
+schema (the old shipping columns were removed), so it works on legacy and v79
 databases:
 
+`rotate:secrets` does not read `/etc/wanderbibliothek/env`; export the production
+database and the keys first, or it may rotate the wrong database.
+
 ```bash
+cd /srv/wanderbibliothek/current
+export WANDERBIBLIOTHEK_DB=/var/lib/wanderbibliothek/wanderbibliothek.db
 # 1. The new key as active; the previous one only for reading.
 export APP_ENCRYPTION_KEY=<new-32-bytes>
 export APP_ENCRYPTION_OLD_KEYS=<previous>

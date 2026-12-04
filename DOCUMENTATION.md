@@ -191,10 +191,11 @@ limited, mechanism.
 and the build time the instance was built with, plus the repository links. When a
 deployment does not know them, the fields are `null` rather than invented. The
 release workflow (`.github/workflows/release.yml`) pushes every `v*` tag to GHCR
-by digest, attaches SLSA provenance and an SBOM, signs the image with cosign in
-keyless mode and publishes `SHA256SUMS` with the release. `deploy/verify-release.sh`
-checks the signature against this repository and workflow; `deploy/README.md`
-documents the exact commands.
+by digest, attaches an SBOM, signs the image with cosign in keyless mode and
+publishes `SHA256SUMS` with the release. The SLSA provenance comes from
+`slsa-github-generator`, which makes it verifiable with `slsa-verifier` as well
+as with cosign. `deploy/verify-release.sh` checks both signatures against this
+repository and workflow; `deploy/README.md` documents the exact commands.
 
 **Content.** The maintenance cron creates at most one snapshot per day of the
 public catalogue: one canonical JSON line per work, its SHA-256, a Merkle root and
