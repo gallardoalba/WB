@@ -246,6 +246,25 @@ test("las cifras de la documentación no se contradicen", () => {
   assert.equal(pruebas.size, 1, `la documentación da ${[...pruebas].join(" y ")} pruebas`);
   assert.equal(archivos.size, 1, `la documentación da ${[...archivos].join(" y ")} ficheros`);
 
+  // Que los cinco documentos coincidan no basta: pueden coincidir en un número
+  // viejo. Se cuentan las declaraciones reales de `tests/*.test.ts` y se exige
+  // que la documentación diga lo mismo.
+  const declaradas = readdirSync(path.join(process.cwd(), "tests"))
+    .filter((file) => file.endsWith(".test.ts"))
+    .reduce(
+      (total, file) =>
+        total +
+        (readFileSync(path.join(process.cwd(), "tests", file), "utf8").match(/^(?:test|it)\(/gm)
+          ?.length ?? 0),
+      0,
+    );
+  const documentadas = Number([...pruebas][0]);
+  assert.equal(
+    documentadas,
+    declaradas,
+    `la documentación dice ${documentadas} pruebas y hay ${declaradas} test(...) declarados`,
+  );
+
   const handlers = routeFiles(API_DIR).length;
   for (const { file, texto } of fuentes) {
     const citados = new Set(

@@ -28,6 +28,19 @@ test("rechaza mutaciones con otro origen", () => {
   );
 });
 
+test("rechaza un Origin opaco o mal formado", () => {
+  // `Origin: null` (sandbox, data:, file:) y las cadenas que no son una URL no
+  // se pueden comparar con el host: se rechazan en vez de tratarlas como
+  // «sin Origin», que sí se acepta para clientes sin navegador.
+  for (const origin of ["null", "file://", "no-es-una-url"]) {
+    assert.throws(
+      () => throttle.assertSameOrigin(post({ origin, host: "localhost:3000" })),
+      (error: unknown) => error instanceof Error && "status" in error && error.status === 403,
+      origin,
+    );
+  }
+});
+
 test("rechaza navegadores de otro sitio aunque falte Origin", () => {
   assert.throws(
     () => throttle.assertSameOrigin(post({ "sec-fetch-site": "cross-site", host: "localhost:3000" })),
