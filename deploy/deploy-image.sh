@@ -2,10 +2,11 @@
 #
 # Despliega Wanderbibliothek desde la imagen firmada de GHCR.
 #
-#   sudo deploy/deploy-image.sh --ref 1.0.1          # etiqueta → digest
+#   sudo deploy/deploy-image.sh --ref 1.1.12         # etiqueta → digest
+#   sudo deploy/deploy-image.sh --ref v1.1.12        # también con prefijo v
 #   sudo deploy/deploy-image.sh --digest sha256:…    # digest exacto
 #   sudo deploy/deploy-image.sh --rollback           # vuelve a la anterior
-#   sudo deploy/deploy-image.sh --ref 1.0.1 --dry-run
+#   sudo deploy/deploy-image.sh --ref 1.1.12 --dry-run
 #
 # Qué hace:
 #   1. descarga la imagen y resuelve su digest (nunca fija una etiqueta móvil);
@@ -13,12 +14,15 @@
 #   3. hace una copia de seguridad con la imagen que sigue activa;
 #   4. escribe `/etc/wanderbibliothek/image.env` de forma atómica;
 #   5. reinicia el servicio y comprueba `/api/health`;
-#   6. si no responde, restaura la imagen anterior y vuelve a arrancar.
+#   6. si no responde, restaura la imagen anterior y vuelve a arrancar;
+#   7. si se ejecutó desde el checkout, actualiza la copia instalada.
 #
 # Requiere Docker y cosign en el host. Sin cosign se niega a desplegar salvo
 # `--allow-unverified`, que existe solo para una instalación de pruebas.
 set -euo pipefail
 
+SCRIPT_VERSION="2026-12-04"
+INSTALLED_SCRIPT="${INSTALLED_SCRIPT:-/usr/local/sbin/wanderbibliothek-deploy-image}"
 REPO="${IMAGE_REPO:-ghcr.io/gallardoalba/wb}"
 REPOSITORY="${IMAGE_REPOSITORY:-gallardoalba/WB}"
 WORKFLOW="${REPOSITORY}/.github/workflows/release.yml"
@@ -42,11 +46,12 @@ Uso: sudo deploy/deploy-image.sh (--ref <etiqueta> | --digest sha256:…)
      sudo deploy/deploy-image.sh --rollback
      [--dry-run] [--allow-unverified]
 
-  --ref        etiqueta publicada (1.0.1, latest…): se resuelve a digest
+  --ref        etiqueta publicada (1.1.12, v1.1.12, latest…): se resuelve a digest
   --digest     digest exacto (sha256:…)
   --rollback   vuelve a la imagen anterior (`image.env.previous`)
   --dry-run    enseña lo que haría sin escribir ni reiniciar
   --allow-unverified  despliega sin cosign (solo para pruebas)
+  --version    muestra la versión de este script
 TXT
 }
 
@@ -62,6 +67,7 @@ while [ $# -gt 0 ]; do
     --rollback) ROLLBACK=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --allow-unverified) ALLOW_UNVERIFIED=1; shift ;;
+    --version) printf 'wanderbibliothek-deploy-image %s\n' "$SCRIPT_VERSION"; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) usage; fail "argumento no reconocido: $1" ;;
   esac
@@ -104,8 +110,20 @@ if [ -n "$DIGEST" ]; then
   case "$DIGEST" in sha256:*) ;; *) fail "el digest debe empezar por sha256:" ;; esac
   IMAGE="$REPO@$DIGEST"
 else
+  # La etiqueta git lleva prefijo `v` (v1.1.12), pero la etiqueta de la imagen
+  # no (1.1.12). Se prueban ambas para que `--ref v1.1.12` no falle.
   log "Descargar $REPO:$REF y resolver el digest"
-  "$DOCKER" pull "$REPO:$REF" >/dev/null || fail "no se pudo descargar $REPO:$REF"
+  candidates=("$REF")
+  case "$REF" in v*) candidates+=("${REF#v}") ;; esac
+  pulled=""
+  for candidate in "${candidates[@]}"; do
+    if "$DOCKER" pull "$REPO:$candidate" >/dev/null 2>&1; then pulled="$candidate"; break; fi
+  done
+  [ -n "$pulled" ] || fail "no se pudo descargar $REPO:$REF"
+  if [ "$pulled" != "$REF" ]; then
+    ok "etiqueta normalizada: $REF → $pulled"
+    REF="$pulled"
+  fi
   IMAGE="$("$DOCKER" inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$REPO:$REF" \
     | grep -m1 "^$REPO@sha256:")" || true
   [ -n "$IMAGE" ] || fail "la imagen no publica un digest de $REPO"
@@ -214,3 +232,27 @@ if [ -d /var/cache/nginx/wb_images ]; then
 else
   warn "no existe /var/cache/nginx/wb_images; no hay caché de imágenes que invalidar"
 fi
+
+# ── Actualizar la copia instalada ─────────────────────────────────────────
+# La unidad y los wrappers viven fuera del checkout. Si se ejecuta esta versión
+# desde el checkout, deja instalada la misma revisión para que un despliegue
+# posterior no vuelva a usar una copia antigua (por ejemplo, sin la copia
+# previa). Nunca reemplaza una copia instalada más nueva.
+update_installed_copy() {
+  [ "$DRY_RUN" -eq 1 ] && return 0
+  local self installed installed_version oldest
+  self="$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || true)"
+  installed="$(readlink -f -- "$INSTALLED_SCRIPT" 2>/dev/null || true)"
+  [ -n "$self" ] || return 0
+  [ "$self" != "$installed" ] || return 0
+  [ -d "$(dirname -- "$INSTALLED_SCRIPT")" ] || return 0
+  installed_version="$(sed -n 's/^SCRIPT_VERSION="\([^"]*\)"$/\1/p' "$INSTALLED_SCRIPT" 2>/dev/null | head -1)"
+  if [ -n "$installed_version" ]; then
+    oldest="$(printf '%s\n%s\n' "$installed_version" "$SCRIPT_VERSION" | sort -V | head -1)"
+    [ "$oldest" != "$SCRIPT_VERSION" ] || return 0
+  fi
+  install -m 755 "$self" "$INSTALLED_SCRIPT" \
+    && ok "copia instalada actualizada: $INSTALLED_SCRIPT ($SCRIPT_VERSION)"
+}
+
+update_installed_copy
