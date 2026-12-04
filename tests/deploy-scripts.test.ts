@@ -33,6 +33,17 @@ test("el despliegue por imagen acepta la etiqueta con o sin prefijo v", () => {
   assert.match(code, /REF#v/);
 });
 
+test("el job publish hace checkout antes de crear la release", () => {
+  const workflow = source(".github/workflows/release.yml");
+  const publish = workflow.indexOf("  publish:");
+  assert.ok(publish >= 0, "falta el job publish");
+  const checkout = workflow.indexOf("actions/checkout@", publish);
+  const release = workflow.indexOf('gh release create "${GITHUB_REF_NAME}"', publish);
+  assert.ok(checkout >= 0, "publish necesita un checkout: gh release create --verify-tag usa git");
+  assert.ok(release >= 0, "falta gh release create");
+  assert.ok(checkout < release, "el checkout tiene que ir antes de crear la release");
+});
+
 test("el wrapper instalado se identifica y se actualiza desde el checkout", () => {
   const code = source("deploy/deploy-image.sh");
   assert.match(code, /SCRIPT_VERSION="\d{4}-\d{2}-\d{2}"/);
