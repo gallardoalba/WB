@@ -500,8 +500,13 @@ export function editListing(
     | undefined;
 
   if (!row) throw new ApiError(404, "El ejemplar no existe.");
-  if (row.owner_id !== ownerId) throw new ApiError(403, "Solo puedes editar tus publicaciones.");
-  if (row.status === "given") {
+  // La administración puede corregir la ficha de cualquier ejemplar, incluso de
+  // otra persona: los datos de la obra son compartidos y a veces hay erratas que
+  // solo se detectan después. El resto sigue limitado a quien publica.
+  if (!isAdmin && row.owner_id !== ownerId) {
+    throw new ApiError(403, "Solo puedes editar tus publicaciones.");
+  }
+  if (!isAdmin && row.status === "given") {
     throw new ApiError(409, "No puedes editar un ejemplar que ya fue entregado.");
   }
 

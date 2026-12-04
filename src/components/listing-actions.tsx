@@ -43,6 +43,8 @@ type Props = {
   ownerName: string;
   status: ListingStatus;
   isMine: boolean;
+  /** Quien publica o la administración: puede corregir ficha y portada. */
+  canEdit: boolean;
   isFavorite: boolean;
   isAuthenticated: boolean;
   myRequestStatus: RequestStatus | null;
@@ -67,6 +69,7 @@ export function ListingActions({
   ownerName,
   status,
   isMine,
+  canEdit,
   isFavorite,
   isAuthenticated,
   myRequestStatus,
@@ -206,6 +209,112 @@ export function ListingActions({
     }
   }
 
+  // El formulario de edición lo ve quien publica y también la administración,
+  // que puede corregir fichas ajenas (título, autoría, portada…). Los botones
+  // de pausar o retirar siguen siendo solo del propietario.
+  const editBox = (
+    <details className="edit-box">
+      <summary>
+        <Pencil size={14} /> {t("Editar detalles")}
+      </summary>
+      <form onSubmit={submitEdit}>
+        <label htmlFor="edit-title">{t("Título")}</label>
+        <input
+          id="edit-title"
+          name="title"
+          defaultValue={listingTitle}
+          required
+          minLength={2}
+          maxLength={120}
+        />
+        <label htmlFor="edit-author">{t("Autoría")}</label>
+        <input
+          id="edit-author"
+          name="author"
+          defaultValue={author}
+          required
+          minLength={2}
+          maxLength={90}
+        />
+        <label htmlFor="edit-category">{t("Género")}</label>
+        <select id="edit-category" name="category" defaultValue={category}>
+          {CATEGORIES.map((option) => (
+            <option key={option} value={option}>
+              {t(option)}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="edit-language">{t("Idioma del libro")}</label>
+        <select id="edit-language" name="language" defaultValue={language}>
+          {BOOK_LANGUAGES.map((option) => (
+            <option key={option} value={option}>
+              {t(option)}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="edit-publisher">{t("Editorial")}</label>
+        <input
+          id="edit-publisher"
+          name="publisher"
+          defaultValue={publisher ?? ""}
+          maxLength={80}
+        />
+        <label htmlFor="edit-year">{t("Año de edición")}</label>
+        <input id="edit-year" name="year" defaultValue={year ?? ""} maxLength={12} />
+        <label htmlFor="edit-series">{t("Colección")}</label>
+        <input
+          id="edit-series"
+          name="series"
+          defaultValue={series ?? ""}
+          maxLength={80}
+        />
+        <p className="form-note">
+          {t("Los cambios de la ficha valen para todas las copias de este título.")}
+        </p>
+        <label htmlFor="edit-condition">{t("Estado")}</label>
+        <select id="edit-condition" name="condition" defaultValue={condition}>
+          {CONDITIONS.map((option) => (
+            <option key={option} value={option}>
+              {t(option)}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="edit-city">{t("Ciudad")}</label>
+        <CityField id="edit-city" name="city" defaultValue={city} required />
+        <fieldset className="tag-field">
+          <legend>{t("Etiquetas (hasta 3)")}</legend>
+          <div className="tag-options">
+            {editTags.map((option) => (
+              <label key={option} className="tag-option">
+                <input
+                  type="checkbox"
+                  name="tags"
+                  value={option}
+                  defaultChecked={tags.includes(option)}
+                />{" "}
+                {t(option)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label htmlFor="edit-notes">{t("Notas para quien lo recoja")}</label>
+        <textarea id="edit-notes" name="notes" defaultValue={notes} rows={2} maxLength={300} />
+
+        {/* La portada vive dentro de la edición, pero se guarda al
+            momento (no al enviar el formulario): es una imagen, no un
+            campo de texto. Los botones son `type="button"`. */}
+        <fieldset className="edit-cover">
+          <legend className="edit-cover-title">{t("Portada del libro")}</legend>
+          <BookCoverUpload bookId={bookId} hasUploaded={hasUploadedCover} />
+        </fieldset>
+
+        <button className="secondary-button small" type="submit" disabled={pending}>
+          {t("Guardar cambios")}
+        </button>
+      </form>
+    </details>
+  );
+
   return (
     <div className="detail-actions">
       {feedback && (
@@ -276,106 +385,14 @@ export function ListingActions({
             <Trash2 size={14} /> {t("Retirar")}
           </button>
 
-          <details className="edit-box">
-            <summary>
-              <Pencil size={14} /> {t("Editar detalles")}
-            </summary>
-            <form onSubmit={submitEdit}>
-              <label htmlFor="edit-title">{t("Título")}</label>
-              <input
-                id="edit-title"
-                name="title"
-                defaultValue={listingTitle}
-                required
-                minLength={2}
-                maxLength={120}
-              />
-              <label htmlFor="edit-author">{t("Autoría")}</label>
-              <input
-                id="edit-author"
-                name="author"
-                defaultValue={author}
-                required
-                minLength={2}
-                maxLength={90}
-              />
-              <label htmlFor="edit-category">{t("Género")}</label>
-              <select id="edit-category" name="category" defaultValue={category}>
-                {CATEGORIES.map((option) => (
-                  <option key={option} value={option}>
-                    {t(option)}
-                  </option>
-                ))}
-              </select>
-              <label htmlFor="edit-language">{t("Idioma del libro")}</label>
-              <select id="edit-language" name="language" defaultValue={language}>
-                {BOOK_LANGUAGES.map((option) => (
-                  <option key={option} value={option}>
-                    {t(option)}
-                  </option>
-                ))}
-              </select>
-              <label htmlFor="edit-publisher">{t("Editorial")}</label>
-              <input
-                id="edit-publisher"
-                name="publisher"
-                defaultValue={publisher ?? ""}
-                maxLength={80}
-              />
-              <label htmlFor="edit-year">{t("Año de edición")}</label>
-              <input id="edit-year" name="year" defaultValue={year ?? ""} maxLength={12} />
-              <label htmlFor="edit-series">{t("Colección")}</label>
-              <input
-                id="edit-series"
-                name="series"
-                defaultValue={series ?? ""}
-                maxLength={80}
-              />
-              <p className="form-note">
-                {t("Los cambios de la ficha valen para todas las copias de este título.")}
-              </p>
-              <label htmlFor="edit-condition">{t("Estado")}</label>
-              <select id="edit-condition" name="condition" defaultValue={condition}>
-                {CONDITIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {t(option)}
-                  </option>
-                ))}
-              </select>
-              <label htmlFor="edit-city">{t("Ciudad")}</label>
-              <CityField id="edit-city" name="city" defaultValue={city} required />
-              <fieldset className="tag-field">
-                <legend>{t("Etiquetas (hasta 3)")}</legend>
-                <div className="tag-options">
-                  {editTags.map((option) => (
-                    <label key={option} className="tag-option">
-                      <input
-                        type="checkbox"
-                        name="tags"
-                        value={option}
-                        defaultChecked={tags.includes(option)}
-                      />{" "}
-                      {t(option)}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <label htmlFor="edit-notes">{t("Notas para quien lo recoja")}</label>
-              <textarea id="edit-notes" name="notes" defaultValue={notes} rows={2} maxLength={300} />
-
-              {/* La portada vive dentro de la edición, pero se guarda al
-                  momento (no al enviar el formulario): es una imagen, no un
-                  campo de texto. Los botones son `type="button"`. */}
-              <fieldset className="edit-cover">
-                <legend className="edit-cover-title">{t("Portada del libro")}</legend>
-                <BookCoverUpload bookId={bookId} hasUploaded={hasUploadedCover} />
-              </fieldset>
-
-              <button className="secondary-button small" type="submit" disabled={pending}>
-                {t("Guardar cambios")}
-              </button>
-            </form>
-          </details>
+          {editBox}
+        </div>
+      ) : canEdit ? (
+        <div className="owner-actions">
+          <p className="unavailable-note">
+            {t("Estás corrigiendo la publicación de otra persona: los cambios de la ficha afectan a todas las copias de este título.")}
+          </p>
+          {editBox}
         </div>
       ) : myRequestStatus ? (
         <p className="unavailable-note">

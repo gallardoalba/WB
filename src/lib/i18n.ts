@@ -1121,6 +1121,7 @@ export const DE = {
   "Ver en el catálogo": "Im Katalog ansehen",
   "Autoría": "Autor:in",
   "Los cambios de la ficha valen para todas las copias de este título.": "Änderungen an den Buchdaten gelten für alle Exemplare dieses Titels.",
+  "Estás corrigiendo la publicación de otra persona: los cambios de la ficha afectan a todas las copias de este título.": "Du bearbeitest den Eintrag einer anderen Person: Änderungen an den Buchdaten gelten für alle Exemplare dieses Titels.",
   // Portada: la retirada pide confirmación
   "Quitar la portada": "Cover wirklich entfernen?",
   "La foto desaparece para todas las copias de este libro. Si su ISBN tiene portada de catálogo, se volverá a mostrar esa.": "Das Foto verschwindet für alle Exemplare dieses Buchs. Hat die ISBN ein Katalogcover, erscheint wieder dieses.",
@@ -2452,6 +2453,7 @@ export const EN = {
   "Ver en el catálogo": "View in the catalogue",
   "Autoría": "Author",
   "Los cambios de la ficha valen para todas las copias de este título.": "Changes to the book details apply to all copies of this title.",
+  "Estás corrigiendo la publicación de otra persona: los cambios de la ficha afectan a todas las copias de este título.": "You are editing someone else's listing: changes to the book details affect all copies of this title.",
   // Cover: removing asks for confirmation
   "Quitar la portada": "Remove the cover?",
   "La foto desaparece para todas las copias de este libro. Si su ISBN tiene portada de catálogo, se volverá a mostrar esa.": "The photo disappears for all copies of this book. If its ISBN has a catalogue cover, that one will be shown again.",
