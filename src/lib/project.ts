@@ -14,13 +14,13 @@ import { maskContact } from "./legal";
 import type { Locale } from "./i18n";
 import type { TechnicalDocument } from "./technical";
 
-const UPDATED = "2026-11-18";
+const UPDATED = "2026-12-04";
 
 const ES = (contact: string): TechnicalDocument => ({
   title: "El proyecto",
   updated: UPDATED,
   intro: [
-    "Wanderbibliothek es un proyecto comunitario y sin ánimo de lucro: un lugar donde compartir los libros que más nos han marcado, para que vuelvan a circular y el conocimiento crezca entre todas.",
+    "Wanderbibliothek es un proyecto comunitario sin ánimo de lucro: un lugar para compartir los libros que más nos han marcado y hacer que vuelvan a circular, para que el conocimiento crezca entre todas las personas.",
   ],
   sections: [
     {
@@ -29,7 +29,7 @@ const ES = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "Una plataforma para compartir e intercambiar libros impresos: se publica un ejemplar con su estado y la ciudad donde está, se busca por título, autoría o tema, y la entrega se acuerda entre las dos personas.",
+          text: "Una plataforma para compartir e intercambiar libros impresos. Se publica un ejemplar con su estado y la ciudad donde está, se busca por título, autoría o tema y la entrega se acuerda entre las dos personas.",
         },
       ],
     },
@@ -39,11 +39,11 @@ const ES = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "Hay libros que conservamos por la huella que dejaron en nosotros. Ponerlos a circular es tratar el conocimiento como un bien común que crece al compartirse, no como una propiedad que cada cual guarda. Un libro que circula produce más que uno guardado: lecturas, conversaciones y también desacuerdos. Por eso la plataforma está pensada para los títulos que importan, no para un inventario.",
+          text: "Hay libros que conservamos por la huella que dejaron en nosotros. Ponerlos en circulación es tratar el conocimiento como un bien común que crece al compartirse, no como una propiedad que cada cual retiene. Un libro que circula produce más que uno guardado: lecturas, conversaciones y también desacuerdos. Por eso la plataforma está pensada para los títulos que importan, no para acumular un inventario.",
         },
         {
           kind: "p",
-          text: "No se vende nada: los ejemplares se regalan o se cambian, sin precio ni compensación. No hay moneda interna, ni puntos por actividad, ni clasificaciones que premien a quien más publica: lo que se espera es reciprocidad, no un saldo.",
+          text: "No se vende nada: los ejemplares se regalan o se intercambian, sin precio ni pago en dinero. No hay moneda interna, ni puntos por actividad, ni clasificaciones que premien a quien más publica. Lo que se espera es una cultura de reciprocidad, no un saldo a favor.",
         },
       ],
     },
@@ -53,18 +53,18 @@ const ES = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "El proyecto no cobra, no muestra publicidad y no vende datos. Tampoco hay cuenta premium ni espacios de pago: lo que la plataforma ofrece está disponible para cualquier cuenta.",
+          text: "El proyecto no cobra, no muestra publicidad y no vende datos. No hay cuenta premium ni espacios de pago: todo lo que ofrece la plataforma está disponible para cualquier cuenta.",
         },
         {
           kind: "terms",
           items: [
             {
               label: "Reciprocidad",
-              text: "compartir no implica esperar algo a cambio. Cualquiera puede pedir cualquier libro y quien lo tiene decide libremente si regalarlo o intercambiarlo. No hay equivalencias ni deudas individuales: cada aportación contribuye a que los libros sigan circulando y el conocimiento llegue a más personas.",
+              text: "compartir no crea una deuda. Cualquiera puede pedir un libro y quien lo tiene decide libremente si regalarlo o intercambiarlo. No hay equivalencias ni cuentas pendientes entre personas: cada aportación ayuda a que los libros sigan circulando y el conocimiento llegue a más gente.",
             },
             {
               label: "Libros como bienes comunes",
-              text: "un libro ya leído no es un objeto que se guarda, es algo que puede seguir circulando. La plataforma gestiona entregas, no propiedades: regalar un ejemplar no lo pierde, lo pone en circulación.",
+              text: "un libro ya leído no es un objeto que se guarda, sino algo que puede seguir circulando. La plataforma gestiona entregas, no propiedades: regalar un ejemplar no es perderlo, es ponerlo en circulación.",
             },
           ],
         },
@@ -76,7 +76,7 @@ const ES = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "El código está publicado con licencia AGPL-3.0: cualquiera puede leerlo, auditarlo, modificarlo o montar su propia copia del servicio. No es solo que sea gratis; al estar a la vista, lo que la plataforma hace se puede comprobar en el código y en la documentación técnica. Esta instancia ejecuta exactamente ese código, sin añadidos.",
+          text: "El código está publicado con licencia AGPL-3.0: cualquiera puede leerlo, auditarlo, modificarlo o montar su propia copia del servicio. No solo es gratuito: al estar a la vista, lo que hace la plataforma se puede comprobar en el código y en la documentación técnica. Esta instancia ejecuta exactamente ese código, sin añadidos.",
         },
         {
           kind: "links",
@@ -113,7 +113,7 @@ const ES = (contact: string): TechnicalDocument => ({
           items: [
             {
               label: "Privacidad por defecto",
-              text: "el registro pide nombre, ciudad y correo, y la contraseña se guarda solo como hash; la biografía es opcional. No hay analítica de terceros ni píxeles de seguimiento: los contadores propios se quedan en la base de datos y se conservan 180 días. Todos los datos propios se pueden exportar en JSON y la cuenta se puede borrar por completo.",
+              text: "el registro pide nombre, ciudad, correo y contraseña —que se guarda solo como hash—; la biografía es opcional. No hay analítica de terceros ni píxeles de seguimiento: los avisos y la actividad propia se guardan en la base de datos y se purgan; los avisos leídos, a los 90 días, y los avisos y eventos de actividad, a los 180. Todos los datos propios se pueden exportar en JSON y la cuenta se puede borrar por completo.",
             },
             {
               label: "El catálogo público no lleva nombres",
@@ -121,7 +121,7 @@ const ES = (contact: string): TechnicalDocument => ({
             },
             {
               label: "Mensajería cifrada de extremo a extremo",
-              text: "la clave privada vive en el navegador y el servidor solo transporta sobres opacos. Lo delicado de la cuenta, como el segundo factor, se guarda cifrado con una clave que no está en la base de datos.",
+              text: "la clave privada vive en el navegador y el servidor solo transporta sobres opacos. Los datos delicados de la cuenta, como el segundo factor, se guardan cifrados con una clave que no está en la base de datos.",
             },
             {
               label: "Catalogación cuidada",
@@ -133,7 +133,7 @@ const ES = (contact: string): TechnicalDocument => ({
             },
             {
               label: "Alemán, castellano e inglés",
-              text: "la interfaz completa en los tres idiomas, con el contenido largo compuesto por idioma.",
+              text: "la interfaz está disponible por completo en los tres idiomas. Los textos largos no son una traducción superpuesta: se redactan en cada idioma.",
             },
             {
               label: "Copias de seguridad y continuidad",
@@ -168,7 +168,7 @@ const DE = (contact: string): TechnicalDocument => ({
   title: "Über das Projekt",
   updated: UPDATED,
   intro: [
-    "Wanderbibliothek ist ein Gemeinschaftsprojekt ohne kommerziellen Zweck: ein Ort, um die Bücher zu teilen, die uns am meisten geprägt haben, damit sie wieder zirkulieren und Wissen zwischen allen wächst.",
+    "Wanderbibliothek ist ein Gemeinschaftsprojekt ohne kommerziellen Zweck: ein Ort, um die Bücher zu teilen, die uns am meisten geprägt haben, damit sie wieder zirkulieren und Wissen unter allen wächst.",
   ],
   sections: [
     {
@@ -177,7 +177,7 @@ const DE = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "Eine Plattform zum Teilen und Tauschen gedruckter Bücher: Man stellt ein Exemplar mit Zustand und Stadt ein, sucht nach Titel, Autor:in oder Thema und verabredet die Übergabe zu zweit.",
+          text: "Eine Plattform zum Teilen und Tauschen gedruckter Bücher. Man stellt ein Exemplar mit Zustand und Stadt ein, sucht nach Titel, Autor:in oder Thema und verabredet die Übergabe zu zweit.",
         },
       ],
     },
@@ -187,11 +187,11 @@ const DE = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "Manche Bücher bewahren wir wegen der Spuren, die sie in uns hinterlassen haben. Sie weiterzugeben heißt, Wissen als ein Gemeingut zu behandeln, das wächst, wenn es geteilt wird, und nicht als Besitz, den jede und jeder für sich behält. Ein Buch, das zirkuliert, bringt mehr als eines, das im Regal bleibt: Lektüren, Gespräche und auch Widerspruch. Deshalb ist die Plattform für Titel gedacht, die etwas bedeuten, nicht für einen Bestand.",
+          text: "Manche Bücher bewahren wir wegen der Spuren, die sie in uns hinterlassen haben. Sie weiterzugeben heißt, Wissen als Gemeingut zu behandeln, das wächst, wenn es geteilt wird, und nicht als Besitz, den jede und jeder für sich behält. Ein Buch, das zirkuliert, bringt mehr als eines, das im Regal bleibt: Lektüren, Gespräche und auch Widerspruch. Deshalb ist die Plattform für Titel gedacht, die etwas bedeuten, nicht für ein Lager.",
         },
         {
           kind: "p",
-          text: "Hier wird nichts verkauft: Exemplare werden verschenkt oder getauscht, ohne Preis und ohne Gegenleistung. Es gibt keine interne Währung, keine Punkte für Aktivität und keine Ranglisten, die belohnen, wer am meisten einstellt: Erwartet wird Gegenseitigkeit, kein Guthaben.",
+          text: "Hier wird nichts verkauft: Exemplare werden verschenkt oder getauscht, ohne Preis und ohne Geld. Es gibt keine interne Währung, keine Punkte für Aktivität und keine Ranglisten, die belohnen, wer am meisten einstellt. Erwartet wird eine Kultur der Gegenseitigkeit, kein Guthaben.",
         },
       ],
     },
@@ -201,14 +201,14 @@ const DE = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "Das Projekt kostet nichts, zeigt keine Werbung und verkauft keine Daten. Es gibt auch kein Premium-Konto und keine bezahlten Plätze: Was die Plattform bietet, steht jedem Konto zur Verfügung.",
+          text: "Das Projekt kostet nichts, zeigt keine Werbung und verkauft keine Daten. Es gibt auch kein Premium-Konto und keine bezahlten Plätze: Alles, was die Plattform bietet, steht jedem Konto zur Verfügung.",
         },
         {
           kind: "terms",
           items: [
             {
               label: "Gegenseitigkeit",
-              text: "teilen heißt nicht, etwas dafür zu erwarten. Jede Person kann jedes Buch anfragen, und wer es hat, entscheidet frei, ob sie es verschenkt oder tauscht. Es gibt keine Gegenrechnung und keine Schulden zwischen Einzelnen: Jeder Beitrag hilft, dass die Bücher weiter zirkulieren und das Wissen mehr Menschen erreicht.",
+              text: "Teilen schafft keine Schuld. Jede Person kann jedes Buch anfragen, und wer es hat, entscheidet frei, ob sie es verschenkt oder tauscht. Es gibt keine Gegenrechnung und keine offenen Beträge zwischen Einzelnen: Jeder Beitrag hilft, dass die Bücher weiter zirkulieren und das Wissen mehr Menschen erreicht.",
             },
             {
               label: "Bücher als Gemeingut",
@@ -224,7 +224,7 @@ const DE = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "Der Code ist unter der AGPL-3.0-Lizenz veröffentlicht: Jede und jeder kann ihn lesen, prüfen, verändern oder den Dienst selbst betreiben. Er ist nicht nur kostenlos; weil er offenliegt, lässt sich nachprüfen, was die Plattform tut – im Code und in der technischen Dokumentation. Die Instanz, die diese Seite ausliefert, führt genau diesen Code aus, ohne Zusätze.",
+          text: "Der Code ist unter der AGPL-3.0-Lizenz veröffentlicht: Jede und jeder kann ihn lesen, prüfen, verändern oder den Dienst selbst betreiben. Er ist nicht nur kostenlos: Weil er offenliegt, lässt sich nachprüfen, was die Plattform tut – im Code und in der technischen Dokumentation. Die Instanz, die diese Seite ausliefert, führt genau diesen Code aus, ohne Zusätze.",
         },
         {
           kind: "links",
@@ -261,7 +261,7 @@ const DE = (contact: string): TechnicalDocument => ({
           items: [
             {
               label: "Datenschutz als Voreinstellung",
-              text: "die Registrierung verlangt Name, Stadt und E-Mail-Adresse, das Passwort wird nur als Hash gespeichert; die Biografie ist freiwillig. Es gibt keine Analyse von Dritten und keine Tracking-Pixel: eigene Zähler bleiben in der Datenbank und verfallen nach 180 Tagen. Alles Eigene lässt sich als JSON exportieren, und das Konto lässt sich vollständig löschen.",
+              text: "die Registrierung verlangt Name, Stadt, E-Mail-Adresse und Passwort – das Passwort wird nur als Hash gespeichert; die Biografie ist freiwillig. Es gibt keine Analyse von Dritten und keine Tracking-Pixel: Benachrichtigungen und eigene Aktivitätsdaten bleiben in der Datenbank und werden gelöscht; gelesene Benachrichtigungen nach 90 Tagen, Benachrichtigungen und Aktivitätsereignisse nach 180. Alle eigenen Daten lassen sich als JSON exportieren, und das Konto lässt sich vollständig löschen.",
             },
             {
               label: "Der öffentliche Katalog trägt keine Namen",
@@ -281,7 +281,7 @@ const DE = (contact: string): TechnicalDocument => ({
             },
             {
               label: "Deutsch, Spanisch und Englisch",
-              text: "die Oberfläche vollständig in den drei Sprachen, lange Texte je Sprache verfasst.",
+              text: "die Oberfläche ist vollständig in den drei Sprachen verfügbar. Die langen Texte sind keine Übersetzungen am Rand, sondern für jede Sprache eigenständig verfasst.",
             },
             {
               label: "Datensicherung und Fortbestand",
@@ -316,7 +316,7 @@ const EN = (contact: string): TechnicalDocument => ({
   title: "The project",
   updated: UPDATED,
   intro: [
-    "Wanderbibliothek is a community project with no commercial purpose: a place to share the books that have shaped us most, so they can circulate again and knowledge can grow between all of us.",
+    "Wanderbibliothek is a non-profit community project: a place to share the books that have shaped us most, so they can circulate again and knowledge can grow among all of us.",
   ],
   sections: [
     {
@@ -325,7 +325,7 @@ const EN = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "A platform for sharing and swapping printed books: you list a copy with its condition and city, search by title, author or subject, and the two of you agree the hand-over.",
+          text: "A platform for sharing and swapping printed books. You list a copy with its condition and city, search by title, author or subject, and the two of you agree on the hand-over.",
         },
       ],
     },
@@ -335,11 +335,11 @@ const EN = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "Some books we keep for the mark they left on us. Passing them on is a way of treating knowledge as a commons that grows when shared, rather than as property each of us keeps. A book in circulation does more than one left on a shelf: it produces readings, conversations and disagreement. That is why the platform is meant for titles that matter, not for stock.",
+          text: "Some books we keep for the mark they left on us. Passing them on treats knowledge as a commons that grows when shared, rather than as property each of us holds on to. A book in circulation does more than one left on a shelf: it produces readings, conversations and disagreement. That is why the platform is meant for titles that matter, not for accumulating stock.",
         },
         {
           kind: "p",
-          text: "Nothing is sold here: copies are given away or swapped, with no price and no payment. There is no internal currency, no points for activity and no rankings that reward those who post the most: what is expected is reciprocity, not a balance.",
+          text: "Nothing is sold here: copies are given away or swapped, with no price and no money changing hands. There is no internal currency, no points for activity and no rankings that reward those who post the most. What is expected is a culture of reciprocity, not a balance.",
         },
       ],
     },
@@ -356,7 +356,7 @@ const EN = (contact: string): TechnicalDocument => ({
           items: [
             {
               label: "Reciprocity",
-              text: "sharing does not mean expecting something in return. Anyone can ask for any book and whoever has it decides freely whether to give it away or swap it. There are no equivalents and no individual debts: every contribution helps keep books in circulation and knowledge reaching more people.",
+              text: "sharing creates no debt. Anyone can ask for any book and whoever has it decides freely whether to give it away or swap it. There are no equivalents and no outstanding balances between individuals: every contribution helps keep books in circulation and knowledge reaching more people.",
             },
             {
               label: "Books as commons",
@@ -372,7 +372,7 @@ const EN = (contact: string): TechnicalDocument => ({
       blocks: [
         {
           kind: "p",
-          text: "The code is published under the AGPL-3.0 licence: anyone can read it, audit it, change it or run the service themselves. It is not only free of charge; because it is open, what the platform does can be checked in the code and in the technical documentation. The instance serving this page runs exactly that code, with nothing added.",
+          text: "The code is published under the AGPL-3.0 licence: anyone can read it, audit it, change it or run the service themselves. It is not only free of charge: because it is open, what the platform does can be checked in the code and in the technical documentation. The instance serving this page runs exactly that code, with nothing added.",
         },
         {
           kind: "links",
@@ -409,7 +409,7 @@ const EN = (contact: string): TechnicalDocument => ({
           items: [
             {
               label: "Privacy by default",
-              text: "signing up asks for a name, a city and an email address, and the password is stored only as a hash; the biography is optional. There is no third-party analytics and no tracking pixels: the project's own counters stay in the database and expire after 180 days. All your own data can be exported as JSON, and the account can be deleted entirely.",
+              text: "signing up asks for a name, a city, an email address and a password — stored only as a hash —; the biography is optional. There is no third-party analytics and no tracking pixels: notifications and the project's own activity data stay in the database and are purged; read notifications after 90 days, and notifications and activity events after 180. All your own data can be exported as JSON, and the account can be deleted entirely.",
             },
             {
               label: "The public catalogue carries no names",
@@ -417,7 +417,7 @@ const EN = (contact: string): TechnicalDocument => ({
             },
             {
               label: "End-to-end encrypted messaging",
-              text: "the private key stays in the browser, and the server only relays opaque envelopes. Account secrets such as the second factor are stored encrypted with a key that is not in the database.",
+              text: "the private key stays in the browser, and the server only relays opaque envelopes. Sensitive account details such as the second factor are stored encrypted with a key that is not in the database.",
             },
             {
               label: "Careful cataloguing",
@@ -425,11 +425,11 @@ const EN = (contact: string): TechnicalDocument => ({
             },
             {
               label: "Accessibility",
-              text: "sufficient contrast, visible focus, generous touch targets, keyboard operation and screen-reader labels, including when less motion is asked for.",
+              text: "sufficient contrast, visible focus, generous touch targets, keyboard operation and screen-reader labels, including when less motion is requested.",
             },
             {
               label: "German, Spanish and English",
-              text: "the whole interface in the three languages, with long-form text written per language.",
+              text: "the interface is fully available in the three languages. The long texts are not an overlay translation: each language has its own version.",
             },
             {
               label: "Backups and continuity",
