@@ -15,7 +15,12 @@ import { socialMetadata } from "@/lib/social";
 import { getPublicWork, listBookContributors, listBookIdentifiers } from "@/lib/repo";
 import { siteUrl } from "@/lib/site";
 import { toneForId } from "@/lib/text";
-import { availabilitySummary, workSummary, workTitle } from "@/lib/work-summary";
+import {
+  availabilitySummary,
+  circulationTitle,
+  workSummary,
+  workTitle,
+} from "@/lib/work-summary";
 
 export const instant = false;
 
@@ -59,9 +64,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ...socialMetadata({
       locale: socialLocale,
       path: `/werk/${work.id}`,
-      title: workTitle(work, socialLocale),
-      // La vista previa no repite título ni autoría: ya están en el título de
-      // la tarjeta y en el propio aviso. Aquí solo va la disponibilidad.
+      title: circulationTitle(work, socialLocale),
+      // La vista previa no repite título ni autoría: el título social ya dice
+      // que el libro está en circulación y aquí solo va la disponibilidad.
       description: availabilitySummary(work, socialLocale),
       // La tarjeta de la obra y no la portada suelta: la portada es vertical
       // (231×400 la de este ejemplar) y la vista previa se dibuja apaisada, así

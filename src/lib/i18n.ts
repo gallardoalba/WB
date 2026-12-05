@@ -1151,6 +1151,8 @@ export const DE = {
   "Una biblioteca descentralizada impulsada por la comunidad que cree que el conocimiento crece cuando se comparten libros, ideas y experiencias. Gratis, sin publicidad, sin venta de datos, por la propiedad colectiva.": "Eine dezentrale Bibliothek, getragen von der Gemeinschaft, die glaubt, dass Wissen wächst, wenn Bücher, Ideen und Erfahrungen geteilt werden. Kostenlos, keine Werbung, kein Datenhandel, für kollektives Eigentum.",
   // Catálogo público (lo que indexan los buscadores)
   "Este libro no está en el catálogo": "Dieses Buch ist nicht im Katalog",
+  "En circulación: {title}": "Im Umlauf: {title}",
+  "No está en circulación: {title}": "Nicht im Umlauf: {title}",
   "«{title}» de {author}: {n} ejemplares disponibles en {cities}.": "„{title}“ von {author}: {n} Exemplare verfügbar in {cities}.",
   "«{title}» de {author}: 1 ejemplar disponible en {cities}.": "„{title}“ von {author}: 1 Exemplar verfügbar in {cities}.",
   "«{title}» de {author}: ahora mismo no hay ejemplares disponibles.": "„{title}“ von {author}: derzeit sind keine Exemplare verfügbar.",
@@ -2552,6 +2554,8 @@ export const EN = {
   "Una biblioteca descentralizada impulsada por la comunidad que cree que el conocimiento crece cuando se comparten libros, ideas y experiencias. Gratis, sin publicidad, sin venta de datos, por la propiedad colectiva.": "A decentralised, community-driven library built on the belief that knowledge grows when books, ideas and experiences are shared. Free, no ads, no data trading, for collective ownership.",
   // Public catalogue (what search engines index)
   "Este libro no está en el catálogo": "This book is not in the catalogue",
+  "En circulación: {title}": "In circulation: {title}",
+  "No está en circulación: {title}": "Not in circulation: {title}",
   "«{title}» de {author}: {n} ejemplares disponibles en {cities}.": "“{title}” by {author}: {n} copies available in {cities}.",
   "«{title}» de {author}: 1 ejemplar disponible en {cities}.": "“{title}” by {author}: 1 copy available in {cities}.",
   "«{title}» de {author}: ahora mismo no hay ejemplares disponibles.": "“{title}” by {author}: there are no copies available right now.",

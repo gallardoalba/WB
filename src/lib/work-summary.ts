@@ -17,6 +17,24 @@ export function workTitle(work: Pick<PublicWork, "title" | "author">, locale: Lo
 }
 
 /**
+ * Título social con el estado de circulación.
+ *
+ * No es el título de la página: allí manda el título y la autoría. En una vista
+ * previa compartida interesa que lo primero que se lea sea que el libro está
+ * circulando o que ahora no lo está.
+ */
+export function circulationTitle(
+  work: Pick<PublicWork, "title" | "copies">,
+  locale: Locale,
+): string {
+  const title = cleanWhitespace(work.title);
+  if (work.copies === 0) {
+    return translate(locale, "No está en circulación: {title}", { title });
+  }
+  return translate(locale, "En circulación: {title}", { title });
+}
+
+/**
  * Resumen completo de la obra para la descripción y los datos estructurados.
  *
  * En castellano y en alemán el singular no se forma cambiando la terminación
