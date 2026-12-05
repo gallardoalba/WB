@@ -11,6 +11,7 @@ import { test } from "node:test";
 import {
   adminActionSchema,
   localeSchema,
+  logoutSchema,
   moderationSchema,
   profileUpdateSchema,
   requestUpdateSchema,
@@ -168,4 +169,11 @@ test("archivar y cambiar de estado son peticiones distintas", () => {
     primerError(requestUpdateSchema.safeParse({ status: "cancelled", archived: true })),
     "Indica un estado o si se archiva el intercambio.",
   );
+});
+
+test("cerrar sesión sin Push no es un cuerpo inválido", () => {
+  assert.equal(logoutSchema.safeParse({}).success, true);
+  assert.equal(logoutSchema.safeParse({ endpoint: null }).success, true);
+  assert.equal(logoutSchema.safeParse({ endpoint: "https://push.example/sub/1" }).success, true);
+  assert.equal(logoutSchema.safeParse({ endpoint: "no-es-url" }).success, false);
 });

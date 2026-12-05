@@ -14,7 +14,7 @@ import { socialMetadata } from "@/lib/social";
 import { getPublicWork } from "@/lib/repo";
 import { siteUrl } from "@/lib/site";
 import { toneForId } from "@/lib/text";
-import { availabilitySummary, workSummary } from "@/lib/work-summary";
+import { availabilitySummary, workSummary, workTitle } from "@/lib/work-summary";
 
 export const instant = false;
 
@@ -45,15 +45,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
   const description = workSummary(work, locale);
+  const title = workTitle(work, locale);
   return {
-    title: `${work.title} — ${work.author}`,
+    title,
     description,
     alternates: alternatesFor(locale, `/werk/${work.id}`),
     robots: { index: false, follow: true },
     ...socialMetadata({
       locale,
       path: `/werk/${work.id}`,
-      title: `${work.title} — ${work.author}`,
+      title,
       // La vista previa no repite título ni autoría: ya están en el título de
       // la tarjeta y en el propio aviso. Aquí solo va la disponibilidad.
       description: availabilitySummary(work, locale),

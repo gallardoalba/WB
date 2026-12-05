@@ -477,7 +477,9 @@ export const deleteAccountSchema = z.object({
 });
 
 export const logoutSchema = z.object({
-  endpoint: z.string().url("El endpoint Push no es válido.").max(2_000).optional(),
+  // Un navegador sin Push devuelve `null`: no es un error, no hay nada que
+  // dar de baja en el servidor.
+  endpoint: z.string().url("El endpoint Push no es válido.").max(2_000).nullish(),
 });
 
 export const accountExportSchema = z.object({
