@@ -28,3 +28,10 @@ Ver `docs/personas.md`. Cada ronda debe incluir al menos una persona con poca fa
 
 ## Checklist DIN SPEC 66336
 Revisar los 13 puntos del Servicestandard: entender necesidades, problema y objetivos, responsabilidad, probar y adaptar, reutilizar, accesibilidad, estándares abiertos, privacidad, seguridad, open source, disponibilidad, medición y marco legal.
+
+## Estado
+
+- Kit y plantilla de issues preparados.
+- Revisión heurística inicial (2026-12-05): se revisaron las tareas clave de catálogo, facetas, sin resultados, ayuda, boletín y reporte de metadatos.
+- Auditoría automatizada: axe pasa en las páginas de servicio y en el catálogo sin resultados; la suite completa de Chromium pasa.
+- **Pendiente:** la ronda con 5 personas reales requiere agenda y participantes; no se sustituye por pruebas automáticas.

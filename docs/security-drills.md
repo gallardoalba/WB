@@ -13,3 +13,7 @@
 - Revisión de retención y contratos.
 
 Registrar fecha, participantes, resultado y acciones.
+
+## Registro
+
+- **2026-12-05 — Restauración real (local).** Copia cifrada de 2,1 MB generada con `db:backup`; restaurada con `db:restore-drill` en un directorio limpio. Resultado: integridad `ok`, 66 tablas, esquema v81, 1 libro de prueba, restauración aceptada por el código actual. Aviso sin impacto: la base de prueba no tenía carpeta de portadas.

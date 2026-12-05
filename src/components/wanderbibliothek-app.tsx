@@ -36,6 +36,7 @@ import {
   X,
 } from "lucide-react";
 import { CatalogFacets } from "./catalog-facets";
+import { ZeroResultsSuggestions } from "./zero-results";
 import { ListingCard } from "./listing-card";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { OnboardingTour } from "./onboarding-tour";
@@ -773,11 +774,22 @@ export default function WanderbibliothekApp({
     !filters.tag &&
     filters.category === "Todos" &&
     filters.language === "Todos" &&
-    filters.radius === 0;
+    filters.radius === 0 &&
+    !filters.city &&
+    !filters.condition;
 
   function clearFilters() {
     setSearch("");
-    navigate({ q: "", tag: "", category: "Todos", language: "Todos", radius: 0, page: 1 });
+    navigate({
+      q: "",
+      tag: "",
+      city: "",
+      condition: "",
+      category: "Todos",
+      language: "Todos",
+      radius: 0,
+      page: 1,
+    });
   }
 
   // Teclado de las pestañas: flechas, Inicio y Fin (patrón tablist).
@@ -1688,6 +1700,21 @@ export default function WanderbibliothekApp({
                         </button>
                       )
                     }
+                  />
+                )}
+                {visibleListings.length === 0 && !emptyCatalog && view !== "shelf" && (
+                  <ZeroResultsSuggestions
+                    filters={{
+                      q: filters.q,
+                      category: filters.category,
+                      language: filters.language,
+                      tag: filters.tag,
+                      radius: filters.radius,
+                      city: filters.city,
+                      condition: filters.condition,
+                    }}
+                    onSelect={(patch) => navigate({ ...patch, page: 1 })}
+                    onClear={clearFilters}
                   />
                 )}
                 </div>

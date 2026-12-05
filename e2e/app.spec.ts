@@ -717,3 +717,13 @@ test("las facetas del catálogo filtran y actualizan la URL", async ({ page }) =
     facets.locator(".filter-chip.selected", { hasText: "Humanidades" }).first(),
   ).toBeVisible();
 });
+
+test("una búsqueda sin resultados ofrece sugerencias", async ({ page }) => {
+  await page.goto("/descubrir?q=marcuse%20zzz&city=Freiburg");
+  await waitForHydration(page);
+
+  const suggestions = page.locator(".zero-results");
+  await expect(suggestions).toBeVisible();
+  await expect(suggestions.locator(".zero-results-works")).toContainText("Marcuse");
+  await expect(suggestions.getByRole("button", { name: "Quitar ciudad" })).toBeVisible();
+});

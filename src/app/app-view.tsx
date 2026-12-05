@@ -7,6 +7,7 @@ import { VIEWS, homeCatalogLanguage, type View } from "@/lib/domain";
 import { getLocale } from "@/lib/i18n-server";
 import { publicActivity, publicStats } from "@/lib/public-data";
 import { expireStaleRequestsThrottled, getSnapshot } from "@/lib/repo";
+import { logSearchMiss } from "@/lib/search-misses";
 import { catalogParamsSchema } from "@/lib/validation";
 
 /**
@@ -105,6 +106,18 @@ export async function renderAppView(routeView: View, raw: RawParams, path: strin
         expireStaleRequestsThrottled();
       } catch (error) {
         console.error("[repo] no se pudieron expirar solicitudes", error);
+      }
+    });
+  }
+
+  // Un cero en una búsqueda es una pista de catálogo, no un aviso para quien
+  // busca: se guarda después de responder, sin usuario ni IP.
+  if (view === "discover" && params.page === 1 && params.q.trim() && snapshot.total === 0) {
+    after(async () => {
+      try {
+        logSearchMiss(params.q);
+      } catch (error) {
+        console.error("[search] no se pudo registrar la búsqueda sin resultados", error);
       }
     });
   }

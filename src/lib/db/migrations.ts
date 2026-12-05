@@ -2581,6 +2581,22 @@ function migrateToV80(db: Db) {
   db.pragma("user_version = 80");
 }
 
+function migrateToV81(db: Db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS search_misses (
+      day TEXT NOT NULL,
+      query_key TEXT NOT NULL,
+      query_text TEXT NOT NULL,
+      hits INTEGER NOT NULL DEFAULT 0,
+      first_seen_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      PRIMARY KEY (day, query_key)
+    );
+    CREATE INDEX IF NOT EXISTS search_misses_day ON search_misses(day);
+  `);
+  db.pragma("user_version = 81");
+}
+
 export function migrate(db: Db) {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
@@ -2749,6 +2765,7 @@ export function migrate(db: Db) {
   if (userVersion(db) < 78) db.transaction(() => migrateToV78(db))();
   if (userVersion(db) < 79) db.transaction(() => migrateToV79(db))();
   if (userVersion(db) < 80) db.transaction(() => migrateToV80(db))();
+  if (userVersion(db) < 81) db.transaction(() => migrateToV81(db))();
 
   backfillSearchKeys(db);
 }

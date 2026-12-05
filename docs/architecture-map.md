@@ -1,7 +1,7 @@
 # Mapa de arquitectura de Wanderbibliothek
 
 > Generado por `npm run docs:map`. No editar a mano.
-> Esquema actual: v80.
+> Esquema actual: v81.
 
 ## Rutas API
 
@@ -53,6 +53,7 @@
 | `/api/books/:bookId/reading-state` | GET, POST | JSON | `src/app/api/books/[bookId]/reading-state/route.ts` |
 | `/api/books/:bookId/want` | GET, POST | JSON | `src/app/api/books/[bookId]/want/route.ts` |
 | `/api/catalog/facets` | GET | JSON | `src/app/api/catalog/facets/route.ts` |
+| `/api/catalog/suggestions` | GET | JSON | `src/app/api/catalog/suggestions/route.ts` |
 | `/api/cities` | GET | JSON | `src/app/api/cities/route.ts` |
 | `/api/comments/:commentId` | DELETE | JSON | `src/app/api/comments/[commentId]/route.ts` |
 | `/api/comments/:commentId/body` | GET | JSON | `src/app/api/comments/[commentId]/body/route.ts` |
@@ -110,7 +111,7 @@
 
 ## Tablas SQLite
 
-54 tablas de dominio en la instantánea del esquema.
+55 tablas de dominio en la instantánea del esquema.
 
 ```
 account_tokens
@@ -160,6 +161,7 @@ request_reads
 requests
 reviews
 saved_searches
+search_misses
 sessions
 throttle
 totp_recovery_codes
@@ -211,7 +213,7 @@ src/lib/repo/works.ts
 
 ## Tests
 
-- Unitarios/integración: 155 ficheros en `tests/`.
+- Unitarios/integración: 156 ficheros en `tests/`.
 - Navegador: 14 ficheros en `e2e/`.
 
 ### Unitarios
@@ -307,6 +309,7 @@ tests/route.test.ts
 tests/saved-searches.test.ts
 tests/schema-snapshot.test.ts
 tests/schema.test.ts
+tests/search-suggestions.test.ts
 tests/secret-box-formats.test.ts
 tests/security.test.ts
 tests/sensitive-routes.test.ts

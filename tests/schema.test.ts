@@ -66,6 +66,7 @@ const EXPECTED_TABLES = [
   "requests",
   "reviews",
   "saved_searches",
+  "search_misses",
   "sessions",
   "throttle",
   "totp_recovery_codes",
