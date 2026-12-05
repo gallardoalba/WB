@@ -79,6 +79,20 @@ export function summarize(samples: LoadSample[], elapsedMs: number): LoadSummary
   };
 }
 
+export function thresholdFailure(summary: LoadSummary, options: LoadOptions): string | null {
+  if (summary.total === 0) return "no se completó ninguna petición.";
+  if (summary.errorRate > options.maxErrorRate) {
+    return `tasa de error ${(summary.errorRate * 100).toFixed(2)} % por encima del umbral.`;
+  }
+  if (summary.p95Ms > options.maxP95Ms) {
+    return `p95 ${summary.p95Ms.toFixed(0)} ms por encima del umbral.`;
+  }
+  if (summary.rateLimitedRate > options.maxRateLimitedRate) {
+    return `tasa de respuestas 429 ${(summary.rateLimitedRate * 100).toFixed(2)} % por encima del umbral.`;
+  }
+  return null;
+}
+
 export function parseArgs(argv: string[]): LoadOptions {
   const options: LoadOptions = {
     baseUrl: process.env.BASE_URL ?? "http://localhost:3000",
@@ -214,18 +228,8 @@ async function main(): Promise<void> {
   printSummary(summary, options);
   console.log(`CARGA_RESULT=${JSON.stringify(summary)}`);
 
-  if (summary.total === 0) throw new Error("no se completó ninguna petición.");
-  if (summary.errorRate > options.maxErrorRate) {
-    throw new Error(`tasa de error ${(summary.errorRate * 100).toFixed(2)} % por encima del umbral.`);
-  }
-  if (summary.p95Ms > options.maxP95Ms) {
-    throw new Error(`p95 ${summary.p95Ms.toFixed(0)} ms por encima del umbral.`);
-  }
-  if (summary.rateLimitedRate > options.maxRateLimitedRate) {
-    throw new Error(
-      `tasa de respuestas 429 ${(summary.rateLimitedRate * 100).toFixed(2)} % por encima del umbral.`,
-    );
-  }
+  const failure = thresholdFailure(summary, options);
+  if (failure) throw new Error(failure);
 }
 
 if (process.argv[1]?.endsWith("carga-publica.ts")) {

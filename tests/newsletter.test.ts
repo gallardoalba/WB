@@ -86,7 +86,7 @@ test("la purga borra bajas antiguas y altas no confirmadas", () => {
     "UPDATE newsletter_subscriptions SET unsubscribed_at = '2000-01-01T00:00:00.000Z' WHERE email = 'purga-baja@example.test'",
   ).run();
   db.prepare(
-    "UPDATE newsletter_subscriptions SET created_at = '2000-01-01T00:00:00.000Z' WHERE email = 'purga-pendiente@example.test'",
+    "UPDATE newsletter_subscriptions SET created_at = '2000-01-01T00:00:00.000Z', token_expires_at = '2000-01-01T00:00:00.000Z' WHERE email = 'purga-pendiente@example.test'",
   ).run();
   const purged = repo.purgeNewsletterSubscriptions();
   assert.ok(purged.unsubscribed >= 1);
@@ -95,4 +95,18 @@ test("la purga borra bajas antiguas y altas no confirmadas", () => {
     .prepare("SELECT COUNT(*) AS n FROM newsletter_subscriptions WHERE email IN ('purga-baja@example.test','purga-pendiente@example.test')")
     .get() as { n: number };
   assert.equal(rows.n, 0);
+});
+
+test("una alta pendiente con token renovado no se purga por su fecha antigua", () => {
+  assert.equal(repo.subscribeNewsletter("renovada@example.test"), "pending");
+  const db = dbModule.getDb();
+  db.prepare(
+    "UPDATE newsletter_subscriptions SET created_at = '2000-01-01T00:00:00.000Z', token_expires_at = '2999-01-01T00:00:00.000Z' WHERE email = 'renovada@example.test'",
+  ).run();
+  const purged = repo.purgeNewsletterSubscriptions();
+  const row = db
+    .prepare("SELECT COUNT(*) AS n FROM newsletter_subscriptions WHERE email = 'renovada@example.test'")
+    .get() as { n: number };
+  assert.equal(purged.pending, 0);
+  assert.equal(row.n, 1);
 });

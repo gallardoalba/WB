@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 
+import Ajv from "ajv";
+
 process.env.WANDERBIBLIOTHEK_DB = ":memory:";
 process.env.SEED_DEMO = "0";
 process.env.NEXT_PUBLIC_SITE_URL = "https://wanderbibliothek.org";
@@ -84,6 +86,31 @@ test("las rutas públicas de catálogo responden sin sesión", async () => {
   assert.equal(detailSchema.allOf, undefined);
   assert.ok(detailSchema.properties?.identifiers);
   assert.ok(detailSchema.properties?.contributors);
+  const validateDetail = new Ajv().compile({
+    ...(detailSchema as Record<string, unknown>),
+    components: document.components,
+  });
+  assert.equal(
+    validateDetail({
+      id: "bok_pr",
+      title: "Der Doppelgänger",
+      author: "Fjodor M. Dostojewski",
+      category: "Ficción",
+      language: "Alemán",
+      isbn: "9783866742390",
+      publisher: null,
+      year: null,
+      series: null,
+      pages: null,
+      copies: 1,
+      cities: [],
+      url: "https://wanderbibliothek.org/werk/bok_pr",
+      identifiers: [],
+      contributors: [],
+    }),
+    true,
+    JSON.stringify(validateDetail.errors),
+  );
   // Cada $ref tiene que resolver a un componente real y cada operación debe
   // declarar al menos una respuesta con contenido.
   const refs = [...JSON.stringify(document).matchAll(/"\$ref":"#\/components\/schemas\/([^"]+)"/g)].map(

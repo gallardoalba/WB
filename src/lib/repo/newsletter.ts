@@ -162,7 +162,7 @@ export function purgeNewsletterSubscriptions(
     .prepare(
       `DELETE FROM newsletter_subscriptions
         WHERE status = 'pending'
-          AND created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now', ?)`,
+          AND token_expires_at < strftime('%Y-%m-%dT%H:%M:%fZ','now', ?)`,
     )
     .run(`-${pendingDays} days`).changes;
   return { unsubscribed, pending };

@@ -111,3 +111,70 @@ test("una base v83 deduplica avisos want y crea la garantía de unicidad", () =>
   );
   db.close();
 });
+
+test("una base v83 con datos sucios migra sin perder catálogo ni alertas", () => {
+  const db = new Database(":memory:");
+  migrate(db);
+  db.exec("DROP INDEX IF EXISTS notifications_want_listing");
+  db.prepare(
+    `INSERT INTO users (id, name, email, password_hash, city, bio, created_at)
+     VALUES ('usr_dirty', 'Dirty', 'dirty@example.test', 'x', 'Freiburg', '', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO books (id, title, title_key, author, category, created_at)
+     VALUES ('bok_dirty', 'Sucio', 'sucio', 'Autora', 'Ficción', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+     VALUES ('lst_dirty', 'bok_dirty', 'usr_dirty', 'Buen estado', 'Freiburg', 'available', 'sucio', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO entities (id, kind, preferred_name, wikidata_id, created_at)
+     VALUES ('ent_dirty', 'person', 'Autora', 'Q424250', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO book_identifiers (id, book_id, scheme, value, created_at)
+     VALUES ('bid_dirty', 'bok_dirty', 'wikidata', 'Q424250', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO book_contributors (book_id, entity_id, role, position)
+     VALUES ('bok_dirty', 'ent_dirty', 'author', 0)`,
+  ).run();
+  db.prepare(
+    `INSERT INTO saved_searches (id, user_id, name, query_json, last_run_at, last_run_listing_id, created_at)
+     VALUES ('srch_dirty', 'usr_dirty', 'Vieja', '{}', '2026-01-01T00:00:00.000Z', NULL, '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO metadata_reports (id, book_id, reporter_id, reason, details, status, created_at)
+     VALUES ('mdr_dirty', 'bok_dirty', NULL, 'title', 'Viejo', 'open', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO notifications (id, user_id, type, title, body, listing_id, created_at)
+     VALUES ('ntf_dirty_1', 'usr_dirty', 'want', 'Aviso', '', 'lst_dirty', '2026-01-01T00:00:00.000Z'),
+            ('ntf_dirty_2', 'usr_dirty', 'want', 'Aviso', '', 'lst_dirty', '2026-01-02T00:00:00.000Z')`,
+  ).run();
+  db.pragma("user_version = 83");
+
+  migrate(db);
+
+  assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION);
+  const counts = db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM book_identifiers WHERE id = 'bid_dirty') AS identifiers,
+         (SELECT COUNT(*) FROM book_contributors WHERE book_id = 'bok_dirty') AS contributors,
+         (SELECT COUNT(*) FROM saved_searches WHERE id = 'srch_dirty') AS searches,
+         (SELECT COUNT(*) FROM metadata_reports WHERE id = 'mdr_dirty') AS reports,
+         (SELECT COUNT(*) FROM notifications WHERE type = 'want' AND listing_id = 'lst_dirty') AS notifications`,
+    )
+    .get() as Record<string, number>;
+  assert.deepEqual(counts, {
+    identifiers: 1,
+    contributors: 1,
+    searches: 1,
+    reports: 1,
+    notifications: 1,
+  });
+  assert.equal((db.pragma("foreign_key_check") as unknown[]).length, 0);
+  db.close();
+});
