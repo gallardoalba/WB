@@ -10,7 +10,7 @@ Wanderbibliothek is a community project with no commercial purpose: a place to s
 
 Some books stay with us because of what they mean and the mark they leave. Passing them on is a way of sharing what we learned from them and of treating the library as a commons rather than a private collection.
 
-Knowledge is not property each of us keeps, but a commons that grows when it circulates: a book in circulation produces readings, conversations and also disagreement. That is why the platform is meant for titles that matter, not for stock.
+Knowledge is not something each of us keeps as property; it is a commons that grows as it circulates. A book that travels sparks new readings, conversations, and, yes, disagreement; what makes a title matter is not where it sits but what it sets in motion.
 
 ## What you can do
 
