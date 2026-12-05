@@ -49,8 +49,7 @@ type DrillReport = {
   rtoMs: number;
   backupRestoreMs: number;
   bootMs: number;
-  checks: DrillCheck[];
-  versionStatus: number | null;
+  checks: Array<{ name: string; ok: boolean }>;
   reportPath?: string;
 };
 
@@ -210,18 +209,6 @@ async function main(): Promise<void> {
     console.log(`   /api/health respondió en ${bootMs} ms; simulacro completo en ${rtoMs} ms.`);
 
     const checks: DrillCheck[] = [];
-    // No se vuelca el cuerpo de /api/version (dato de red) en el informe: basta
-    // con el estado HTTP. Así el fichero solo contiene datos locales y
-    // controlados.
-    let versionStatus: number | null = null;
-    try {
-      const versionResponse = await fetch(`${baseUrl}/api/version`, {
-        signal: AbortSignal.timeout(5_000),
-      });
-      versionStatus = versionResponse.status;
-    } catch {
-      versionStatus = null;
-    }
     await check(checks, "health", `${baseUrl}/api/health`, async (response) => {
       const body = (await response.json()) as { status?: string };
       return body.status === "ok" ? null : "status distinto de ok";
@@ -262,8 +249,10 @@ async function main(): Promise<void> {
       rtoMs,
       backupRestoreMs,
       bootMs,
-      checks,
-      versionStatus,
+      // El informe solo guarda el resultado local de cada comprobación. Los
+      // detalles HTTP se quedan en consola: así no se escribe en disco ningún
+      // valor derivado de la respuesta de red.
+      checks: checks.map(({ name, ok }) => ({ name, ok })),
     };
 
     const reportDir = path.join(process.cwd(), ".data", "reports");
