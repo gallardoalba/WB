@@ -9,7 +9,7 @@ import { getDb } from "./db";
 import { TAGS } from "./domain";
 import type { CatalogParams } from "./validation";
 import { normalizeText } from "./text";
-import { OWNER_ACTIVE, VISIBILITY } from "./repo/shared";
+import { BLOCK_FILTER, OWNER_ACTIVE, VISIBILITY } from "./repo/shared";
 
 export type SearchSuggestions = {
   tags: string[];
@@ -22,7 +22,10 @@ function orQuery(query: string): string {
   return tokens.map((token) => `"${token.replace(/"/g, "")}"*`).join(" OR ");
 }
 
-export function suggestionsForMiss(params: CatalogParams): SearchSuggestions {
+export function suggestionsForMiss(
+  params: CatalogParams,
+  viewerId: string | null = null,
+): SearchSuggestions {
   const query = orQuery(params.q);
   const broaden: SearchSuggestions["broaden"] = [];
   if (params.city) broaden.push("city");
@@ -43,11 +46,12 @@ export function suggestionsForMiss(params: CatalogParams): SearchSuggestions {
           AND l.status = 'available'
           AND ${OWNER_ACTIVE}
           AND ${VISIBILITY}
+          AND ${BLOCK_FILTER}
         GROUP BY lt.tag
         ORDER BY n DESC, lt.tag ASC
         LIMIT 8`,
     )
-    .all({ match: query }) as { tag: string; n: number }[];
+    .all({ match: query, userId: viewerId ?? "" }) as { tag: string; n: number }[];
   const tags = tagRows
     .map((row) => row.tag)
     .filter((tag) => (TAGS as readonly string[]).includes(tag))
@@ -62,11 +66,17 @@ export function suggestionsForMiss(params: CatalogParams): SearchSuggestions {
           AND l.status = 'available'
           AND ${OWNER_ACTIVE}
           AND ${VISIBILITY}
+          AND ${BLOCK_FILTER}
         GROUP BY b.id
         ORDER BY copies DESC, b.title COLLATE NOCASE ASC
         LIMIT 5`,
     )
-    .all({ match: query }) as { id: string; title: string; author: string; copies: number }[];
+    .all({ match: query, userId: viewerId ?? "" }) as {
+    id: string;
+    title: string;
+    author: string;
+    copies: number;
+  }[];
 
   return { tags, works: works.map(({ id, title, author }) => ({ id, title, author })), broaden };
 }

@@ -45,3 +45,17 @@ test("el informe de calidad cuenta los huecos del catálogo", () => {
   assert.ok(quality.booksWithoutIdentifiers >= 1);
   assert.ok(quality.openReports >= 0);
 });
+
+test("un informe cerrado no se vuelve a resolver", () => {
+  const report = repo.createMetadataReport({
+    bookId: "bok_r",
+    reporterId: null,
+    reason: "title",
+    details: "",
+  });
+  repo.resolveMetadataReport(report.id, "usr_admin", "resolved");
+  assert.throws(
+    () => repo.resolveMetadataReport(report.id, "usr_admin", "dismissed"),
+    /ya está cerrado/,
+  );
+});

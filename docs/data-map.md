@@ -8,6 +8,6 @@
 | Social | comments, reviews, follows, lists | comunidad | según visibilidad |
 | Moderación | reports, appeals, admin_audit | seguridad y convivencia | moderación |
 | Operación | jobs, throttle, metrics_samples | entrega y salud | operación |
-| Nuevos | book_identifiers, entities, book_contributors, saved_searches, metadata_reports, newsletter_subscriptions | metadatos, alertas y boletín | según función |
+| Nuevos | book_identifiers, entities, book_contributors, saved_searches, metadata_reports, newsletter_subscriptions, search_misses, notifications | metadatos, alertas, boletín y calidad | según función |
 
 Regla: ningún dato personal en la API pública ni en JSON-LD.

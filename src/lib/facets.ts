@@ -11,6 +11,7 @@ import type { CatalogParams } from "./validation";
 import { normalizeText } from "./text";
 import {
   BLOCK_FILTER,
+  CITY_VISIBLE,
   distanceParts,
   ftsQuery,
   OWNER_ACTIVE,
@@ -55,7 +56,7 @@ function baseQuery(
     binds.tag = params.tag;
   }
   if (params.city && omit !== "city") {
-    clauses.push("l.city = @filterCity");
+    clauses.push(`${CITY_VISIBLE} AND l.city = @filterCity`);
     binds.filterCity = params.city;
   }
   if (params.condition && omit !== "condition") {
@@ -109,7 +110,7 @@ function values(
       : dimension === "language"
         ? "b.language"
         : dimension === "city"
-          ? "l.city"
+          ? "CASE WHEN u.city_precision = 'hidden' THEN '' ELSE l.city END"
           : "l.condition";
   return db
     .prepare(

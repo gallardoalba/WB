@@ -40,7 +40,7 @@ La IA generativa se descarta explícitamente: solo se conservan sugerencias dete
 | Restauración | Simulacro local reproducible con `npm run simulacro:restauracion` y evidencia registrada |
 | Seguridad operativa | Runbooks y tabla de evidencias en `docs/security-drills.md`; simulacro de incidente y rotación real pendientes |
 | App Android, push y caché offline | Fuera de este repositorio; no se presenta como implementado hasta verificarlo en la app real |
-| Licencia del manual | CC BY 4.0, según el apartado 1.5 de la edición actual |
+| Licencia del manual | CC BY 4.0 según el apartado 1.5; el pie de la edición aún muestra 3.0 DE, confirmar con la publicación antes de reutilizar textos |
 
 La documentación distingue explícitamente entre código implementado, prueba automatizada y procedimiento operativo pendiente. No se considera “terminado” un paquete solo por tener una página o un runbook.
 
@@ -125,8 +125,8 @@ Cada paquete incluye objetivo, alcance, diseño técnico, pruebas, criterios de 
 
 **Diseño técnico**
 
-- Migraciones aditivas en `src/lib/db/migrations.ts` (`v80`, `v81`), actualizando `SCHEMA_VERSION`.
-- Repositorio `src/lib/repo/identifiers.ts` y `src/lib/repo/entities.ts`.
+- Migraciones aditivas en `src/lib/db/migrations.ts` (`v80`–`v84`), actualizando `SCHEMA_VERSION`.
+- Repositorio `src/lib/repo/identifiers.ts`; las entidades y contribuyentes viven en el mismo módulo.
 - Endpoints internos de administración para proponer y aprobar identificadores.
 - Vista de ficha con identificadores y enlaces externos.
 - Script de importación/reconciliación en `scripts/`.
@@ -716,7 +716,7 @@ CREATE TABLE saved_searches (
 - **ADRs** en `docs/adr/` para decisiones de arquitectura y datos.
 - **Issues** con plantilla de problema, propuesta y criterios de aceptación.
 - **Release notes** con cambios, migraciones y rollback.
-- **Atribución:** citar el *Handbuch IT in Bibliotheken* (CC BY 4.0) cuando se reutilicen ideas o textos.
+- **Atribución:** citar el *Handbuch IT in Bibliotheken* ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de)) cuando se reutilicen ideas o textos.
 - **Revisión comunitaria:** publicar el roadmap y abrir periodos de comentarios antes de cambios grandes.
 
 ---

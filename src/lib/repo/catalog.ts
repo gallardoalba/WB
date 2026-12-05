@@ -27,6 +27,7 @@ import { listingTitle, notify } from "./notifications";
 import { notifyBookWants } from "./wants";
 import {
   BLOCK_FILTER,
+  CITY_VISIBLE,
   blockPair,
   distanceParts,
   ftsQuery,
@@ -103,7 +104,7 @@ export function catalogPage(userId: string | null, params: CatalogPageParams): P
     params.tag
       ? "EXISTS (SELECT 1 FROM listing_tags lt WHERE lt.listing_id = l.id AND lt.tag = @tag)"
       : null,
-    params.city ? "l.city = @filterCity" : null,
+    params.city ? `${CITY_VISIBLE} AND l.city = @filterCity` : null,
     params.condition ? "l.condition = @filterCondition" : null,
   ].filter(Boolean) as string[];
 

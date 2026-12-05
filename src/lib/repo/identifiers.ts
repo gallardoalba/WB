@@ -209,7 +209,43 @@ export function findOrCreateEntity(input: EntityInput): string {
         "Los identificadores de autoridad apuntan a entidades distintas; hace falta revisión humana.",
       );
     }
-    if (authorityIds.size === 1) return [...authorityIds][0]!;
+    if (authorityIds.size === 1) {
+      const id = [...authorityIds][0]!;
+      const row = db
+        .prepare(
+          "SELECT wikidata_id, gnd_id, orcid, isni FROM entities WHERE id = ?",
+        )
+        .get(id) as {
+        wikidata_id: string | null;
+        gnd_id: string | null;
+        orcid: string | null;
+        isni: string | null;
+      };
+      const stored: Record<string, string | null> = {
+        wikidata_id: row.wikidata_id,
+        gnd_id: row.gnd_id,
+        orcid: row.orcid,
+        isni: row.isni,
+      };
+      const updates: Array<[string, string]> = [];
+      for (const [column, value] of lookups) {
+        if (!value) continue;
+        if (stored[column] && stored[column] !== value) {
+          throw new ApiError(
+            409,
+            "La entidad ya tiene otra autoridad para ese esquema; hace falta revisión humana.",
+          );
+        }
+        if (!stored[column]) updates.push([column, value]);
+      }
+      if (updates.length > 0) {
+        // Los nombres de columna vienen de la lista fija de arriba.
+        db.prepare(
+          `UPDATE entities SET ${updates.map(([column]) => `${column} = ?`).join(", ")} WHERE id = ?`,
+        ).run(...updates.map(([, value]) => value), id);
+      }
+      return id;
+    }
 
     // No se fusiona por nombre: dos personas distintas pueden llamarse igual.
     // La revisión humana decidirá si son la misma entidad.

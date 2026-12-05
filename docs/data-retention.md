@@ -8,7 +8,7 @@
 | Reportes resueltos | 1 año | auditoría de moderación aparte |
 | Apelaciones resueltas | 2 años | texto libre |
 | Auditoría de moderación | 730 días | configurable |
-| Búsquedas sin resultados | 180 días | texto normalizado máximo 60 caracteres, día y contador; se descartan correo, teléfono y URL; sin usuario ni IP; `purgeSearchMisses(180)` |
+| Búsquedas sin resultados | 180 días | texto normalizado máximo 60 caracteres, día y contador; se descartan correo, teléfono y URL; puede contener nombres propios; sin usuario ni IP; `purgeSearchMisses(180)` |
 | Suscripciones al boletín | bajas: 1 año; pendientes sin confirmar: 90 días; confirmadas: hasta la baja | `purgeNewsletterSubscriptions()` en el cron de mantenimiento |
 | Correos pendientes | según cola | se purgan al entregar o fallar |
 | Backups | según política del host | cifrados y fuera del servidor |

@@ -48,6 +48,7 @@ export function SavedSearchesPanel({ searches }: { searches: Search[] }) {
       setName("");
       setQ("");
       setCategory("Todos");
+      setLanguage("Todos");
       setTag("");
       setCity("");
       setCondition("");

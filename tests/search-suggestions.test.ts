@@ -64,3 +64,27 @@ test("no persiste consultas con correo, teléfono o URL", () => {
   ).n;
   assert.equal(after, before);
 });
+
+test("las sugerencias respetan los bloqueos de quien mira", () => {
+  const db = dbModule.getDb();
+  db.prepare(
+    `INSERT INTO users (id, name, email, password_hash, city, bio, created_at)
+     VALUES ('usr_blocked', 'Bloqueada', 'bloqueada@example.test', 'x', 'Freiburg', '', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO books (id, title, title_key, author, category, language, created_at)
+     VALUES ('bok_blocked', 'Libro bloqueado', 'libro bloqueado', 'Autora', 'Ficción', 'Alemán', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+     VALUES ('lst_blocked', 'bok_blocked', 'usr_blocked', 'Buen estado', 'Freiburg', 'available', 'libro bloqueado', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    "INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ('usr_q', 'usr_blocked', '2026-01-01T00:00:00.000Z')",
+  ).run();
+  const params = validation.catalogParamsSchema.parse({ q: "bloqueado" });
+  const anonymous = suggestions.suggestionsForMiss(params);
+  const blocked = suggestions.suggestionsForMiss(params, "usr_q");
+  assert.ok(anonymous.works.some((work) => work.id === "bok_blocked"));
+  assert.ok(!blocked.works.some((work) => work.id === "bok_blocked"));
+});

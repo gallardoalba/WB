@@ -105,3 +105,17 @@ test("el título social antepone el estado de circulación y conserva el título
     "Nicht im Umlauf: Der Doppelgänger: ein Petersburger Poem",
   );
 });
+
+test("las ciudades ocultas no dejan frases con un hueco vacío", () => {
+  const hidden = { ...work, cities: [] };
+  assert.equal(
+    workSummary(hidden, "de"),
+    "„Der Doppelgänger“ von Fjodor M. Dostojewski: 1 Exemplar verfügbar.",
+  );
+  assert.equal(availabilitySummary(hidden, "de"), "1 Exemplar verfügbar.");
+  assert.equal(
+    workSummary({ ...hidden, copies: 2 }, "es"),
+    "«Der Doppelgänger» de Fjodor M. Dostojewski: 2 ejemplares disponibles.",
+  );
+  assert.equal(availabilitySummary({ ...hidden, copies: 2 }, "es"), "2 ejemplares disponibles.");
+});

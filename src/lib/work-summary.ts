@@ -50,6 +50,15 @@ export function workSummary(work: Summarizable, locale: Locale): string {
       author,
     });
   }
+  if (cities.length === 0) {
+    return work.copies === 1
+      ? translate(locale, "«{title}» de {author}: 1 ejemplar disponible.", { title, author })
+      : translate(locale, "«{title}» de {author}: {n} ejemplares disponibles.", {
+          title,
+          author,
+          n: work.copies,
+        });
+  }
   if (work.copies === 1) {
     return translate(locale, "«{title}» de {author}: 1 ejemplar disponible en {cities}.", {
       title,
@@ -77,6 +86,11 @@ export function availabilitySummary(work: Summarizable, locale: Locale): string 
   const cities = work.cities.map((city) => city.city).join(", ");
   if (work.copies === 0) {
     return translate(locale, "Ahora mismo no hay ejemplares disponibles.");
+  }
+  if (cities.length === 0) {
+    return work.copies === 1
+      ? translate(locale, "1 ejemplar disponible.")
+      : translate(locale, "{n} ejemplares disponibles.", { n: work.copies });
   }
   if (work.copies === 1) {
     return translate(locale, "1 ejemplar disponible en {cities}.", { cities });

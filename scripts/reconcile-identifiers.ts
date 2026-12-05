@@ -69,6 +69,9 @@ async function main() {
       if (!normalizeIdentifier(scheme, value)) {
         throw new Error("identificador inválido");
       }
+      if (url && !normalizeIdentifier("url", url)) {
+        throw new Error("URL inválida");
+      }
       if (!dryRun) addBookIdentifier(bookId, { scheme, value, url, source });
       imported += 1;
     } catch (error) {

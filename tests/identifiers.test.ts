@@ -144,3 +144,23 @@ test("no fusiona autoridades contradictorias ni entidades solo por nombre", () =
   const second = repo.findOrCreateEntity({ kind: "person", name: "Mismo Nombre" });
   assert.notEqual(first, second);
 });
+
+test("completa autoridades que faltaban en una entidad existente", () => {
+  const id = repo.findOrCreateEntity({
+    kind: "person",
+    name: "Autoridad completa",
+    wikidataId: "Q424244",
+  });
+  const same = repo.findOrCreateEntity({
+    kind: "person",
+    name: "Autoridad completa",
+    wikidataId: "Q424244",
+    gndId: "118557603",
+  });
+  assert.equal(same, id);
+  const row = dbModule
+    .getDb()
+    .prepare("SELECT gnd_id FROM entities WHERE id = ?")
+    .get(id) as { gnd_id: string | null };
+  assert.equal(row.gnd_id, "118557603");
+});

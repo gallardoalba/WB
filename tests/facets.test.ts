@@ -6,11 +6,13 @@ process.env.SEED_DEMO = "0";
 
 let dbModule: typeof import("../src/lib/db/index.ts");
 let facets: typeof import("../src/lib/facets.ts");
+let catalog: typeof import("../src/lib/repo/catalog.ts");
 let validation: typeof import("../src/lib/validation.ts");
 
 before(async () => {
   dbModule = await import("../src/lib/db/index.ts");
   facets = await import("../src/lib/facets.ts");
+  catalog = await import("../src/lib/repo/catalog.ts");
   validation = await import("../src/lib/validation.ts");
   const db = dbModule.getDb();
   db.prepare(
@@ -78,4 +80,36 @@ test("combina categoría, idioma, etiqueta, ciudad y estado sin perder dimension
   assert.deepEqual(result.tag.map((item) => item.value), ["Clásicos"]);
   assert.deepEqual(result.city.map((item) => item.value), ["Freiburg"]);
   assert.deepEqual(result.condition.map((item) => item.value), ["Buen estado"]);
+});
+
+test("la faceta de ciudad no revela una ciudad oculta", () => {
+  const db = dbModule.getDb();
+  db.prepare(
+    `INSERT INTO users (id, name, email, password_hash, city, city_precision, bio, created_at)
+     VALUES ('usr_hidden', 'Oculta', 'oculta@example.test', 'x', 'Berlin', 'hidden', '', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO books (id, title, title_key, author, category, language, created_at)
+     VALUES ('bok_hidden', 'Ciudad oculta', 'ciudad oculta', 'Autor', 'Ficción', 'Alemán', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+     VALUES ('lst_hidden', 'bok_hidden', 'usr_hidden', 'Buen estado', 'Berlin', 'available', 'ciudad oculta', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  const params = validation.catalogParamsSchema.parse({});
+  const result = facets.catalogFacets(null, params);
+  assert.ok(!result.city.some((item) => item.value === "Berlin"));
+});
+
+test("el filtro de ciudad del catálogo tampoco revela una ciudad oculta", () => {
+  const hidden = catalog.catalogPage(
+    null,
+    validation.catalogParamsSchema.parse({ city: "Berlin" }),
+  );
+  assert.equal(hidden.total, 0);
+  const visible = catalog.catalogPage(
+    null,
+    validation.catalogParamsSchema.parse({ city: "Freiburg" }),
+  );
+  assert.ok(visible.total > 0);
 });

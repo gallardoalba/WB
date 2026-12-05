@@ -249,3 +249,27 @@ test("el procesamiento de 1.000 ejemplares no pierde ni duplica avisos", () => {
     .get() as { n: number };
   assert.equal(duplicates.n, 0);
 });
+
+test("una búsqueda guardada por ciudad no revela una ciudad oculta", () => {
+  const db = dbModule.getDb();
+  db.prepare("DELETE FROM saved_searches").run();
+  db.prepare("DELETE FROM notifications").run();
+  db.prepare("DELETE FROM listings").run();
+  db.prepare(
+    `INSERT INTO users (id, name, email, password_hash, city, city_precision, bio, created_at)
+     VALUES ('usr_hidden_city', 'Oculta', 'oculta-city@example.test', 'x', 'Geheimstadt', 'hidden', '', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  const query = validation.catalogParamsSchema.parse({ city: "Geheimstadt" });
+  repo.createSavedSearch("usr_s", { name: "Ciudad oculta", query });
+  const createdAt = new Date(Date.now() + 500_000).toISOString();
+  db.prepare(
+    `INSERT INTO books (id, title, title_key, author, category, language, created_at)
+     VALUES ('bok_hidden_city', 'Geheim', 'geheim', 'Autora', 'Ficción', 'Alemán', ?)`,
+  ).run(createdAt);
+  db.prepare(
+    `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+     VALUES ('lst_hidden_city', 'bok_hidden_city', 'usr_hidden_city', 'Buen estado', 'Geheimstadt', 'available', 'geheim', ?)`,
+  ).run(createdAt);
+  const result = repo.processSavedSearches(new Date(Date.now() + 510_000).toISOString());
+  assert.equal(result.notified, 0);
+});

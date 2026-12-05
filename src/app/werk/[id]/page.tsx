@@ -131,14 +131,19 @@ export default async function Page({ params }: PageProps) {
               <strong>
                 {work.copies === 1 ? t("1 ejemplar") : t("{n} ejemplares", { n: work.copies })}
               </strong>
-              <span aria-hidden="true">·</span>
-              {/* Con más de un ejemplar interesa saber cuántos hay en cada
-                  ciudad; con uno solo, el número sería ruido. */}
-              <span>
-                {work.cities
-                  .map((city) => (work.copies > 1 ? `${city.city} (${city.copies})` : city.city))
-                  .join(" · ")}
-              </span>
+              {work.cities.length > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  {/* Con más de un ejemplar interesa saber cuántos hay en cada
+                      ciudad; con uno solo, el número sería ruido. Si todas las
+                      ciudades están ocultas no se pinta un separador vacío. */}
+                  <span>
+                    {work.cities
+                      .map((city) => (work.copies > 1 ? `${city.city} (${city.copies})` : city.city))
+                      .join(" · ")}
+                  </span>
+                </>
+              )}
             </p>
           ) : (
             <p className="public-work-availability is-empty">

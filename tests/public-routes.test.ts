@@ -77,6 +77,13 @@ test("las rutas públicas de catálogo responden sin sesión", async () => {
   assert.ok(document.components?.schemas?.PublicWorkSummary);
   assert.ok(document.components?.schemas?.PaginatedWorks);
   assert.ok(document.paths?.["/api/public/export"]);
+  const detailSchema = document.components?.schemas?.PublicWorkDetail as {
+    allOf?: unknown;
+    properties?: Record<string, unknown>;
+  };
+  assert.equal(detailSchema.allOf, undefined);
+  assert.ok(detailSchema.properties?.identifiers);
+  assert.ok(detailSchema.properties?.contributors);
   // Cada $ref tiene que resolver a un componente real y cada operación debe
   // declarar al menos una respuesta con contenido.
   const refs = [...JSON.stringify(document).matchAll(/"\$ref":"#\/components\/schemas\/([^"]+)"/g)].map(

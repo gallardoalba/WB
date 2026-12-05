@@ -101,16 +101,20 @@ export function resolveMetadataReport(
   status: "resolved" | "dismissed",
 ): MetadataReport {
   const db = getDb();
+  // La transición y la lectura de book/reporter son una sola operación: dos
+  // administradores no pueden auditar ni avisar dos veces el mismo informe.
   const current = db
-    .prepare("SELECT book_id, reporter_id FROM metadata_reports WHERE id = ? AND status = 'open'")
-    .get(id) as { book_id: string; reporter_id: string | null } | undefined;
+    .prepare(
+      `UPDATE metadata_reports
+          SET status = ?, resolved_at = ?, resolved_by = ?
+        WHERE id = ? AND status = 'open'
+        RETURNING book_id, reporter_id`,
+    )
+    .get(status, nowIso(), reviewerId, id) as
+    | { book_id: string; reporter_id: string | null }
+    | undefined;
   if (!current) throw new ApiError(404, "Ese informe no existe o ya está cerrado.");
 
-  db.prepare(
-    `UPDATE metadata_reports
-        SET status = ?, resolved_at = ?, resolved_by = ?
-      WHERE id = ? AND status = 'open'`,
-  ).run(status, nowIso(), reviewerId, id);
   writeAudit(db, reviewerId, "resolve_metadata_report", "book", current.book_id, status);
 
   if (current.reporter_id) {

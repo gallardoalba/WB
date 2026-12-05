@@ -7,6 +7,7 @@ import { catalogParamsSchema } from "../validation";
 import { normalizeText } from "../text";
 import {
   BLOCK_FILTER,
+  CITY_VISIBLE,
   distanceParts,
   ftsQuery,
   nowIso,
@@ -140,7 +141,7 @@ export function matchesSavedSearch(
     binds.tag = params.tag;
   }
   if (params.city) {
-    clauses.push("l.city = @filterCity");
+    clauses.push(`${CITY_VISIBLE} AND l.city = @filterCity`);
     binds.filterCity = params.city;
   }
   if (params.condition) {

@@ -20,14 +20,19 @@ export function AdminMetadataReports({ reports }: { reports: Report[] }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const [error, setError] = useState("");
+  const [pendingId, setPendingId] = useState<string | null>(null);
 
   async function resolve(id: string, status: "resolved" | "dismissed") {
+    if (pendingId) return;
     setError("");
+    setPendingId(id);
     try {
       await api(`/api/admin/metadata-reports/${id}`, { method: "PATCH", body: { status } });
       router.refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t("No se pudo actualizar el informe."));
+    } finally {
+      setPendingId(null);
     }
   }
 
@@ -50,13 +55,15 @@ export function AdminMetadataReports({ reports }: { reports: Report[] }) {
               type="button"
               className="secondary-button"
               onClick={() => void resolve(report.id, "resolved")}
+              disabled={pendingId !== null}
             >
-              {t("Resolver")}
+              {pendingId === report.id ? t("Guardando…") : t("Resolver")}
             </button>
             <button
               type="button"
               className="secondary-button"
               onClick={() => void resolve(report.id, "dismissed")}
+              disabled={pendingId !== null}
             >
               {t("Descartar")}
             </button>

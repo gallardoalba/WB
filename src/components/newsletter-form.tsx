@@ -9,7 +9,7 @@ export function NewsletterForm() {
   const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
-  const [status, setStatus] = useState<"idle" | "sending" | "pending" | "confirmed" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "sending" | "pending" | "error">("idle");
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -19,14 +19,14 @@ export function NewsletterForm() {
         method: "POST",
         body: { email, consent },
       });
-      setStatus(result.status === "confirmed" ? "confirmed" : "pending");
+      void result;
+      setStatus("pending");
     } catch {
       setStatus("error");
     }
   }
 
   if (status === "pending") return <p role="status">{t("Revisa tu correo para confirmar la suscripción.")}</p>;
-  if (status === "confirmed") return <p role="status">{t("Ya estabas suscrito.")}</p>;
 
   return (
     <form onSubmit={submit} className="form-stack">

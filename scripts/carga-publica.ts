@@ -75,7 +75,7 @@ export function summarize(samples: LoadSample[], elapsedMs: number): LoadSummary
     p50Ms: percentile(latencies, 50),
     p95Ms: percentile(latencies, 95),
     p99Ms: percentile(latencies, 99),
-    maxMs: latencies.length === 0 ? 0 : Math.max(...latencies),
+    maxMs: latencies.reduce((max, value) => Math.max(max, value), 0),
   };
 }
 

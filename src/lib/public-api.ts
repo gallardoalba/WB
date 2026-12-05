@@ -215,6 +215,22 @@ const PUBLIC_CONTRIBUTOR_SCHEMA = {
   },
 } as const;
 
+const PUBLIC_WORK_DETAIL_SCHEMA = {
+  ...PUBLIC_WORK_SCHEMA,
+  required: [...PUBLIC_WORK_SCHEMA.required, "identifiers", "contributors"],
+  properties: {
+    ...PUBLIC_WORK_SCHEMA.properties,
+    identifiers: {
+      type: "array",
+      items: { $ref: "#/components/schemas/PublicIdentifier" },
+    },
+    contributors: {
+      type: "array",
+      items: { $ref: "#/components/schemas/PublicContributor" },
+    },
+  },
+} as const;
+
 const PAGINATED_WORKS_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -233,6 +249,7 @@ const ERROR_SCHEMA = {
   required: ["error"],
   properties: {
     error: { type: "string" },
+    details: {},
     issues: {
       type: "array",
       items: {
@@ -376,25 +393,7 @@ export const PUBLIC_OPENAPI = {
       PublicWorkSummary: PUBLIC_WORK_SCHEMA,
       PublicIdentifier: PUBLIC_IDENTIFIER_SCHEMA,
       PublicContributor: PUBLIC_CONTRIBUTOR_SCHEMA,
-      PublicWorkDetail: {
-        allOf: [
-          { $ref: "#/components/schemas/PublicWorkSummary" },
-          {
-            type: "object",
-            required: ["identifiers", "contributors"],
-            properties: {
-              identifiers: {
-                type: "array",
-                items: { $ref: "#/components/schemas/PublicIdentifier" },
-              },
-              contributors: {
-                type: "array",
-                items: { $ref: "#/components/schemas/PublicContributor" },
-              },
-            },
-          },
-        ],
-      },
+      PublicWorkDetail: PUBLIC_WORK_DETAIL_SCHEMA,
       PaginatedWorks: PAGINATED_WORKS_SCHEMA,
       Error: ERROR_SCHEMA,
     },
