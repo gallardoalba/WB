@@ -1,6 +1,8 @@
-import { invalidatePublicData } from "@/lib/revalidate";
+import { after } from "next/server";
+import { invalidateBookData, invalidatePublicData } from "@/lib/revalidate";
 import { json, readJson } from "@/lib/api";
 import { ApiError } from "@/lib/errors";
+import { ensureOgCard } from "@/lib/og-card";
 import {
   editListing,
   getListing,
@@ -44,10 +46,25 @@ export const PATCH = route<undefined, "user", { id: string }>(
     const input = listingPatchSchema.parse(await readJson(request));
     if ("status" in input) {
       setListingStatus(user.id, id, input.status);
+      invalidatePublicData();
     } else {
       editListing(user.id, id, input, user.isAdmin);
+      // Solo el título y la autoría se pintan en la tarjeta social. Si cambian,
+      // se tira la caché y se repinta en segundo plano.
+      if (input.title !== undefined || input.author !== undefined) {
+        const listing = getListing(id, null);
+        if (listing) {
+          invalidateBookData(listing.bookId);
+          after(() => {
+            void ensureOgCard(listing.bookId).catch(() => {});
+          });
+        } else {
+          invalidatePublicData();
+        }
+      } else {
+        invalidatePublicData();
+      }
     }
-    invalidatePublicData();
     return json({ ok: true });
   },
 );

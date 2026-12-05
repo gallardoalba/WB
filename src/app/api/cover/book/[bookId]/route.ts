@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { json } from "@/lib/api";
 import { toJpeg } from "@/lib/cover-convert";
 import { uploadedCoverResponse } from "@/lib/cover-response";
@@ -7,6 +8,7 @@ import {
   saveUploadedCover,
 } from "@/lib/covers";
 import { ApiError } from "@/lib/errors";
+import { ensureOgCard } from "@/lib/og-card";
 import {
   assertVerified,
   bookExists,
@@ -14,7 +16,7 @@ import {
   resetBookCover,
   setBookCoverUrl,
 } from "@/lib/repo";
-import { invalidatePublicData } from "@/lib/revalidate";
+import { invalidateBookData } from "@/lib/revalidate";
 import { route } from "@/lib/route";
 
 /** Una portada pesa poco: 4 MB es de sobra para una foto de la contraportada. */
@@ -94,7 +96,12 @@ export const PUT = route<undefined, "user", { bookId: string }>(
     // hasta que caducara la copia.
     const coverUrl = `/api/cover/book/${bookId}?v=${Math.floor(Date.now() / 1000).toString(36)}`;
     setBookCoverUrl(bookId, coverUrl);
-    invalidatePublicData();
+    invalidateBookData(bookId);
+    // La tarjeta nueva se pinta después de responder: la subida no espera al
+    // rasterizado y, si falla, la siguiente visita la genera igualmente.
+    after(() => {
+      void ensureOgCard(bookId).catch(() => {});
+    });
     return json({ coverUrl });
   },
 );
@@ -112,7 +119,10 @@ export const DELETE = route<undefined, "user", { bookId: string }>(
 
     removeUploadedCover(bookId);
     resetBookCover(bookId);
-    invalidatePublicData();
+    invalidateBookData(bookId);
+    after(() => {
+      void ensureOgCard(bookId).catch(() => {});
+    });
     return json({ coverUrl: null });
   },
 );
