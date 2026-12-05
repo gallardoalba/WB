@@ -11,14 +11,39 @@
 import { readFileSync } from "node:fs";
 
 import { addBookIdentifier } from "../src/lib/repo/identifiers";
-import type { IdentifierScheme } from "../src/lib/identifiers";
+import { normalizeIdentifier, type IdentifierScheme } from "../src/lib/identifiers";
+
+/** Parser CSV mínimo: soporta comas y comillas dobles entrecomilladas. */
+function parseLine(line: string): string[] {
+  const cells: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index]!;
+    if (char === '"') {
+      if (quoted && line[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (char === "," && !quoted) {
+      cells.push(cell.trim());
+      cell = "";
+    } else {
+      cell += char;
+    }
+  }
+  cells.push(cell.trim());
+  return cells;
+}
 
 function lines(text: string): string[][] {
   return text
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((line) => line.split(",").map((cell) => cell.trim()));
+    .map(parseLine);
 }
 
 async function main() {
@@ -41,6 +66,9 @@ async function main() {
     const url = index("url") >= 0 ? row[index("url")] || undefined : undefined;
     const source = index("source") >= 0 ? row[index("source")] || undefined : undefined;
     try {
+      if (!normalizeIdentifier(scheme, value)) {
+        throw new Error("identificador inválido");
+      }
       if (!dryRun) addBookIdentifier(bookId, { scheme, value, url, source });
       imported += 1;
     } catch (error) {

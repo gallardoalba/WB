@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 
 import { AdminMetadataReports } from "@/components/admin-metadata-reports";
 import { PageHeader, SiteShell } from "@/components/site-shell";
@@ -8,7 +9,8 @@ import { translate } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n-server";
 import { requirePageUser } from "@/lib/page-auth";
 import { getPublicWork, getTotpState } from "@/lib/repo";
-import { listMetadataReports } from "@/lib/repo/metadata-reports";
+import { localePath } from "@/lib/locale";
+import { countMetadataReports, listMetadataReports } from "@/lib/repo/metadata-reports";
 
 export const instant = false;
 
@@ -20,15 +22,23 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function Page() {
+type PageProps = { searchParams: Promise<{ page?: string }> };
+
+export default async function Page({ searchParams }: PageProps) {
   await connection();
   const user = await requirePageUser("/admin/metadatos");
   if (!user.isAdmin) notFound();
   if (process.env.NODE_ENV === "production" && !getTotpState(user.id).enabled) notFound();
 
   const locale = await getLocale();
-  const t = (text: string) => translate(locale, text);
-  const reports = listMetadataReports("open").map((report) => ({
+  const t = (text: string, vars?: Record<string, string | number>) => translate(locale, text, vars);
+  const raw = await searchParams;
+  const requestedPage = Math.max(1, Number.parseInt(raw.page ?? "1", 10) || 1);
+  const pageSize = 25;
+  const total = countMetadataReports("open");
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, lastPage);
+  const reports = listMetadataReports("open", pageSize, (page - 1) * pageSize).map((report) => ({
     id: report.id,
     bookId: report.bookId,
     bookTitle: getPublicWork(report.bookId)?.title ?? report.bookId,
@@ -42,8 +52,26 @@ export default async function Page() {
       <PageHeader
         title={t("Informes de metadatos")}
         description={t("Corrige títulos, autorías, portadas o ISBN desde la cola de revisión.")}
+        aside={<span className="shelf-count">{t("{n} pendientes", { n: total })}</span>}
       />
       <AdminMetadataReports reports={reports} />
+      {lastPage > 1 && (
+        <nav className="pagination" aria-label={t("Paginación")}>
+          {page > 1 && (
+            <Link className="secondary-button" href={`${localePath(locale, "/admin/metadatos")}?page=${page - 1}`}>
+              {t("Anterior")}
+            </Link>
+          )}
+          <span>
+            {t("Página {page} de {total}", { page, total: lastPage })}
+          </span>
+          {page < lastPage && (
+            <Link className="secondary-button" href={`${localePath(locale, "/admin/metadatos")}?page=${page + 1}`}>
+              {t("Siguiente")}
+            </Link>
+          )}
+        </nav>
+      )}
     </SiteShell>
   );
 }

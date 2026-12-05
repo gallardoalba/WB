@@ -1,7 +1,7 @@
 # Mapa de arquitectura de Wanderbibliothek
 
 > Generado por `npm run docs:map`. No editar a mano.
-> Esquema actual: v81.
+> Esquema actual: v82.
 
 ## Rutas API
 
@@ -73,9 +73,9 @@
 | `/api/lists/:listId/items` | DELETE, POST | JSON | `src/app/api/lists/[listId]/items/route.ts` |
 | `/api/metadata-reports` | POST | JSON | `src/app/api/metadata-reports/route.ts` |
 | `/api/metrics` | GET | JSON | `src/app/api/metrics/route.ts` |
-| `/api/newsletter/confirm` | GET | JSON | `src/app/api/newsletter/confirm/route.ts` |
+| `/api/newsletter/confirm` | POST | JSON | `src/app/api/newsletter/confirm/route.ts` |
 | `/api/newsletter/subscribe` | POST | JSON | `src/app/api/newsletter/subscribe/route.ts` |
-| `/api/newsletter/unsubscribe` | GET | JSON | `src/app/api/newsletter/unsubscribe/route.ts` |
+| `/api/newsletter/unsubscribe` | POST | JSON | `src/app/api/newsletter/unsubscribe/route.ts` |
 | `/api/notifications` | GET | JSON | `src/app/api/notifications/route.ts` |
 | `/api/notifications/:notificationId` | DELETE, PATCH | JSON | `src/app/api/notifications/[notificationId]/route.ts` |
 | `/api/notifications/:notificationId/go` | GET | JSON | `src/app/api/notifications/[notificationId]/go/route.ts` |

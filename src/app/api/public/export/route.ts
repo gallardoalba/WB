@@ -1,4 +1,4 @@
-import { publicWorksCsv, publicWorksPage } from "@/lib/public-api";
+import { publicWorksAll, publicWorksCsv } from "@/lib/public-api";
 import { route } from "@/lib/route";
 
 export const GET = route<undefined, "none">(
@@ -15,7 +15,7 @@ export const GET = route<undefined, "none">(
         },
       });
     }
-    return Response.json(publicWorksPage({ limit: 100, offset: 0 }), {
+    return Response.json(publicWorksAll(), {
       headers: {
         "cache-control": "public, max-age=300",
         "access-control-allow-origin": "*",

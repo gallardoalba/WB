@@ -42,7 +42,7 @@ export type SearchMiss = { day: string; query: string; hits: number };
 export function topSearchMisses(limit = 20): SearchMiss[] {
   return getDb()
     .prepare(
-      `SELECT day, query_text AS query, SUM(hits) AS hits
+      `SELECT MIN(day) AS day, query_text AS query, SUM(hits) AS hits
          FROM search_misses
         GROUP BY query_text
         ORDER BY hits DESC, query ASC

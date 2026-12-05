@@ -27,9 +27,12 @@ export default async function Page() {
     name: search.name,
     query: {
       q: search.query.q,
+      category: search.query.category,
       language: search.query.language,
       tag: search.query.tag,
       radius: search.query.radius,
+      city: search.query.city ?? "",
+      condition: search.query.condition ?? "",
     },
     lastRunAt: search.lastRunAt,
   }));

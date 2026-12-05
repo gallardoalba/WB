@@ -8,6 +8,8 @@
 | Reportes resueltos | 1 año | auditoría de moderación aparte |
 | Apelaciones resueltas | 2 años | texto libre |
 | Auditoría de moderación | 730 días | configurable |
+| Búsquedas sin resultados | 180 días | solo texto normalizado, día y contador; sin usuario ni IP |
+| Suscripciones al boletín | mientras estén confirmadas o pendientes | se conservan hasta baja o purga manual |
 | Correos pendientes | según cola | se purgan al entregar o fallar |
 | Backups | según política del host | cifrados y fuera del servidor |
 

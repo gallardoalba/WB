@@ -2597,6 +2597,28 @@ function migrateToV81(db: Db) {
   db.pragma("user_version = 81");
 }
 
+function migrateToV82(db: Db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS book_identifiers_v82 (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      scheme TEXT NOT NULL,
+      value TEXT NOT NULL,
+      url TEXT,
+      source TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE (book_id, scheme, value)
+    );
+    INSERT OR IGNORE INTO book_identifiers_v82
+      (id, book_id, scheme, value, url, source, created_at)
+      SELECT id, book_id, scheme, value, url, source, created_at FROM book_identifiers;
+    DROP TABLE book_identifiers;
+    ALTER TABLE book_identifiers_v82 RENAME TO book_identifiers;
+    CREATE INDEX IF NOT EXISTS book_identifiers_book ON book_identifiers(book_id);
+  `);
+  db.pragma("user_version = 82");
+}
+
 export function migrate(db: Db) {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
@@ -2766,6 +2788,7 @@ export function migrate(db: Db) {
   if (userVersion(db) < 79) db.transaction(() => migrateToV79(db))();
   if (userVersion(db) < 80) db.transaction(() => migrateToV80(db))();
   if (userVersion(db) < 81) db.transaction(() => migrateToV81(db))();
+  if (userVersion(db) < 82) db.transaction(() => migrateToV82(db))();
 
   backfillSearchKeys(db);
 }

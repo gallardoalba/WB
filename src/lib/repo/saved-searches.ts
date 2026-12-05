@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { getDb } from "../db";
+import { ApiError } from "../errors";
 import type { CatalogParams } from "../validation";
 import { catalogParamsSchema } from "../validation";
 import { normalizeText } from "../text";
@@ -33,15 +34,19 @@ type RawRow = {
 
 const MAX_PER_USER = 20;
 
-function mapRow(row: RawRow): SavedSearchRow {
-  return {
-    id: row.id,
-    name: row.name,
-    query: catalogParamsSchema.parse(JSON.parse(row.query_json)),
-    queryJson: row.query_json,
-    lastRunAt: row.last_run_at,
-    createdAt: row.created_at,
-  };
+function mapRow(row: RawRow): SavedSearchRow | null {
+  try {
+    return {
+      id: row.id,
+      name: row.name,
+      query: catalogParamsSchema.parse(JSON.parse(row.query_json)),
+      queryJson: row.query_json,
+      lastRunAt: row.last_run_at,
+      createdAt: row.created_at,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function listSavedSearches(userId: string): SavedSearchRow[] {
@@ -51,7 +56,9 @@ export function listSavedSearches(userId: string): SavedSearchRow[] {
          FROM saved_searches WHERE user_id = ? ORDER BY created_at DESC`,
     )
     .all(userId) as RawRow[];
-  return rows.map(mapRow);
+  return rows
+    .map(mapRow)
+    .filter((row): row is SavedSearchRow => row !== null);
 }
 
 export function createSavedSearch(
@@ -63,7 +70,7 @@ export function createSavedSearch(
     .prepare("SELECT COUNT(*) AS n FROM saved_searches WHERE user_id = ?")
     .get(userId) as { n: number };
   if (count.n >= MAX_PER_USER) {
-    throw new Error(`Puedes guardar hasta ${MAX_PER_USER} búsquedas.`);
+    throw new ApiError(422, `Puedes guardar hasta ${MAX_PER_USER} búsquedas.`);
   }
   const id = `srch_${randomUUID()}`;
   const now = nowIso();
@@ -164,71 +171,85 @@ export function matchesSavedSearch(
  * ejemplares antiguos. El aviso reutiliza el tipo `want`, que ya está traducido
  * y tiene correo con tope.
  */
-export function processSavedSearches(now = nowIso()): { checked: number; notified: number } {
+export function processSavedSearches(
+  now = nowIso(),
+  batchLimit = 100,
+): { checked: number; notified: number } {
   const db = getDb();
-  const rows = db
+  const searches = db
     .prepare(
-      `SELECT s.id, s.user_id, s.name, s.query_json, s.last_run_at, s.created_at,
-              b.title, l.city, l.id AS listing_id, l.book_id
-         FROM saved_searches s
-         CROSS JOIN listings l
-         JOIN books b ON b.id = l.book_id
-        WHERE l.status = 'available'
-          AND l.created_at > COALESCE(s.last_run_at, s.created_at)
-        ORDER BY s.created_at ASC, l.created_at ASC
-        LIMIT 500`,
+      `SELECT id, user_id, query_json, last_run_at, created_at
+         FROM saved_searches
+        ORDER BY created_at ASC`,
     )
     .all() as {
     id: string;
     user_id: string;
-    name: string;
     query_json: string;
     last_run_at: string | null;
     created_at: string;
-    title: string;
-    city: string;
-    listing_id: string;
-    book_id: string;
   }[];
 
+  let checked = 0;
   let notified = 0;
-  const seen = new Set<string>();
-  for (const row of rows) {
-    const key = `${row.id}:${row.listing_id}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+
+  for (const search of searches) {
     let params: CatalogParams;
     try {
-      params = catalogParamsSchema.parse(JSON.parse(row.query_json));
+      params = catalogParamsSchema.parse(JSON.parse(search.query_json));
     } catch {
+      // Una fila corrupta no puede bloquear al resto de la cola.
+      db.prepare("UPDATE saved_searches SET last_run_at = ? WHERE id = ?").run(now, search.id);
       continue;
     }
-    if (!matchesSavedSearch(row.listing_id, row.user_id, params)) continue;
 
-    const already = db
+    const since = search.last_run_at ?? search.created_at;
+    const candidates = db
       .prepare(
-        `SELECT 1 FROM notifications
-          WHERE user_id = ? AND type = 'want' AND listing_id = ?
-          LIMIT 1`,
+        `SELECT l.id AS listing_id, l.book_id, l.city, b.title, l.created_at
+           FROM listings l
+           JOIN books b ON b.id = l.book_id
+          WHERE l.status = 'available' AND l.created_at > ?
+          ORDER BY l.created_at ASC, l.id ASC
+          LIMIT ?`,
       )
-      .get(row.user_id, row.listing_id);
-    if (already) continue;
+      .all(since, batchLimit) as {
+      listing_id: string;
+      book_id: string;
+      city: string;
+      title: string;
+      created_at: string;
+    }[];
 
-    notify({
-      userId: row.user_id,
-      type: "want",
-      title: "Un libro que buscas ya está disponible",
-      body: `«${row.title}» acaba de publicarse en ${row.city}.`,
-      listingId: row.listing_id,
-      bookId: row.book_id,
-      link: `/libro/${row.listing_id}`,
-    });
-    notified += 1;
+    checked += candidates.length;
+    for (const candidate of candidates) {
+      if (!matchesSavedSearch(candidate.listing_id, search.user_id, params)) continue;
+      const already = db
+        .prepare(
+          `SELECT 1 FROM notifications
+            WHERE user_id = ? AND type = 'want' AND listing_id = ?
+            LIMIT 1`,
+        )
+        .get(search.user_id, candidate.listing_id);
+      if (already) continue;
+
+      notify({
+        userId: search.user_id,
+        type: "want",
+        title: "Un libro que buscas ya está disponible",
+        body: `«${candidate.title}» acaba de publicarse en ${candidate.city}.`,
+        listingId: candidate.listing_id,
+        bookId: candidate.book_id,
+        link: `/libro/${candidate.listing_id}`,
+      });
+      notified += 1;
+    }
+
+    // Solo se avanza hasta el último ejemplar revisado. Si la tanda se llenó,
+    // la siguiente pasada sigue desde ahí y no se pierde ninguna alerta.
+    const next = candidates.length > 0 ? candidates[candidates.length - 1]!.created_at : now;
+    db.prepare("UPDATE saved_searches SET last_run_at = ? WHERE id = ?").run(next, search.id);
   }
 
-  db.prepare("UPDATE saved_searches SET last_run_at = ? WHERE last_run_at IS NULL OR last_run_at < ?").run(
-    now,
-    now,
-  );
-  return { checked: rows.length, notified };
+  return { checked, notified };
 }

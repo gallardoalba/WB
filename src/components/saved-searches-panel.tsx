@@ -3,13 +3,22 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { CATEGORIES, CONDITIONS } from "@/lib/domain";
 import { api } from "@/lib/client-api";
 import { useI18n } from "./i18n-provider";
 
 type Search = {
   id: string;
   name: string;
-  query: { q: string; language: string; tag: string; radius: number };
+  query: {
+    q: string;
+    category: string;
+    language: string;
+    tag: string;
+    radius: number;
+    city: string;
+    condition: string;
+  };
   lastRunAt: string | null;
 };
 
@@ -18,8 +27,11 @@ export function SavedSearchesPanel({ searches }: { searches: Search[] }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [q, setQ] = useState("");
+  const [category, setCategory] = useState("Todos");
   const [language, setLanguage] = useState("Todos");
   const [tag, setTag] = useState("");
+  const [city, setCity] = useState("");
+  const [condition, setCondition] = useState("");
   const [radius, setRadius] = useState(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -31,11 +43,14 @@ export function SavedSearchesPanel({ searches }: { searches: Search[] }) {
     try {
       await api("/api/saved-searches", {
         method: "POST",
-        body: { name, query: { q, language, tag, radius } },
+        body: { name, query: { q, category, language, tag, city, condition, radius } },
       });
       setName("");
       setQ("");
+      setCategory("Todos");
       setTag("");
+      setCity("");
+      setCondition("");
       setRadius(0);
       router.refresh();
     } catch (caught) {
@@ -67,6 +82,17 @@ export function SavedSearchesPanel({ searches }: { searches: Search[] }) {
           <input value={q} onChange={(event) => setQ(event.target.value)} maxLength={120} />
         </label>
         <label>
+          {t("Género")}
+          <select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <option value="Todos">{t("Todos")}</option>
+            {CATEGORIES.map((value) => (
+              <option key={value} value={value}>
+                {t(value)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           {t("Idioma")}
           <select value={language} onChange={(event) => setLanguage(event.target.value)}>
             <option value="Todos">{t("Todos")}</option>
@@ -78,6 +104,21 @@ export function SavedSearchesPanel({ searches }: { searches: Search[] }) {
         <label>
           {t("Etiqueta")}
           <input value={tag} onChange={(event) => setTag(event.target.value)} maxLength={40} />
+        </label>
+        <label>
+          {t("Ciudad")}
+          <input value={city} onChange={(event) => setCity(event.target.value)} maxLength={80} />
+        </label>
+        <label>
+          {t("Estado")}
+          <select value={condition} onChange={(event) => setCondition(event.target.value)}>
+            <option value="">{t("Todos")}</option>
+            {CONDITIONS.map((value) => (
+              <option key={value} value={value}>
+                {t(value)}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           {t("Distancia")} (km)
@@ -105,7 +146,15 @@ export function SavedSearchesPanel({ searches }: { searches: Search[] }) {
               <div>
                 <strong>{search.name}</strong>
                 <p className="muted">
-                  {[search.query.q, search.query.language, search.query.tag, search.query.radius ? `${search.query.radius} km` : ""]
+                  {[
+                    search.query.q,
+                    search.query.category !== "Todos" ? search.query.category : "",
+                    search.query.language,
+                    search.query.tag,
+                    search.query.city,
+                    search.query.condition,
+                    search.query.radius ? `${search.query.radius} km` : "",
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>

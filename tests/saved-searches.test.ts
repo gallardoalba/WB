@@ -78,3 +78,43 @@ test("el mantenimiento avisa de un ejemplar nuevo y no repite", () => {
     .all() as { type: string }[];
   assert.deepEqual(rows.map((row) => row.type), ["want"]);
 });
+
+test("el lote no pierde alertas si hay más de una pendiente", () => {
+  const db = dbModule.getDb();
+  db.prepare("DELETE FROM saved_searches").run();
+  db.prepare("DELETE FROM notifications").run();
+  const query = validation.catalogParamsSchema.parse({ category: "Ficción" });
+  repo.createSavedSearch("usr_s", { name: "Lote", query });
+
+  const base = Date.now() + 60_000;
+  for (const [suffix, offset] of [
+    ["3", 0],
+    ["4", 1_000],
+  ] as const) {
+    const createdAt = new Date(base + offset).toISOString();
+    db.prepare(
+      `INSERT INTO books (id, title, title_key, author, category, language, created_at)
+       VALUES (?, ?, ?, 'Autora', 'Ficción', 'Alemán', ?)`,
+    ).run(`bok_s${suffix}`, `Libro ${suffix}`, `libro ${suffix}`, createdAt);
+    db.prepare(
+      `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+       VALUES (?, ?, 'usr_s', 'Buen estado', 'Freiburg', 'available', ?, ?)`,
+    ).run(`lst_s${suffix}`, `bok_s${suffix}`, `libro ${suffix}`, createdAt);
+  }
+
+  const first = repo.processSavedSearches(new Date(base + 5_000).toISOString(), 1);
+  assert.equal(first.notified, 1);
+  const second = repo.processSavedSearches(new Date(base + 6_000).toISOString(), 1);
+  assert.equal(second.notified, 1);
+});
+
+test("una fila corrupta no rompe la lista ni el mantenimiento", () => {
+  const db = dbModule.getDb();
+  db.prepare(
+    `INSERT INTO saved_searches (id, user_id, name, query_json, last_run_at, created_at)
+     VALUES ('srch_bad', 'usr_s', 'Rota', 'no-es-json', NULL, '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  assert.doesNotThrow(() => repo.listSavedSearches("usr_s"));
+  assert.doesNotThrow(() => repo.processSavedSearches());
+  db.prepare("DELETE FROM saved_searches WHERE id = 'srch_bad'").run();
+});

@@ -1,13 +1,13 @@
-import { newsletterTokenSchema } from "@/lib/validation";
+import { json } from "@/lib/api";
 import { unsubscribeNewsletter } from "@/lib/repo/newsletter";
+import { newsletterTokenSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
 
-export const GET = route({ auth: "none" }, ({ request }) => {
-  const token = new URL(request.url).searchParams.get("token") ?? "";
-  const parsed = newsletterTokenSchema.safeParse({ token });
-  const ok = parsed.success && unsubscribeNewsletter(parsed.data.token);
-  return Response.redirect(
-    new URL(`/newsletter?estado=${ok ? "baja" : "invalido"}`, request.url),
-    303,
-  );
-});
+export const POST = route(
+  {
+    auth: "none",
+    body: newsletterTokenSchema,
+    limit: { bucket: "newsletter:unsubscribe", by: "ip", limit: 20, windowMs: 60 * 60 * 1000 },
+  },
+  ({ body }) => json({ ok: unsubscribeNewsletter(body.token) }),
+);

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { getDb } from "../db";
 import { ApiError } from "../errors";
+import { notify } from "./notifications";
+import { writeAudit } from "./moderation";
 import { nowIso } from "./shared";
 
 export type MetadataReport = {
@@ -67,17 +69,30 @@ export function createMetadataReport(input: {
   };
 }
 
-export function listMetadataReports(status = "open", limit = 100): MetadataReport[] {
+export function listMetadataReports(
+  status: string | null = "open",
+  limit = 100,
+  offset = 0,
+): MetadataReport[] {
   const rows = getDb()
     .prepare(
       `SELECT id, book_id, reporter_id, reason, details, status, created_at, resolved_at
          FROM metadata_reports
-        WHERE status = ?
+        ${status ? "WHERE status = ?" : ""}
         ORDER BY created_at ASC
-        LIMIT ?`,
+        LIMIT ? OFFSET ?`,
     )
-    .all(status, limit) as RawRow[];
+    .all(...(status ? [status, limit, offset] : [limit, offset])) as RawRow[];
   return rows.map(map);
+}
+
+export function countMetadataReports(status: string | null = "open"): number {
+  const row = getDb()
+    .prepare(
+      `SELECT COUNT(*) AS n FROM metadata_reports ${status ? "WHERE status = ?" : ""}`,
+    )
+    .get(...(status ? [status] : [])) as { n: number };
+  return row.n;
 }
 
 export function resolveMetadataReport(
@@ -86,14 +101,31 @@ export function resolveMetadataReport(
   status: "resolved" | "dismissed",
 ): MetadataReport {
   const db = getDb();
-  const changes = db
-    .prepare(
-      `UPDATE metadata_reports
-          SET status = ?, resolved_at = ?, resolved_by = ?
-        WHERE id = ? AND status = 'open'`,
-    )
-    .run(status, nowIso(), reviewerId, id).changes;
-  if (changes === 0) throw new ApiError(404, "Ese informe no existe o ya está cerrado.");
+  const current = db
+    .prepare("SELECT book_id, reporter_id FROM metadata_reports WHERE id = ? AND status = 'open'")
+    .get(id) as { book_id: string; reporter_id: string | null } | undefined;
+  if (!current) throw new ApiError(404, "Ese informe no existe o ya está cerrado.");
+
+  db.prepare(
+    `UPDATE metadata_reports
+        SET status = ?, resolved_at = ?, resolved_by = ?
+      WHERE id = ? AND status = 'open'`,
+  ).run(status, nowIso(), reviewerId, id);
+  writeAudit(db, reviewerId, "resolve_metadata_report", "book", current.book_id, status);
+
+  if (current.reporter_id) {
+    const book = db.prepare("SELECT title FROM books WHERE id = ?").get(current.book_id) as
+      | { title: string }
+      | undefined;
+    notify({
+      userId: current.reporter_id,
+      type: "moderation",
+      title: "Tu informe de metadatos se ha revisado",
+      body: book ? `«${book.title}»` : "",
+      bookId: current.book_id,
+    });
+  }
+
   const row = db
     .prepare(
       `SELECT id, book_id, reporter_id, reason, details, status, created_at, resolved_at

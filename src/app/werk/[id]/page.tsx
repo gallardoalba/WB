@@ -7,6 +7,7 @@ import { SiteShell } from "@/components/site-shell";
 import { getSessionUser } from "@/lib/auth";
 import { translate } from "@/lib/i18n";
 import { getForcedLocale, getLocale } from "@/lib/i18n-server";
+import { identifierLabel } from "@/lib/identifiers";
 import { DEFAULT_LOCALE, authPath, localePath } from "@/lib/locale";
 import { ogCardUrl } from "@/lib/og-cache";
 import { alternatesFor } from "@/lib/seo";
@@ -251,10 +252,10 @@ export default async function Page({ params }: PageProps) {
                     <span key={identifier.id}>
                       {identifier.url ? (
                         <a href={identifier.url} target="_blank" rel="noreferrer">
-                          {identifier.scheme}
+                          {identifierLabel(identifier.scheme)}
                         </a>
                       ) : (
-                        identifier.scheme
+                        identifierLabel(identifier.scheme)
                       )}{" "}
                     </span>
                   ))}

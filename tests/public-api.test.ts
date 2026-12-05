@@ -26,6 +26,10 @@ before(async () => {
     `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
      VALUES ('lst_p', 'bok_p', 'usr_p', 'Buen estado', 'Freiburg', 'available', 'der doppelganger fjodor freiburg', '2026-01-01T00:00:00.000Z')`,
   ).run();
+  db.prepare(
+    `INSERT INTO books (id, title, title_key, author, category, created_at)
+     VALUES ('bok_hidden', 'Oculto', 'oculto', 'Nadie', 'Ficción', '2026-01-01T00:00:00.000Z')`,
+  ).run();
   identifiers.addBookIdentifier("bok_p", { scheme: "wikidata", value: "Q991" });
 });
 
@@ -43,6 +47,18 @@ test("el detalle incluye identificadores y contribuyentes sin personas", () => {
   assert.ok(detail);
   assert.equal(detail.identifiers[0]?.value, "Q991");
   assert.doesNotMatch(JSON.stringify(detail), /privada@example\.test/);
+});
+
+test("las obras sin ejemplares no salen en la API pública", () => {
+  assert.equal(api.publicWorkSummary("bok_hidden"), null);
+});
+
+test("los parámetros inválidos se acotan en lugar de devolver NaN", () => {
+  const page = api.publicWorksPage({ limit: Number.NaN, offset: Number.NaN });
+  assert.equal(page.limit, 50);
+  assert.equal(page.offset, 0);
+  const all = api.publicWorksAll();
+  assert.equal(all.total, 1);
 });
 
 test("la exportación CSV contiene la cabecera y la obra", () => {

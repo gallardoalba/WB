@@ -15,7 +15,8 @@ before(async () => {
   const db = dbModule.getDb();
   db.prepare(
     `INSERT INTO books (id, title, title_key, author, category, created_at)
-     VALUES ('bok_id', 'Der Doppelgänger', 'der doppelganger', 'Fjodor M. Dostojewski', 'Ficción', '2026-01-01T00:00:00.000Z')`,
+     VALUES ('bok_id', 'Der Doppelgänger', 'der doppelganger', 'Fjodor M. Dostojewski', 'Ficción', '2026-01-01T00:00:00.000Z'),
+            ('bok_id2', 'Der Doppelgänger', 'der doppelganger', 'Fjodor M. Dostojewski', 'Ficción', '2026-01-02T00:00:00.000Z')`,
   ).run();
 });
 
@@ -48,6 +49,16 @@ test("guarda, lista y borra identificadores de una obra", () => {
   assert.equal(repo.listBookIdentifiers("bok_id").length, 1);
   assert.equal(repo.removeBookIdentifier(added.id), true);
   assert.equal(repo.listBookIdentifiers("bok_id").length, 0);
+});
+
+test("dos ediciones pueden compartir el mismo identificador de obra", () => {
+  const first = repo.addBookIdentifier("bok_id", { scheme: "wikidata", value: "Q42" });
+  const second = repo.addBookIdentifier("bok_id2", { scheme: "wikidata", value: "Q42" });
+  assert.notEqual(first.id, second.id);
+  assert.equal(repo.listBookIdentifiers("bok_id").length, 1);
+  assert.equal(repo.listBookIdentifiers("bok_id2").length, 1);
+  // Repetirlo en la misma edición devuelve la misma fila.
+  assert.equal(repo.addBookIdentifier("bok_id", { scheme: "wikidata", value: "Q42" }).id, first.id);
 });
 
 test("crea entidades y contribuyentes sin duplicar por autoridad", () => {

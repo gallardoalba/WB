@@ -72,13 +72,11 @@ export function addBookIdentifier(bookId: string, input: IdentifierInput): BookI
   const existing = db
     .prepare(
       `SELECT id, book_id, scheme, value, url, source, created_at
-         FROM book_identifiers WHERE scheme = ? AND value = ?`,
+         FROM book_identifiers
+        WHERE book_id = ? AND scheme = ? AND value = ?`,
     )
-    .get(input.scheme, value) as (IdentifierRow & { book_id: string }) | undefined;
-  if (existing) {
-    if (existing.book_id === bookId) return mapIdentifier(existing);
-    throw new ApiError(409, "Ese identificador ya está asociado a otra obra.");
-  }
+    .get(bookId, input.scheme, value) as (IdentifierRow & { book_id: string }) | undefined;
+  if (existing) return mapIdentifier(existing);
 
   const id = `bid_${randomUUID()}`;
   const createdAt = nowIso();

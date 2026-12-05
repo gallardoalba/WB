@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { api } from "@/lib/client-api";
+import { formatWhen } from "@/lib/text";
 import { useI18n } from "./i18n-provider";
 
 type Report = {
@@ -16,7 +17,7 @@ type Report = {
 };
 
 export function AdminMetadataReports({ reports }: { reports: Report[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [error, setError] = useState("");
 
@@ -40,7 +41,7 @@ export function AdminMetadataReports({ reports }: { reports: Report[] }) {
           <div>
             <strong>{report.bookTitle}</strong>
             <p className="muted">
-              {report.reason} · {new Date(report.createdAt).toLocaleString()}
+              {report.reason} · {formatWhen(report.createdAt, locale)}
             </p>
             {report.details && <p>{report.details}</p>}
           </div>

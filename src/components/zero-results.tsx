@@ -20,7 +20,7 @@ type Suggestions = {
   works: { id: string; title: string; author: string }[];
   broaden: Array<"city" | "condition" | "tag" | "language" | "radius">;
 };
-type Patch = Partial<Pick<Filters, "tag" | "city" | "condition" | "language" | "radius">>;
+type Patch = Partial<Pick<Filters, "q" | "tag" | "city" | "condition" | "language" | "radius">>;
 
 export function ZeroResultsSuggestions({
   filters,
@@ -80,7 +80,7 @@ export function ZeroResultsSuggestions({
                 key={tag}
                 type="button"
                 className="filter-chip"
-                onClick={() => onSelect({ tag })}
+                onClick={() => onSelect({ tag, q: "" })}
               >
                 {t(tag)}
               </button>

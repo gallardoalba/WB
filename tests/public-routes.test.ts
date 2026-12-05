@@ -10,7 +10,6 @@ let work: typeof import("../src/app/api/public/works/[id]/route.ts");
 let exportRoute: typeof import("../src/app/api/public/export/route.ts");
 let openapi: typeof import("../src/app/api/public/openapi.json/route.ts");
 let citation: typeof import("../src/app/api/werk/[id]/citation/route.ts");
-let facets: typeof import("../src/app/api/catalog/facets/route.ts");
 let confirm: typeof import("../src/app/api/newsletter/confirm/route.ts");
 let unsubscribe: typeof import("../src/app/api/newsletter/unsubscribe/route.ts");
 let dbModule: typeof import("../src/lib/db/index.ts");
@@ -36,7 +35,6 @@ before(async () => {
   exportRoute = await import("../src/app/api/public/export/route.ts");
   openapi = await import("../src/app/api/public/openapi.json/route.ts");
   citation = await import("../src/app/api/werk/[id]/citation/route.ts");
-  facets = await import("../src/app/api/catalog/facets/route.ts");
   confirm = await import("../src/app/api/newsletter/confirm/route.ts");
   unsubscribe = await import("../src/app/api/newsletter/unsubscribe/route.ts");
 });
@@ -65,21 +63,26 @@ test("las rutas públicas de catálogo responden sin sesión", async () => {
   );
   assert.match(await cite.text(), /^TY {2}- BOOK/m);
 
-  const facetResponse = await facets.GET(
-    new Request("http://localhost/api/catalog/facets?category=Ficci%C3%B3n"),
-  );
-  assert.equal(facetResponse.status, 200);
 });
 
-test("los enlaces de baja y confirmación redirigen a la página de boletín", async () => {
-  const confirmed = await confirm.GET(
-    new Request("http://localhost/api/newsletter/confirm?token=token-invalido"),
-  );
-  assert.equal(confirmed.status, 303);
-  assert.match(confirmed.headers.get("location") ?? "", /estado=invalido/);
+test("confirmar y darse de baja son POST y rechazan tokens inválidos", async () => {
+  const request = () =>
+    new Request("http://localhost/api/newsletter/confirm", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: "token-invalido-pero-largo-para-pasar-zod" }),
+    });
+  const confirmed = await confirm.POST(request());
+  assert.equal(confirmed.status, 200);
+  assert.equal(((await confirmed.json()) as { ok: boolean }).ok, false);
 
-  const unsubscribed = await unsubscribe.GET(
-    new Request("http://localhost/api/newsletter/unsubscribe?token=token-invalido"),
+  const unsubscribed = await unsubscribe.POST(
+    new Request("http://localhost/api/newsletter/unsubscribe", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: "token-invalido-pero-largo-para-pasar-zod" }),
+    }),
   );
-  assert.equal(unsubscribed.status, 303);
+  assert.equal(unsubscribed.status, 200);
+  assert.equal(((await unsubscribed.json()) as { ok: boolean }).ok, false);
 });

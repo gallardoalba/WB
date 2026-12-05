@@ -1504,18 +1504,20 @@ export default function WanderbibliothekApp({
                 </div>
                   </>
                 )}
-                <CatalogFacets
-                  filters={{
-                    q: filters.q,
-                    category: filters.category,
-                    language: filters.language,
-                    tag: filters.tag,
-                    radius: filters.radius,
-                    city: filters.city,
-                    condition: filters.condition,
-                  }}
-                  onSelect={(patch) => navigate({ ...patch, page: 1 })}
-                />
+                {view === "discover" && (
+                  <CatalogFacets
+                    filters={{
+                      q: filters.q,
+                      category: filters.category,
+                      language: filters.language,
+                      tag: filters.tag,
+                      radius: filters.radius,
+                      city: filters.city,
+                      condition: filters.condition,
+                    }}
+                    onSelect={(patch) => navigate({ ...patch, page: 1 })}
+                  />
+                )}
                 {(filters.q || filters.tag || filters.city || filters.condition) && (
                   <div className="active-filters">
                     {filters.q && (

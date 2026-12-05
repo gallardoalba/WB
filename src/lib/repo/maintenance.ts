@@ -1,6 +1,7 @@
 import { dbMetrics, getDb, type DbMetrics } from "../db";
 import { DELIVERY_INCIDENT_REASON } from "../domain";
 import { pruneCoverCache } from "../covers";
+import { purgeSearchMisses } from "../search-misses";
 import { listingTitle, notify } from "./notifications";
 import { expireDueSuspensions } from "./users";
 
@@ -261,7 +262,7 @@ export function runMaintenance(): MaintenanceReport {
   const acceptedReminders = remindStaleAcceptedRequests();
   // Las búsquedas sin resultados se guardan por día para mejorar el catálogo;
   // no hacen falta más de seis meses.
-  changes("DELETE FROM search_misses WHERE day < ?", daysAgo(180).slice(0, 10));
+  purgeSearchMisses(180);
 
   // Las portadas cacheadas se acumulan con cada ISBN visitado: se olvidan las
   // que nadie ha pedido en medio año.

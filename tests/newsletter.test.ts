@@ -31,12 +31,12 @@ test("suscripción con doble opt-in, confirmación y baja", () => {
   assert.equal(repo.subscribeNewsletter("lectora@example.test"), "pending");
   assert.deepEqual(repo.newsletterStats(), { pending: 1, confirmed: 0, unsubscribed: 0 });
 
-  const confirmToken = lastToken("/api/newsletter/confirm");
+  const confirmToken = lastToken("/newsletter/confirmar");
   assert.equal(repo.confirmNewsletter(confirmToken), true);
   assert.deepEqual(repo.newsletterStats(), { pending: 0, confirmed: 1, unsubscribed: 0 });
-  assert.equal(repo.subscribeNewsletter("lectora@example.test"), "confirmed");
+  assert.equal(repo.subscribeNewsletter("lectora@example.test"), "pending");
 
-  const unsubscribeToken = lastToken("/api/newsletter/unsubscribe");
+  const unsubscribeToken = lastToken("/newsletter/baja");
   assert.equal(repo.unsubscribeNewsletter(unsubscribeToken), true);
   assert.deepEqual(repo.newsletterStats(), { pending: 0, confirmed: 0, unsubscribed: 1 });
 });

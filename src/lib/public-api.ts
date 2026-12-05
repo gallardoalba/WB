@@ -22,9 +22,7 @@ function workUrl(id: string): string {
   return `${siteUrl().replace(/\/+$/, "")}/werk/${id}`;
 }
 
-export function publicWorkSummary(id: string): PublicWorkSummary | null {
-  const work = getPublicWork(id);
-  if (!work) return null;
+function summaryFromWork(work: NonNullable<ReturnType<typeof getPublicWork>>): PublicWorkSummary {
   return {
     id: work.id,
     title: work.title,
@@ -40,6 +38,14 @@ export function publicWorkSummary(id: string): PublicWorkSummary | null {
     cities: work.cities,
     url: workUrl(work.id),
   };
+}
+
+export function publicWorkSummary(id: string): PublicWorkSummary | null {
+  const work = getPublicWork(id);
+  // `getPublicWork` también resuelve libros sin ejemplares; la API pública solo
+  // publica lo que está disponible en el catálogo.
+  if (!work || work.copies === 0) return null;
+  return summaryFromWork(work);
 }
 
 export function publicWorkDetail(id: string): (PublicWorkSummary & {
@@ -61,24 +67,21 @@ export function publicWorksPage(options: { limit?: number; offset?: number } = {
   offset: number;
   works: PublicWorkSummary[];
 } {
-  const limit = Math.min(100, Math.max(1, options.limit ?? 50));
-  const offset = Math.max(0, options.offset ?? 0);
-  const works = listPublicWorks({ limit, offset }).map((work) => ({
-    id: work.id,
-    title: work.title,
-    author: work.author,
-    category: work.category,
-    language: work.language,
-    isbn: work.isbn,
-    publisher: work.publisher,
-    year: work.year,
-    series: work.series,
-    pages: work.pages,
-    copies: work.copies,
-    cities: work.cities,
-    url: workUrl(work.id),
-  }));
+  const requestedLimit = options.limit ?? 50;
+  const requestedOffset = options.offset ?? 0;
+  const limit = Number.isFinite(requestedLimit)
+    ? Math.min(100, Math.max(1, Math.trunc(requestedLimit)))
+    : 50;
+  const offset = Number.isFinite(requestedOffset)
+    ? Math.max(0, Math.trunc(requestedOffset))
+    : 0;
+  const works = listPublicWorks({ limit, offset }).map(summaryFromWork);
   return { total: publicWorkCount(), limit, offset, works };
+}
+
+export function publicWorksAll(): { total: number; works: PublicWorkSummary[] } {
+  const works = listPublicWorks().map(summaryFromWork);
+  return { total: works.length, works };
 }
 
 export function publicWorksCsv(): string {

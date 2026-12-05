@@ -39,7 +39,20 @@ export function subscribeNewsletter(email: string, userId: string | null = null)
   const existing = db
     .prepare("SELECT id, status FROM newsletter_subscriptions WHERE email = ?")
     .get(normalized) as { id: string; status: NewsletterStatus } | undefined;
-  if (existing?.status === "confirmed") return "confirmed";
+  if (existing?.status === "confirmed") {
+    // No se revela el estado de la suscripción a quien consulta: se avisa al
+    // buzón, que es quien puede actuar.
+    enqueueMail({
+      to: normalized,
+      subject: "Ya estás suscrito a Wanderbibliothek",
+      text: [
+        "Este correo ya recibe el boletín de Wanderbibliothek.",
+        "",
+        "Si no has sido tú, puedes ignorar este mensaje.",
+      ].join("\n"),
+    });
+    return "pending";
+  }
 
   const confirmation = token();
   const id = existing?.id ?? `nws_${randomUUID()}`;
@@ -69,7 +82,7 @@ export function subscribeNewsletter(email: string, userId: string | null = null)
       "Hola:",
       "",
       "Has pedido recibir el boletín de Wanderbibliothek. Confirma la suscripción aquí:",
-      `${baseUrl()}/api/newsletter/confirm?token=${encodeURIComponent(confirmation)}`,
+      `${baseUrl()}/newsletter/confirmar?token=${encodeURIComponent(confirmation)}`,
       "",
       "Si no has sido tú, ignora este correo. No se enviará nada sin esta confirmación.",
     ].join("\n"),
@@ -101,7 +114,7 @@ export function confirmNewsletter(rawToken: string): boolean {
     text: [
       "Tu suscripción al boletín de Wanderbibliothek está confirmada.",
       "",
-      `Puedes darte de baja cuando quieras: ${baseUrl()}/api/newsletter/unsubscribe?token=${encodeURIComponent(unsubscribe)}`,
+      `Puedes darte de baja cuando quieras: ${baseUrl()}/newsletter/baja?token=${encodeURIComponent(unsubscribe)}`,
     ].join("\n"),
   });
   return true;
