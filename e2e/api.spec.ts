@@ -108,3 +108,24 @@ test("las métricas piden administración y se publican también en formato Prom
   // Nada de contenido: ni direcciones de correo en el texto.
   expect(lineas).not.toContain("@");
 });
+
+test("el enlace canónico mantiene la tarjeta en alemán aunque el rastreador pida inglés", async ({
+  request,
+}) => {
+  const de = await request.get("/werk/bok_1", {
+    headers: { "accept-language": "en-GB,en;q=0.9" },
+  });
+  expect(de.status()).toBe(200);
+  const htmlDe = await de.text();
+  expect(htmlDe).toMatch(/<meta property="og:locale" content="de_DE"\s*\/?>/);
+  expect(htmlDe).toMatch(/<meta property="og:title" content="[^"]*, von [^"]*"\s*\/?>/);
+  expect(htmlDe).not.toMatch(/<meta property="og:title" content="[^"]*, by [^"]*"\s*\/?>/);
+
+  const en = await request.get("/en/werk/bok_1", {
+    headers: { "accept-language": "de-DE,de;q=0.9" },
+  });
+  expect(en.status()).toBe(200);
+  const htmlEn = await en.text();
+  expect(htmlEn).toMatch(/<meta property="og:locale" content="en_GB"\s*\/?>/);
+  expect(htmlEn).toMatch(/<meta property="og:title" content="[^"]*, by [^"]*"\s*\/?>/);
+});

@@ -6,8 +6,8 @@ import { BookCover } from "@/components/book-cover";
 import { SiteShell } from "@/components/site-shell";
 import { getSessionUser } from "@/lib/auth";
 import { translate } from "@/lib/i18n";
-import { getLocale } from "@/lib/i18n-server";
-import { authPath, localePath } from "@/lib/locale";
+import { getForcedLocale, getLocale } from "@/lib/i18n-server";
+import { DEFAULT_LOCALE, authPath, localePath } from "@/lib/locale";
 import { ogCardUrl } from "@/lib/og-cache";
 import { alternatesFor } from "@/lib/seo";
 import { socialMetadata } from "@/lib/social";
@@ -37,6 +37,10 @@ const LANGUAGE_ISO: Record<string, string> = {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
   const locale = await getLocale();
+  // El enlace canónico no lleva prefijo: su tarjeta social se queda en alemán
+  // aunque el rastreador de Mastodon mande `Accept-Language: en`. Las rutas
+  // `/es/…` y `/en/…` conservan su idioma.
+  const socialLocale = (await getForcedLocale()) ?? DEFAULT_LOCALE;
   const work = getPublicWork(id);
   if (!work) {
     return {
@@ -52,12 +56,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     alternates: alternatesFor(locale, `/werk/${work.id}`),
     robots: { index: false, follow: true },
     ...socialMetadata({
-      locale,
+      locale: socialLocale,
       path: `/werk/${work.id}`,
-      title,
+      title: workTitle(work, socialLocale),
       // La vista previa no repite título ni autoría: ya están en el título de
       // la tarjeta y en el propio aviso. Aquí solo va la disponibilidad.
-      description: availabilitySummary(work, locale),
+      description: availabilitySummary(work, socialLocale),
       // La tarjeta de la obra y no la portada suelta: la portada es vertical
       // (231×400 la de este ejemplar) y la vista previa se dibuja apaisada, así
       // que se recortaba y perdía la marca al compartir el enlace en cualquier
