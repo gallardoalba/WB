@@ -1,0 +1,138 @@
+/**
+ * Exportación de citas en formatos que entienden los gestores bibliográficos.
+ *
+ * Es deliberadamente pequeño: RIS, BibTeX y CSL-JSON cubren Zotero, Mendeley,
+ * JabRef y la mayoría de gestores. No se intenta generar MARC ni citas
+ * formateadas según un estilo concreto; para eso están los CSL.
+ */
+import { cleanWhitespace } from "./text";
+
+export const CITATION_FORMATS = ["ris", "bibtex", "csl-json"] as const;
+export type CitationFormat = (typeof CITATION_FORMATS)[number];
+
+export type CitationRecord = {
+  title: string;
+  authors: string[];
+  publisher?: string | null;
+  year?: string | null;
+  isbn?: string | null;
+  url: string;
+  language?: string | null;
+  accessed?: string;
+};
+
+export function citationRecord(input: {
+  title: string;
+  author: string;
+  authors?: string[];
+  publisher?: string | null;
+  year?: string | null;
+  isbn?: string | null;
+  url: string;
+  language?: string | null;
+  accessed?: string;
+}): CitationRecord {
+  const authors = (input.authors?.length ? input.authors : [input.author])
+    .map(cleanWhitespace)
+    .filter(Boolean);
+  return {
+    title: cleanWhitespace(input.title),
+    authors: authors.length > 0 ? authors : [cleanWhitespace(input.author)],
+    publisher: input.publisher ? cleanWhitespace(input.publisher) : null,
+    year: input.year ? cleanWhitespace(input.year) : null,
+    isbn: input.isbn ? cleanWhitespace(input.isbn) : null,
+    url: input.url,
+    language: input.language ?? null,
+    accessed: input.accessed,
+  };
+}
+
+function risLine(tag: string, value: string | null | undefined): string {
+  return value ? `${tag}  - ${value.replace(/\r?\n/g, " ")}` : "";
+}
+
+export function toRis(record: CitationRecord): string {
+  const lines = [
+    "TY  - BOOK",
+    risLine("TI", record.title),
+    ...record.authors.map((author) => risLine("AU", author)),
+    risLine("PB", record.publisher),
+    risLine("PY", record.year),
+    risLine("SN", record.isbn),
+    risLine("LA", record.language),
+    risLine("UR", record.url),
+    ...(record.accessed ? [risLine("Y2", record.accessed)] : []),
+    "ER  -",
+  ];
+  return `${lines.filter(Boolean).join("\n")}\n`;
+}
+
+function bibtexKey(record: CitationRecord): string {
+  const first = record.authors[0] ?? "anon";
+  const surname = first.split(/\s+/).filter(Boolean).at(-1) ?? "anon";
+  const year = record.year?.replace(/[^0-9]/g, "") || "s.f.";
+  const word = record.title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/\s+/)
+    .find((token) => /^[A-Za-z]{3,}$/.test(token))
+    ?.toLowerCase();
+  return `${surname}${year}${word ?? ""}`.replace(/[^A-Za-z0-9]/g, "") || "wanderbibliothek";
+}
+
+function bibtexEscape(value: string): string {
+  return value.replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+}
+
+export function toBibtex(record: CitationRecord): string {
+  const fields: [string, string][] = [
+    ["title", `{${bibtexEscape(record.title)}}`],
+    ["author", record.authors.map(bibtexEscape).join(" and ")],
+  ];
+  if (record.publisher) fields.push(["publisher", `{${bibtexEscape(record.publisher)}}`]);
+  if (record.year) fields.push(["year", `{${bibtexEscape(record.year)}}`]);
+  if (record.isbn) fields.push(["isbn", `{${bibtexEscape(record.isbn)}}`]);
+  if (record.language) fields.push(["language", `{${bibtexEscape(record.language)}}`]);
+  fields.push(["url", `{${record.url}}`]);
+  const body = fields.map(([key, value]) => `  ${key} = ${value}`).join(",\n");
+  return `@book{${bibtexKey(record)},\n${body}\n}\n`;
+}
+
+export function toCslJson(record: CitationRecord): string {
+  const issued = record.year
+    ? { "date-parts": [[Number(record.year.replace(/[^0-9]/g, "")) || record.year]] }
+    : undefined;
+  return `${JSON.stringify(
+    {
+      type: "book",
+      title: record.title,
+      author: record.authors.map((family) => ({ literal: family })),
+      ...(record.publisher ? { publisher: record.publisher } : {}),
+      ...(issued ? { issued } : {}),
+      ...(record.isbn ? { ISBN: record.isbn } : {}),
+      ...(record.language ? { language: record.language } : {}),
+      URL: record.url,
+      ...(record.accessed ? { accessed: { "date-parts": [[record.accessed]] } } : {}),
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+export function formatCitation(record: CitationRecord, format: CitationFormat): string {
+  if (format === "ris") return toRis(record);
+  if (format === "bibtex") return toBibtex(record);
+  return toCslJson(record);
+}
+
+export function citationContentType(format: CitationFormat): string {
+  if (format === "bibtex") return "application/x-bibtex; charset=utf-8";
+  if (format === "csl-json") return "application/vnd.citationstyles.csl+json; charset=utf-8";
+  return "application/x-research-info-systems; charset=utf-8";
+}
+
+export function citationExtension(format: CitationFormat): string {
+  if (format === "bibtex") return "bib";
+  if (format === "csl-json") return "json";
+  return "ris";
+}

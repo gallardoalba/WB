@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+
+process.env.WANDERBIBLIOTHEK_DB = ":memory:";
+process.env.SEED_DEMO = "0";
+process.env.NEXT_PUBLIC_SITE_URL = "https://wanderbibliothek.org";
+
+let dbModule: typeof import("../src/lib/db/index.ts");
+let api: typeof import("../src/lib/public-api.ts");
+let identifiers: typeof import("../src/lib/repo/identifiers.ts");
+
+before(async () => {
+  dbModule = await import("../src/lib/db/index.ts");
+  api = await import("../src/lib/public-api.ts");
+  identifiers = await import("../src/lib/repo/identifiers.ts");
+  const db = dbModule.getDb();
+  db.prepare(
+    `INSERT INTO users (id, name, email, password_hash, city, bio, created_at)
+     VALUES ('usr_p', 'Privada', 'privada@example.test', 'x', 'Freiburg', '', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO books (id, title, title_key, author, isbn, category, language, created_at)
+     VALUES ('bok_p', 'Der Doppelgänger', 'der doppelganger', 'Fjodor M. Dostojewski', '9783866742390', 'Ficción', 'Alemán', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+     VALUES ('lst_p', 'bok_p', 'usr_p', 'Buen estado', 'Freiburg', 'available', 'der doppelganger fjodor freiburg', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  identifiers.addBookIdentifier("bok_p", { scheme: "wikidata", value: "Q991" });
+});
+
+test("la API pública devuelve solo datos de catálogo", () => {
+  const page = api.publicWorksPage({ limit: 10 });
+  assert.equal(page.total, 1);
+  assert.equal(page.works[0]!.title, "Der Doppelgänger");
+  const serialized = JSON.stringify(page);
+  assert.doesNotMatch(serialized, /privada@example\.test/);
+  assert.doesNotMatch(serialized, /usr_p/);
+});
+
+test("el detalle incluye identificadores y contribuyentes sin personas", () => {
+  const detail = api.publicWorkDetail("bok_p");
+  assert.ok(detail);
+  assert.equal(detail.identifiers[0]?.value, "Q991");
+  assert.doesNotMatch(JSON.stringify(detail), /privada@example\.test/);
+});
+
+test("la exportación CSV contiene la cabecera y la obra", () => {
+  const csv = api.publicWorksCsv();
+  assert.match(csv, /^id,title,author,isbn/m);
+  assert.match(csv, /Der Doppelgänger/);
+  assert.match(csv, /9783866742390/);
+});

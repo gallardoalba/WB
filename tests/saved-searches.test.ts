@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+
+process.env.WANDERBIBLIOTHEK_DB = ":memory:";
+process.env.SEED_DEMO = "0";
+
+let dbModule: typeof import("../src/lib/db/index.ts");
+let repo: typeof import("../src/lib/repo/saved-searches.ts");
+let validation: typeof import("../src/lib/validation.ts");
+
+before(async () => {
+  dbModule = await import("../src/lib/db/index.ts");
+  repo = await import("../src/lib/repo/saved-searches.ts");
+  validation = await import("../src/lib/validation.ts");
+  const db = dbModule.getDb();
+  db.prepare(
+    `INSERT INTO users (id, name, email, password_hash, city, bio, created_at)
+     VALUES ('usr_s', 'Sara', 'sara@example.test', 'x', 'Freiburg', '', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO books (id, title, title_key, author, category, language, created_at)
+     VALUES ('bok_s', 'Der Doppelgänger', 'der doppelganger', 'Fjodor M. Dostojewski', 'Ficción', 'Alemán', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+     VALUES ('lst_s', 'bok_s', 'usr_s', 'Buen estado', 'Freiburg', 'available', 'der doppelganger fjodor freiburg', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare("INSERT INTO listing_tags (listing_id, tag) VALUES ('lst_s', 'Clásicos')").run();
+});
+
+test("crea, lista y borra una búsqueda guardada", () => {
+  const query = validation.catalogParamsSchema.parse({ category: "Ficción" });
+  const created = repo.createSavedSearch("usr_s", { name: "Ficción", query });
+  assert.equal(repo.listSavedSearches("usr_s").length, 1);
+  assert.equal(repo.deleteSavedSearch("usr_s", created.id), true);
+  assert.equal(repo.listSavedSearches("usr_s").length, 0);
+});
+
+test("un ejemplar coincide con los filtros guardados", () => {
+  const query = validation.catalogParamsSchema.parse({
+    category: "Ficción",
+    language: "Alemán",
+    tag: "Clásicos",
+  });
+  assert.equal(repo.matchesSavedSearch("lst_s", "usr_s", query), true);
+  const other = validation.catalogParamsSchema.parse({ category: "Biografías" });
+  assert.equal(repo.matchesSavedSearch("lst_s", "usr_s", other), false);
+});
+
+test("el mantenimiento avisa de un ejemplar nuevo y no repite", () => {
+  const db = dbModule.getDb();
+  db.prepare("DELETE FROM saved_searches").run();
+  db.prepare("DELETE FROM notifications").run();
+  const query = validation.catalogParamsSchema.parse({ category: "Ficción" });
+  repo.createSavedSearch("usr_s", { name: "Ficción", query });
+
+  const createdAt = new Date(Date.now() + 5_000).toISOString();
+  db.prepare(
+    `INSERT INTO books (id, title, title_key, author, category, language, created_at)
+     VALUES ('bok_s2', 'Der ewige Gärtner', 'der ewige gartner', 'John le Carré', 'Ficción', 'Alemán', ?)`,
+  ).run(createdAt);
+  db.prepare(
+    `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+     VALUES ('lst_s2', 'bok_s2', 'usr_s', 'Buen estado', 'Freiburg', 'available', 'der ewige gartner john freiburg', ?)`,
+  ).run(createdAt);
+
+  const first = repo.processSavedSearches(new Date(Date.now() + 10_000).toISOString());
+  assert.equal(first.notified, 1);
+  const second = repo.processSavedSearches(new Date(Date.now() + 20_000).toISOString());
+  assert.equal(second.notified, 0);
+  const rows = db
+    .prepare("SELECT type FROM notifications WHERE user_id = 'usr_s'")
+    .all() as { type: string }[];
+  assert.deepEqual(rows.map((row) => row.type), ["want"]);
+});

@@ -1,0 +1,130 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+
+import { getDb } from "../db";
+import { enqueueMail } from "../outbox";
+import { siteUrl } from "../site";
+import { nowIso } from "./shared";
+
+export type NewsletterStatus = "pending" | "confirmed" | "unsubscribed";
+
+
+const TOKEN_TTL_MS = 48 * 60 * 60 * 1000;
+
+function hash(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function token(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+function baseUrl(): string {
+  return siteUrl().replace(/\/+$/, "");
+}
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/**
+ * Alta con doble opt-in.
+ *
+ * Si el correo ya está confirmado no se vuelve a pedir confirmación. Si estaba
+ * pendiente o se había dado de baja, se genera un token nuevo y se reenvía el
+ * enlace; nunca se envía un boletín sin `confirmed_at`.
+ */
+export function subscribeNewsletter(email: string, userId: string | null = null): NewsletterStatus {
+  const db = getDb();
+  const normalized = normalizeEmail(email);
+  const existing = db
+    .prepare("SELECT id, status FROM newsletter_subscriptions WHERE email = ?")
+    .get(normalized) as { id: string; status: NewsletterStatus } | undefined;
+  if (existing?.status === "confirmed") return "confirmed";
+
+  const confirmation = token();
+  const id = existing?.id ?? `nws_${randomUUID()}`;
+  const createdAt = nowIso();
+  const expiresAt = new Date(Date.now() + TOKEN_TTL_MS).toISOString();
+
+  if (existing) {
+    db.prepare(
+      `UPDATE newsletter_subscriptions
+          SET user_id = COALESCE(?, user_id), status = 'pending', token_hash = ?,
+              token_expires_at = ?, unsubscribe_token_hash = NULL,
+              unsubscribed_at = NULL, confirmed_at = NULL
+        WHERE id = ?`,
+    ).run(userId, hash(confirmation), expiresAt, id);
+  } else {
+    db.prepare(
+      `INSERT INTO newsletter_subscriptions
+         (id, user_id, email, status, token_hash, token_expires_at, created_at)
+       VALUES (?, ?, ?, 'pending', ?, ?, ?)`,
+    ).run(id, userId, normalized, hash(confirmation), expiresAt, createdAt);
+  }
+
+  enqueueMail({
+    to: normalized,
+    subject: "Confirma tu suscripción a Wanderbibliothek",
+    text: [
+      "Hola:",
+      "",
+      "Has pedido recibir el boletín de Wanderbibliothek. Confirma la suscripción aquí:",
+      `${baseUrl()}/api/newsletter/confirm?token=${encodeURIComponent(confirmation)}`,
+      "",
+      "Si no has sido tú, ignora este correo. No se enviará nada sin esta confirmación.",
+    ].join("\n"),
+  });
+  return "pending";
+}
+
+export function confirmNewsletter(rawToken: string): boolean {
+  const db = getDb();
+  const now = nowIso();
+  const row = db
+    .prepare(
+      `SELECT id, email FROM newsletter_subscriptions
+        WHERE status = 'pending' AND token_hash = ? AND token_expires_at > ?`,
+    )
+    .get(hash(rawToken), now) as { id: string; email: string } | undefined;
+  if (!row) return false;
+
+  const unsubscribe = token();
+  db.prepare(
+    `UPDATE newsletter_subscriptions
+        SET status = 'confirmed', confirmed_at = ?, token_hash = '',
+            unsubscribe_token_hash = ?
+      WHERE id = ?`,
+  ).run(now, hash(unsubscribe), row.id);
+  enqueueMail({
+    to: row.email,
+    subject: "Suscripción confirmada",
+    text: [
+      "Tu suscripción al boletín de Wanderbibliothek está confirmada.",
+      "",
+      `Puedes darte de baja cuando quieras: ${baseUrl()}/api/newsletter/unsubscribe?token=${encodeURIComponent(unsubscribe)}`,
+    ].join("\n"),
+  });
+  return true;
+}
+
+export function unsubscribeNewsletter(rawToken: string): boolean {
+  const db = getDb();
+  const changes = db
+    .prepare(
+      `UPDATE newsletter_subscriptions
+          SET status = 'unsubscribed', unsubscribed_at = ?, unsubscribe_token_hash = NULL
+        WHERE status = 'confirmed' AND unsubscribe_token_hash = ?`,
+    )
+    .run(nowIso(), hash(rawToken)).changes;
+  return changes > 0;
+}
+
+export function newsletterStats(): { pending: number; confirmed: number; unsubscribed: number } {
+  const db = getDb();
+  const rows = db
+    .prepare("SELECT status, COUNT(*) AS n FROM newsletter_subscriptions GROUP BY status")
+    .all() as { status: NewsletterStatus; n: number }[];
+  const stats = { pending: 0, confirmed: 0, unsubscribed: 0 };
+  for (const row of rows) stats[row.status] = row.n;
+  return stats;
+}

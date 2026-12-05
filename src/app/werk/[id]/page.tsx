@@ -11,7 +11,7 @@ import { DEFAULT_LOCALE, authPath, localePath } from "@/lib/locale";
 import { ogCardUrl } from "@/lib/og-cache";
 import { alternatesFor } from "@/lib/seo";
 import { socialMetadata } from "@/lib/social";
-import { getPublicWork } from "@/lib/repo";
+import { getPublicWork, listBookContributors, listBookIdentifiers } from "@/lib/repo";
 import { siteUrl } from "@/lib/site";
 import { toneForId } from "@/lib/text";
 import { availabilitySummary, workSummary, workTitle } from "@/lib/work-summary";
@@ -93,6 +93,13 @@ export default async function Page({ params }: PageProps) {
   const workPath = localePath(locale, `/werk/${work.id}`);
   const requestPath = localePath(locale, `/obra/${work.id}`);
   const summary = workSummary(work, locale);
+  const identifiers = listBookIdentifiers(work.id);
+  const contributors = listBookContributors(work.id);
+  const authors = contributors.filter((contributor) => contributor.role === "author");
+  const isbn = identifiers.find((identifier) => identifier.scheme === "isbn")?.value ?? work.isbn;
+  const sameAs = identifiers
+    .map((identifier) => identifier.url)
+    .filter((url): url is string => Boolean(url));
 
   return (
     <SiteShell user={viewer} section="obra" title={work.title} rail={Boolean(viewer)}>
@@ -164,6 +171,25 @@ export default async function Page({ params }: PageProps) {
             >
               {t("Ver en el catálogo")}
             </Link>
+
+            <div className="public-work-citation">
+              <span>{t("Cómo citar")}:</span>
+              <a className="secondary-button" href={`/api/werk/${work.id}/citation?format=ris`}>
+                RIS
+              </a>
+              <a className="secondary-button" href={`/api/werk/${work.id}/citation?format=bibtex`}>
+                BibTeX
+              </a>
+              <a className="secondary-button" href={`/api/werk/${work.id}/citation?format=csl-json`}>
+                CSL-JSON
+              </a>
+              <Link
+                className="secondary-button"
+                href={localePath(locale, `/werk/${work.id}/melden`)}
+              >
+                {t("Informar de un error en la ficha")}
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -217,6 +243,24 @@ export default async function Page({ params }: PageProps) {
                 <dd>{work.pages}</dd>
               </div>
             )}
+            {identifiers.length > 0 && (
+              <div>
+                <dt>{t("Identificadores")}</dt>
+                <dd>
+                  {identifiers.map((identifier) => (
+                    <span key={identifier.id}>
+                      {identifier.url ? (
+                        <a href={identifier.url} target="_blank" rel="noreferrer">
+                          {identifier.scheme}
+                        </a>
+                      ) : (
+                        identifier.scheme
+                      )}{" "}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            )}
           </dl>
           {/* La sinopsis del catálogo (Open Library y DNB) ya no se publica:
               llega en el idioma de la edición, así que en una ficha alemana
@@ -243,10 +287,23 @@ export default async function Page({ params }: PageProps) {
             "@context": "https://schema.org",
             "@type": "Book",
             name: work.title,
-            author: { "@type": "Person", name: work.author },
             description: summary,
             url: `${base}${workPath}`,
-            ...(work.isbn ? { isbn: work.isbn } : {}),
+            ...(isbn ? { isbn } : {}),
+            author:
+              authors.length > 0
+                ? authors.map((author) => ({
+                    "@type": author.kind === "organisation" ? "Organization" : "Person",
+                    name: author.name,
+                    ...(author.wikidataId
+                      ? { sameAs: `https://www.wikidata.org/wiki/${author.wikidataId}` }
+                      : author.gndId
+                        ? { sameAs: `https://d-nb.info/gnd/${author.gndId}` }
+                        : {}),
+                  }))
+                : { "@type": "Person", name: work.author },
+            ...(sameAs.length > 0 ? { sameAs } : {}),
+            ...(work.pages ? { numberOfPages: work.pages } : {}),
             ...(language ? { inLanguage: language } : {}),
             ...(work.publisher
               ? { publisher: { "@type": "Organization", name: work.publisher } }

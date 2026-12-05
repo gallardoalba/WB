@@ -129,3 +129,33 @@ test("el enlace canónico mantiene la tarjeta en alemán aunque el rastreador pi
   expect(htmlEn).toMatch(/<meta property="og:locale" content="en_GB"\s*\/?>/);
   expect(htmlEn).toMatch(/<meta property="og:title" content="[^"]*, by [^"]*"\s*\/?>/);
 });
+
+test("las páginas de servicio y security.txt responden sin sesión", async ({ request }) => {
+  const help = await request.get("/hilfe");
+  expect(help.status()).toBe(200);
+  expect(await help.text()).toContain("Ayuda");
+
+  const accessibility = await request.get("/barrierefreiheit");
+  expect(accessibility.status()).toBe(200);
+
+  const security = await request.get("/.well-known/security.txt");
+  expect(security.status()).toBe(200);
+  expect(await security.text()).toContain("Contact:");
+
+  const newsletter = await request.get("/newsletter");
+  expect(newsletter.status()).toBe(200);
+  expect(await newsletter.text()).toContain("Boletín");
+});
+
+test("la API pública responde sin sesión y no filtra cuentas", async ({ request }) => {
+  const works = await request.get("/api/public/works?limit=5");
+  expect(works.status()).toBe(200);
+  const body = await works.text();
+  expect(body).toContain("works");
+  expect(body).not.toContain("@wanderbibliothek.test");
+
+  const spec = await request.get("/api/public/openapi.json");
+  expect(spec.status()).toBe(200);
+  const openapi = (await spec.json()) as { openapi?: string };
+  expect(openapi.openapi).toMatch(/^3\./);
+});

@@ -150,6 +150,18 @@ export async function SiteShell({
               <FooterSeparator />
               <Link href={href("/techdoc")}>{t("Documentación")}</Link>
               <FooterSeparator />
+              <Link href={href("/hilfe")}>{t("Ayuda")}</Link>
+              <FooterSeparator />
+              <Link href={href("/barrierefreiheit")}>{t("Barrierefreiheit")}</Link>
+              <FooterSeparator />
+              <Link href={href("/was-ist-neu")}>{t("Novedades")}</Link>
+              <FooterSeparator />
+              <Link href={href("/newsletter")}>{t("Boletín")}</Link>
+              <FooterSeparator />
+              <Link href={href("/cuenta/busquedas")}>{t("Búsquedas guardadas")}</Link>
+              <FooterSeparator />
+              <Link href={href("/status")}>{t("Estado del servicio")}</Link>
+              <FooterSeparator />
               <MastodonLink />
             </nav>
             <FooterSeparator />

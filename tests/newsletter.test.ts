@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+
+process.env.WANDERBIBLIOTHEK_DB = ":memory:";
+process.env.SEED_DEMO = "0";
+process.env.NEXT_PUBLIC_SITE_URL = "https://wanderbibliothek.org";
+
+let dbModule: typeof import("../src/lib/db/index.ts");
+let repo: typeof import("../src/lib/repo/newsletter.ts");
+
+before(async () => {
+  dbModule = await import("../src/lib/db/index.ts");
+  repo = await import("../src/lib/repo/newsletter.ts");
+});
+
+function lastToken(needle: string): string {
+  const db = dbModule.getDb();
+  const rows = db
+    .prepare("SELECT payload FROM jobs WHERE kind = 'mail' ORDER BY rowid DESC")
+    .all() as { payload: string }[];
+  for (const row of rows) {
+    const text = (JSON.parse(row.payload) as { text: string }).text;
+    const match = new RegExp(`${needle}\\?token=([^\\s]+)`).exec(text);
+    if (match) return decodeURIComponent(match[1]!);
+  }
+  throw new Error(`No se encontró token de ${needle}`);
+}
+
+test("suscripción con doble opt-in, confirmación y baja", () => {
+  assert.equal(repo.subscribeNewsletter("Lectora@Example.test"), "pending");
+  assert.equal(repo.subscribeNewsletter("lectora@example.test"), "pending");
+  assert.deepEqual(repo.newsletterStats(), { pending: 1, confirmed: 0, unsubscribed: 0 });
+
+  const confirmToken = lastToken("/api/newsletter/confirm");
+  assert.equal(repo.confirmNewsletter(confirmToken), true);
+  assert.deepEqual(repo.newsletterStats(), { pending: 0, confirmed: 1, unsubscribed: 0 });
+  assert.equal(repo.subscribeNewsletter("lectora@example.test"), "confirmed");
+
+  const unsubscribeToken = lastToken("/api/newsletter/unsubscribe");
+  assert.equal(repo.unsubscribeNewsletter(unsubscribeToken), true);
+  assert.deepEqual(repo.newsletterStats(), { pending: 0, confirmed: 0, unsubscribed: 1 });
+});
+
+test("un token inválido no confirma ni da de baja", () => {
+  assert.equal(repo.confirmNewsletter("token-invalido"), false);
+  assert.equal(repo.unsubscribeNewsletter("token-invalido"), false);
+});

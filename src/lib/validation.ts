@@ -482,6 +482,43 @@ export const logoutSchema = z.object({
   endpoint: z.string().url("El endpoint Push no es válido.").max(2_000).nullish(),
 });
 
+const savedSearchQuerySchema = catalogParamsSchema.omit({
+  page: true,
+  pageSize: true,
+  view: true,
+});
+
+export const savedSearchSchema = z.object({
+  name: trimmed(1, 80, "El nombre de la búsqueda"),
+  query: savedSearchQuerySchema,
+});
+
+export const metadataReportSchema = z.object({
+  bookId: z.string().trim().min(1).max(120),
+  reason: z.enum(["title", "author", "cover", "isbn", "other"], {
+    error: "Elige un motivo del listado.",
+  }),
+  details: z
+    .string()
+    .trim()
+    .max(1_000, "Los detalles no pueden superar 1000 caracteres.")
+    .optional()
+    .default(""),
+});
+
+export const metadataReportResolveSchema = z.object({
+  status: z.enum(["resolved", "dismissed"], { error: "Elige un estado válido." }),
+});
+
+export const newsletterSubscribeSchema = z.object({
+  email: z.string().trim().email("La dirección de correo no es válida.").max(200),
+  consent: z.literal(true, { error: "Hace falta consentimiento explícito." }),
+});
+
+export const newsletterTokenSchema = z.object({
+  token: z.string().trim().min(20, "El enlace no es válido.").max(200),
+});
+
 export const accountExportSchema = z.object({
   // Con 2FA activo, la exportación completa exige el segundo factor.
   code: z.string().trim().max(20, "El código es demasiado largo.").optional(),

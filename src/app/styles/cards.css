@@ -675,3 +675,20 @@
   font-size: 12px;
   font-weight: 700;
 }
+
+/* Cita y corrección de la ficha: acciones pequeñas, no compiten con pedir. */
+.public-work-citation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.public-work-citation .secondary-button {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
