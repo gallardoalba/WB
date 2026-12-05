@@ -5,6 +5,17 @@ import type { PublicWork } from "./repo/public-works";
 type Summarizable = Pick<PublicWork, "title" | "author" | "copies" | "cities">;
 
 /**
+ * Título enlazado de la obra: título y autoría con la preposición natural del
+ * idioma. En alemán, «von» va en minúscula; el título conserva sus mayúsculas.
+ */
+export function workTitle(work: Pick<PublicWork, "title" | "author">, locale: Locale): string {
+  return translate(locale, "{title}, de {author}", {
+    title: work.title,
+    author: work.author,
+  });
+}
+
+/**
  * Resumen completo de la obra para la descripción y los datos estructurados.
  *
  * En castellano y en alemán el singular no se forma cambiando la terminación

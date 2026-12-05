@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { availabilitySummary, workSummary } from "../src/lib/work-summary.ts";
+import { availabilitySummary, workSummary, workTitle } from "../src/lib/work-summary.ts";
 
 const work = {
   title: "Der Doppelgänger",
@@ -40,5 +40,20 @@ test("la descripción social no repite título ni autoría", () => {
   assert.equal(
     availabilitySummary({ ...work, copies: 0, cities: [] }, "es"),
     "Ahora mismo no hay ejemplares disponibles.",
+  );
+});
+
+test("el título enlazado usa la preposición natural de cada idioma", () => {
+  assert.equal(
+    workTitle(work, "de"),
+    "Der Doppelgänger, von Fjodor M. Dostojewski",
+  );
+  assert.equal(
+    workTitle(work, "es"),
+    "Der Doppelgänger, de Fjodor M. Dostojewski",
+  );
+  assert.equal(
+    workTitle(work, "en"),
+    "Der Doppelgänger, by Fjodor M. Dostojewski",
   );
 });

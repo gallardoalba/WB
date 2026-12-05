@@ -683,3 +683,21 @@ test("en el móvil cada cifra queda centrada sobre su rótulo", async ({ page })
   // dejaba el número fuera del eje de su propio rótulo.
   expect(Math.max(...desvios)).toBeLessThanOrEqual(2);
 });
+
+test("la administración cierra sesión desde su cuenta sin error de Push", async ({ page }) => {
+  await login(page, "admin@wanderbibliothek.test");
+
+  // El botón de la cuenta usa el mismo cierre que el menú; se prueba aquí
+  // porque el menú superior es más sensible a la hidratación en local.
+  await page.goto("/cuenta");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+
+  // El fallo era un 422 por mandar `endpoint: null`: no se cerraba la sesión.
+  // Con la cookie retirada vuelve el botón de visitante.
+  await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
+
+  const yo = await page.request.get("/api/auth/me");
+  expect(yo.status()).toBe(200);
+  expect(((await yo.json()) as { user: unknown }).user).toBeNull();
+});

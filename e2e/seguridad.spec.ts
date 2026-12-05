@@ -314,3 +314,26 @@ test("con 2FA la cuenta muestra el campo de código para activar el cifrado", as
     cleanupAccount(account.id);
   }
 });
+
+test("la administración entra, se identifica y cierra sesión sin Push", async ({ request }) => {
+  const entrada = await request.post("/api/auth/login", {
+    data: { email: "admin@wanderbibliothek.test", password: PASSWORD },
+  });
+  expect(entrada.status()).toBe(200);
+  const sesion = (await entrada.json()) as { user: { email: string; isAdmin: boolean } };
+  expect(sesion.user.email).toBe("admin@wanderbibliothek.test");
+  expect(sesion.user.isAdmin).toBe(true);
+
+  const yo = await request.get("/api/auth/me");
+  expect(yo.status()).toBe(200);
+  expect(((await yo.json()) as { user: { isAdmin: boolean } }).user.isAdmin).toBe(true);
+
+  // `endpoint: null` es lo que manda un navegador sin Push: debe ser un logout
+  // válido, no un 422 de validación.
+  const salida = await request.post("/api/auth/logout", { data: { endpoint: null } });
+  expect(salida.status()).toBe(200);
+
+  const despues = await request.get("/api/auth/me");
+  expect(despues.status()).toBe(200);
+  expect(((await despues.json()) as { user: unknown }).user).toBeNull();
+});
