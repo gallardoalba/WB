@@ -20,7 +20,7 @@ npm run typecheck   # next typegen + tsc
 npm run lint
 npm test            # 1097 unit and integration tests (145 files)
 npm run build
-npm run test:e2e    # Playwright: 79 cases in 14 files (Chromium); first time:
+npm run test:e2e    # Playwright: 80 cases in 14 files (Chromium); first time:
                     # npx playwright install chromium
 npm run test:e2e:smoke  # WebCrypto/IndexedDB on Firefox and WebKit
                     # npx playwright install firefox webkit
