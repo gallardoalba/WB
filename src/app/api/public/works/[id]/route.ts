@@ -9,7 +9,7 @@ export const GET = route<undefined, "none", { id: string }>(
     const work = publicWorkDetail(params.id);
     if (!work) throw new ApiError(404, "Esa obra no existe.");
     return json(work, 200, {
-      "cache-control": "public, max-age=60",
+      "cache-control": "no-store",
       "access-control-allow-origin": "*",
     });
   },

@@ -213,7 +213,7 @@ src/lib/repo/works.ts
 
 ## Tests
 
-- Unitarios/integración: 158 ficheros en `tests/`.
+- Unitarios/integración: 159 ficheros en `tests/`.
 - Navegador: 14 ficheros en `e2e/`.
 
 ### Unitarios
@@ -300,6 +300,7 @@ tests/provenance.test.ts
 tests/proxy.test.ts
 tests/public-api.test.ts
 tests/public-routes.test.ts
+tests/public-works-cache.test.ts
 tests/push.test.ts
 tests/repo-edges.test.ts
 tests/repo.test.ts

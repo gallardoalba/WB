@@ -42,6 +42,7 @@ before(async () => {
 test("las rutas públicas de catálogo responden sin sesión", async () => {
   const list = await works.GET(new Request("http://localhost/api/public/works"));
   assert.equal(list.status, 200);
+  assert.equal(list.headers.get("cache-control"), "no-store");
   const page = (await list.json()) as { total: number; works: unknown[] };
   assert.equal(page.total, 1);
   assert.equal(page.works.length, 1);
@@ -50,6 +51,7 @@ test("las rutas públicas de catálogo responden sin sesión", async () => {
     params: Promise.resolve({ id: "bok_pr" }),
   });
   assert.equal(detail.status, 200);
+  assert.equal(detail.headers.get("cache-control"), "no-store");
 
   const csv = await exportRoute.GET(new Request("http://localhost/api/public/export?format=csv"));
   assert.match(await csv.text(), /Der Doppelgänger/);
@@ -64,8 +66,7 @@ test("las rutas públicas de catálogo responden sin sesión", async () => {
   assert.equal(limited.headers.get("x-total-count"), "1");
   assert.equal(limited.headers.get("x-limit"), "1");
   assert.equal(limited.headers.get("x-offset"), "0");
-  assert.match(limited.headers.get("cache-control") ?? "", /max-age=60/);
-  assert.doesNotMatch(limited.headers.get("cache-control") ?? "", /max-age=300/);
+  assert.equal(limited.headers.get("cache-control"), "no-store");
 
   const spec = await openapi.GET(new Request("http://localhost/api/public/openapi.json"));
   assert.equal(spec.status, 200);

@@ -162,7 +162,12 @@ type CatalogIndex = { works: PublicWork[]; byBook: Map<string, PublicWork> };
 
 /** Un minuto: la ficha, el feed y la tarjeta social comparten el mismo trabajo. */
 const CATALOG_CACHE_MS = 60_000;
-let cachedIndex: { at: number; index: CatalogIndex } | null = null;
+let cachedIndex: { at: number; revision: number; index: CatalogIndex } | null = null;
+
+/** SQLite cambia `data_version` cuando otra conexión escribe en la base. */
+function catalogRevision(): number {
+  return Number(getDb().pragma("data_version", { simple: true }));
+}
 
 /** Tira la copia en proceso. La llama `invalidatePublicData()` al mutar. */
 export function invalidatePublicWorksCache(): void {
@@ -189,9 +194,16 @@ const catalogIndex = cache((): CatalogIndex => {
   // la copia en proceso sigue fresca—, así que es lo correcto aquí: además no
   // salta si alguien ajusta la hora del servidor.
   const now = performance.now();
-  if (cachedIndex && now - cachedIndex.at < CATALOG_CACHE_MS) return cachedIndex.index;
+  const revision = catalogRevision();
+  if (
+    cachedIndex &&
+    cachedIndex.revision === revision &&
+    now - cachedIndex.at < CATALOG_CACHE_MS
+  ) {
+    return cachedIndex.index;
+  }
   const index = buildCatalogIndex();
-  cachedIndex = { at: now, index };
+  cachedIndex = { at: now, revision, index };
   return index;
 });
 

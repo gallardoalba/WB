@@ -15,7 +15,7 @@ export const GET = route<undefined, "none">(
       offset: Number(url.searchParams.get("offset") ?? undefined),
     });
     const headers = {
-      "cache-control": "public, max-age=60, must-revalidate",
+      "cache-control": "no-store",
       "access-control-allow-origin": "*",
       "x-total-count": String(page.total),
       "x-limit": String(page.limit),

@@ -12,7 +12,7 @@ export const GET = route<undefined, "none">(
         offset: Number(url.searchParams.get("offset") ?? 0),
       }),
       200,
-      { "cache-control": "public, max-age=60", "access-control-allow-origin": "*" },
+      { "cache-control": "no-store", "access-control-allow-origin": "*" },
     );
   },
 );
