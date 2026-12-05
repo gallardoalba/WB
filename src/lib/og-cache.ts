@@ -23,11 +23,13 @@ import {
 } from "node:fs";
 import path from "node:path";
 
+import { cleanWhitespace } from "./text";
+
 /**
  * Sube cuando cambia el diseño de la tarjeta (tipografía, colores, bordes).
  * Así una release nueva no sigue sirviendo PNG viejos de la caché.
  */
-export const OG_CARD_VERSION = 2;
+export const OG_CARD_VERSION = 3;
 
 /** Días que se conservan las tarjetas de versiones anteriores. */
 export const OG_CARD_RETENTION_DAYS = 30;
@@ -65,7 +67,7 @@ function bookKey(bookId: string): string {
 export function ogCardFingerprint(subject: OgCardSubject): string {
   return createHash("sha256")
     .update(
-      `${OG_CARD_VERSION}\n${subject.id}\n${subject.title}\n${subject.author}\n${subject.coverUrl ?? ""}`,
+      `${OG_CARD_VERSION}\n${subject.id}\n${cleanWhitespace(subject.title)}\n${cleanWhitespace(subject.author)}\n${subject.coverUrl ?? ""}`,
     )
     .digest("hex")
     .slice(0, 16);

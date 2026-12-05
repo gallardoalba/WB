@@ -28,6 +28,17 @@ export function matchesQuery(haystack: string, query: string): boolean {
   return normalizedQuery.split(" ").every((token) => normalizedHaystack.includes(token));
 }
 
+/**
+ * Colapsa espacios y recorta los extremos.
+ *
+ * Los datos llegan normalizados al guardarse, pero las filas antiguas y los
+ * catálogos externos pueden traer huecos dobles o finales. Lo que se pinta en
+ * la tarjeta social y en el título del enlace no debe arrastrarlos.
+ */
+export function cleanWhitespace(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
 export function initialsOf(name: string): string {
   return name
     .trim()
