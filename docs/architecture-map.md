@@ -30,6 +30,9 @@
 | `/api/account/verify-email` | POST | JSON | `src/app/api/account/verify-email/route.ts` |
 | `/api/admin/ai-suggestions` | GET | JSON | `src/app/api/admin/ai-suggestions/route.ts` |
 | `/api/admin/appeals/:id` | POST | JSON | `src/app/api/admin/appeals/[id]/route.ts` |
+| `/api/admin/contributors` | GET, POST | JSON | `src/app/api/admin/contributors/route.ts` |
+| `/api/admin/identifiers` | GET, POST | JSON | `src/app/api/admin/identifiers/route.ts` |
+| `/api/admin/identifiers/:id` | DELETE | JSON | `src/app/api/admin/identifiers/[id]/route.ts` |
 | `/api/admin/metadata-reports` | GET | JSON | `src/app/api/admin/metadata-reports/route.ts` |
 | `/api/admin/metadata-reports/:id` | PATCH | JSON | `src/app/api/admin/metadata-reports/[id]/route.ts` |
 | `/api/admin/moderation` | POST | JSON | `src/app/api/admin/moderation/route.ts` |

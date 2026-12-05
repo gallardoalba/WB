@@ -45,6 +45,11 @@ test("un ejemplar coincide con los filtros guardados", () => {
   assert.equal(repo.matchesSavedSearch("lst_s", "usr_s", query), true);
   const other = validation.catalogParamsSchema.parse({ category: "Biografías" });
   assert.equal(repo.matchesSavedSearch("lst_s", "usr_s", other), false);
+
+  const byCity = validation.catalogParamsSchema.parse({ city: "Freiburg", condition: "Buen estado" });
+  assert.equal(repo.matchesSavedSearch("lst_s", "usr_s", byCity), true);
+  const wrongCondition = validation.catalogParamsSchema.parse({ condition: "Como nuevo" });
+  assert.equal(repo.matchesSavedSearch("lst_s", "usr_s", wrongCondition), false);
 });
 
 test("el mantenimiento avisa de un ejemplar nuevo y no repite", () => {

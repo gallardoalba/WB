@@ -46,6 +46,14 @@ test("las facetas cuentan las categorías, idiomas, etiquetas, ciudades y estado
   assert.equal(result.condition.length, 2);
 });
 
+test("las facetas de ciudad y estado filtran el resto de dimensiones", () => {
+  const params = validation.catalogParamsSchema.parse({ city: "Freiburg", condition: "Buen estado" });
+  const result = facets.catalogFacets("usr_f", params);
+  assert.deepEqual(result.category.map((item) => item.value), ["Ficción"]);
+  assert.equal(result.city[0]?.value, "Freiburg");
+  assert.equal(result.condition[0]?.value, "Buen estado");
+});
+
 test("al filtrar por categoría, la faceta de categoría conserva todas las opciones", () => {
   const params = validation.catalogParamsSchema.parse({ category: "Ficción" });
   const result = facets.catalogFacets("usr_f", params);

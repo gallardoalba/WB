@@ -54,6 +54,14 @@ function baseQuery(
     );
     binds.tag = params.tag;
   }
+  if (params.city && omit !== "city") {
+    clauses.push("l.city = @filterCity");
+    binds.filterCity = params.city;
+  }
+  if (params.condition && omit !== "condition") {
+    clauses.push("l.condition = @filterCondition");
+    binds.filterCondition = params.condition;
+  }
   if (radius > 0 && omit !== "city") {
     clauses.push(`(${distance.expression}) IS NOT NULL AND (${distance.expression}) <= @radius`);
     binds.radius = radius;

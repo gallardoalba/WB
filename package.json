@@ -63,7 +63,9 @@
     "docs:map:check": "node --import tsx scripts/architecture-map.ts --check",
     "predev": "node --import tsx scripts/olm-assets.ts",
     "prebuild": "node --import tsx scripts/olm-assets.ts",
-    "olm:assets": "node --import tsx scripts/olm-assets.ts"
+    "olm:assets": "node --import tsx scripts/olm-assets.ts",
+    "identifiers:import": "node --import tsx scripts/reconcile-identifiers.ts",
+    "calidad:catalogo": "node --import tsx scripts/calidad-catalogo.ts"
   },
   "engines": {
     "node": ">=24"

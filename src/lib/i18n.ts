@@ -923,6 +923,13 @@ export const DE = {
   "Mensaje": "Nachricht",
   "Mensajes cifrados no disponibles": "Verschlüsselte Nachrichten nicht verfügbar",
   "Moderación": "Moderation",
+  "Informes de metadatos": "Metadaten-Meldungen",
+  "Corrige títulos, autorías, portadas o ISBN desde la cola de revisión.": "Korrigiere Titel, Autor, Cover oder ISBN aus der Prüfliste.",
+  "No se pudo actualizar el informe.": "Die Meldung konnte nicht aktualisiert werden.",
+
+  "No hay informes abiertos.": "Keine offenen Meldungen.",
+  "Resolver": "Auflösen",
+
   "Motivo de la denuncia": "Grund der Meldung",
   "Métricas de comunidad": "Gemeinschafts-Kennzahlen",
   "Mínimo 10 caracteres": "Mindestens 10 Zeichen",
@@ -2304,6 +2311,13 @@ export const EN = {
   "Mensaje": "Message",
   "Mensajes cifrados no disponibles": "Encrypted messages unavailable",
   "Moderación": "Moderation",
+  "Informes de metadatos": "Metadata reports",
+  "Corrige títulos, autorías, portadas o ISBN desde la cola de revisión.": "Correct titles, authors, covers or ISBNs from the review queue.",
+  "No se pudo actualizar el informe.": "The report could not be updated.",
+
+  "No hay informes abiertos.": "No open reports.",
+  "Resolver": "Resolve",
+
   "Motivo de la denuncia": "Reason for the report",
   "Métricas de comunidad": "Community metrics",
   "Mínimo 10 caracteres": "Minimum 10 characters",

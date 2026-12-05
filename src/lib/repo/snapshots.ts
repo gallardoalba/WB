@@ -95,6 +95,8 @@ export function getSnapshot(
       shelf: params.shelf,
       feed: params.feed,
       tag: params.tag,
+      city: params.city ?? "",
+      condition: params.condition ?? "",
       tab: params.tab,
       scope: params.scope,
     },

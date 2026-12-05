@@ -15,6 +15,7 @@ import {
   VIEWS,
 } from "./domain";
 import { findCity } from "./cities";
+import { IDENTIFIER_SCHEMES } from "./identifiers";
 import { isCommonPassword } from "./passwords";
 import { isValidIsbn, normalizeIsbn } from "./text";
 
@@ -396,6 +397,10 @@ export const catalogParamsSchema = z.object({
     .optional()
     .transform((value) => (value && (TAGS as readonly string[]).includes(value) ? value : ""))
     .default(""),
+  // Ciudad y estado del ejemplar: filtros de faceta que también viajan en la
+  // URL para que la vista sea compartible.
+  city: z.string().trim().max(80).optional(),
+  condition: z.string().trim().max(30).optional(),
   // Pestaña y ámbito del panel de comunidad: viajan en la URL para poder
   // compartir la vista que se está mirando.
   tab: z.enum(COMMUNITY_TABS, { error: "Esa pestaña no existe." }).optional().default("conversations"),
@@ -504,6 +509,26 @@ export const metadataReportSchema = z.object({
     .max(1_000, "Los detalles no pueden superar 1000 caracteres.")
     .optional()
     .default(""),
+});
+
+export const adminIdentifierSchema = z.object({
+  bookId: z.string().trim().min(1).max(120),
+  scheme: z.enum(IDENTIFIER_SCHEMES, { error: "Ese esquema no es válido." }),
+  value: z.string().trim().min(1).max(300),
+  url: z.string().trim().url().max(2_000).optional(),
+  source: z.string().trim().max(120).optional(),
+});
+
+export const adminContributorSchema = z.object({
+  bookId: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(160),
+  kind: z.enum(["person", "organisation", "place", "work"]).default("person"),
+  role: z.string().trim().min(1).max(40).default("author"),
+  position: z.coerce.number().int().min(0).max(100).default(0),
+  wikidataId: z.string().trim().max(40).optional(),
+  gndId: z.string().trim().max(40).optional(),
+  orcid: z.string().trim().max(40).optional(),
+  isni: z.string().trim().max(40).optional(),
 });
 
 export const metadataReportResolveSchema = z.object({

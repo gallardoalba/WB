@@ -512,6 +512,9 @@ export type AppSnapshot = {
     shelf: "all" | "saved" | "mine";
     feed: "all" | "following";
     tag: string;
+    /** Ciudad y estado del ejemplar, filtros de faceta. */
+    city: string;
+    condition: string;
     /** Pestaña activa del panel de comunidad (se conserva en la URL). */
     tab: CommunityTab;
     /** Si el muro se limita a la ciudad de quien mira. */

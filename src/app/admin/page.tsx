@@ -150,6 +150,10 @@ export default async function AdminPage({ searchParams }: PageProps) {
           >
             {t("Ver estadísticas")}
           </Link>
+          {" · "}
+          <Link className="text-link" href={localePath(locale, "/admin/metadatos")}>
+            {t("Informes de metadatos")}
+          </Link>
         </p>
       ) : null}
 

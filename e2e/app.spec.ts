@@ -701,3 +701,19 @@ test("la administración cierra sesión desde su cuenta sin error de Push", asyn
   expect(yo.status()).toBe(200);
   expect(((await yo.json()) as { user: unknown }).user).toBeNull();
 });
+
+test("las facetas del catálogo filtran y actualizan la URL", async ({ page }) => {
+  await page.goto("/descubrir");
+  await waitForHydration(page);
+
+  const facets = page.locator(".catalog-facets");
+  await expect(facets).toBeVisible();
+  const category = facets.locator(".filter-chip", { hasText: "Humanidades" }).first();
+  await expect(category).toBeVisible();
+  await category.click();
+
+  await expect(page).toHaveURL(/category=Humanidades/);
+  await expect(
+    facets.locator(".filter-chip.selected", { hasText: "Humanidades" }).first(),
+  ).toBeVisible();
+});

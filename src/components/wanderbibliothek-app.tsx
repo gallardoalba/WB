@@ -35,6 +35,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { CatalogFacets } from "./catalog-facets";
 import { ListingCard } from "./listing-card";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { OnboardingTour } from "./onboarding-tour";
@@ -433,6 +434,8 @@ export default function WanderbibliothekApp({
         shelf: filters.shelf,
         feed: filters.feed,
         tag: filters.tag,
+        city: filters.city,
+        condition: filters.condition,
         tab: filters.tab,
         scope: filters.scope,
         page,
@@ -457,6 +460,8 @@ export default function WanderbibliothekApp({
       if (next.shelf && next.shelf !== "all") params.set("shelf", String(next.shelf));
       if (next.feed && next.feed !== "all") params.set("feed", String(next.feed));
       if (next.tag) params.set("tag", String(next.tag));
+      if (next.city) params.set("city", String(next.city));
+      if (next.condition) params.set("condition", String(next.condition));
       if (next.tab && next.tab !== "conversations") params.set("tab", String(next.tab));
       if (next.scope && next.scope !== "region") params.set("scope", String(next.scope));
       if (Number(next.page) > 1) params.set("page", String(next.page));
@@ -473,7 +478,7 @@ export default function WanderbibliothekApp({
         router.replace(query ? `${target}?${query}` : target, { scroll: cambiaVista });
       });
     },
-    [filters.category, filters.feed, filters.language, filters.q, filters.radius, filters.shelf, filters.sort, filters.tag, filters.tab, filters.scope, locale, page, pathname, router, view],
+    [filters.category, filters.city, filters.condition, filters.feed, filters.language, filters.q, filters.radius, filters.shelf, filters.sort, filters.tag, filters.tab, filters.scope, locale, page, pathname, router, view],
   );
 
   /**
@@ -630,6 +635,8 @@ export default function WanderbibliothekApp({
     filters.shelf,
     filters.feed,
     filters.tag,
+    filters.city,
+    filters.condition,
     page,
   ].join("|");
   // Una tirada puede volver cuando la persona ya cambió de filtro o de
@@ -1485,7 +1492,19 @@ export default function WanderbibliothekApp({
                 </div>
                   </>
                 )}
-                {(filters.q || filters.tag) && (
+                <CatalogFacets
+                  filters={{
+                    q: filters.q,
+                    category: filters.category,
+                    language: filters.language,
+                    tag: filters.tag,
+                    radius: filters.radius,
+                    city: filters.city,
+                    condition: filters.condition,
+                  }}
+                  onSelect={(patch) => navigate({ ...patch, page: 1 })}
+                />
+                {(filters.q || filters.tag || filters.city || filters.condition) && (
                   <div className="active-filters">
                     {filters.q && (
                       <button
@@ -1506,6 +1525,24 @@ export default function WanderbibliothekApp({
                         onClick={() => navigate({ tag: "", page: 1 })}
                       >
                         {t(filters.tag)} <X size={12} />
+                      </button>
+                    )}
+                    {filters.city && (
+                      <button
+                        type="button"
+                        className="filter-chip"
+                        onClick={() => navigate({ city: "", page: 1 })}
+                      >
+                        {filters.city} <X size={12} />
+                      </button>
+                    )}
+                    {filters.condition && (
+                      <button
+                        type="button"
+                        className="filter-chip"
+                        onClick={() => navigate({ condition: "", page: 1 })}
+                      >
+                        {t(filters.condition)} <X size={12} />
                       </button>
                     )}
                     <button type="button" className="inline-link" onClick={clearFilters}>

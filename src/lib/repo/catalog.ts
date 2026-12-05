@@ -103,6 +103,8 @@ export function catalogPage(userId: string | null, params: CatalogPageParams): P
     params.tag
       ? "EXISTS (SELECT 1 FROM listing_tags lt WHERE lt.listing_id = l.id AND lt.tag = @tag)"
       : null,
+    params.city ? "l.city = @filterCity" : null,
+    params.condition ? "l.condition = @filterCondition" : null,
   ].filter(Boolean) as string[];
 
   const where = `WHERE ${clauses.join(" AND ")}`;
@@ -119,6 +121,8 @@ export function catalogPage(userId: string | null, params: CatalogPageParams): P
     radius,
     match: ftsQuery(tokens),
     tag: params.tag,
+    filterCity: params.city,
+    filterCondition: params.condition,
     fromCity: distance.fromCity,
     seed,
   };
