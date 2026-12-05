@@ -10,6 +10,7 @@
 | Mastodon/ActivityPub | adoptar con cautela | comunicación y federación |
 | Solr/Elasticsearch | no adoptar | complejidad innecesaria |
 | BMS/ILS, MARC/PICA | no adoptar | fuera de alcance |
-| IA generativa | evaluar | solo con privacidad y revisión humana |
+| IA generativa | descartar | fuera de alcance; solo sugerencias deterministas |
+| Sugerencias deterministas | adoptar | duplicados y etiquetas por reglas |
 
 Revisar versiones y fin de soporte en cada release.

@@ -26,7 +26,7 @@ Este plan se organiza en trece paquetes de trabajo pequeños y reversibles. Los 
 
 La segunda revisión del manual añade los paquetes 12 y 13 y refuerza el descubrimiento geográfico, la gobernanza del cambio, el mapa de datos, el registro legal y el kit para bibliotecas aliadas.
 
-La IA queda como piloto acotado y opcional. **No se adopta** BMS/ILS, MARC21/PICA, Z39.50/SRU, SIP2/NCIP/PAIA, Solr/Elasticsearch, repositorios digitales, METS/MODS ni IIIF.
+La IA generativa se descarta explícitamente: solo se conservan sugerencias deterministas de duplicados y etiquetas. **No se adopta** BMS/ILS, MARC21/PICA, Z39.50/SRU, SIP2/NCIP/PAIA, Solr/Elasticsearch, repositorios digitales, METS/MODS ni IIIF.
 
 ---
 
@@ -47,7 +47,7 @@ La IA queda como piloto acotado y opcional. **No se adopta** BMS/ILS, MARC21/PIC
 - Implantar un sistema de gestión bibliotecaria institucional.
 - Gestionar préstamo, adquisiciones, licencias o presupuesto de biblioteca.
 - Digitalizar fondos, alojar repositorios o servir IIIF.
-- Enviar mensajes E2E a modelos de IA o proveedores externos.
+- Incorporar IA generativa ni enviar datos a modelos o proveedores externos.
 - Copiar el manual sin adaptarlo al contexto de intercambio entre particulares.
 
 ---
@@ -490,39 +490,36 @@ CREATE TABLE saved_searches (
 
 ---
 
-### WP10. IA asistida (piloto opcional)
+### WP10. Sugerencias deterministas (sin IA generativa)
 
-**Objetivo:** usar IA solo donde aporta valor y sin comprometer privacidad.
+**Objetivo:** ayudar a revisar el catálogo con reglas explícitas y datos propios.
 
 **Alcance**
 
-- Detección de duplicados de obras.
-- Sugerencia de etiquetas y categorías.
-- Normalización de títulos y autores.
-- Resúmenes de reseñas públicas, con revisión humana.
-- Nunca sobre mensajes E2E ni datos personales.
+- Detección de duplicados por título, autoría, ISBN y palabras compartidas.
+- Sugerencia de etiquetas a partir del género y de otras obras de la misma categoría.
+- Ninguna generación de texto, resumen, normalización automática ni proveedor externo.
+- IA generativa descartada explícitamente; no se enviarán datos a modelos.
 
 **Diseño técnico**
 
-- Procesos por lotes, no en el camino crítico.
-- Modelo local o proveedor con contrato claro, opt-in y registro.
-- Resultados como sugerencia, nunca como escritura automática.
-- Métricas de precisión y revisión humana.
+- Funciones puras y consultas SQLite; sin llamadas de red.
+- Resultados como sugerencia, nunca aplicación automática.
+- Revisión humana en administración.
 
 **Pruebas**
 
-- Conjunto de datos etiquetado.
-- Comparación con línea base.
-- Revisión de falsos positivos.
-- Auditoría de datos enviados.
+- Casos de duplicado y no duplicado.
+- Etiquetas sugeridas sin repetir las existentes.
+- Sin dependencias externas ni datos personales.
 
 **Criterios de aceptación**
 
-- El piloto se puede desactivar con una variable de entorno.
-- No se envía contenido privado.
-- Las sugerencias se revisan antes de publicar.
+- Todo el comportamiento se explica por reglas y datos del catálogo.
+- No hay modelos generativos ni proveedores externos.
+- Las sugerencias se revisan antes de aplicar.
 
-**Esfuerzo:** M/L (2-4 semanas). **Condición:** decisión explícita de la comunidad.
+**Esfuerzo:** S (ya implementado en la API de administración). **IA generativa: descartada.**
 
 ---
 
@@ -659,7 +656,7 @@ CREATE TABLE saved_searches (
 
 - Modelo de entidades y contribuyentes.
 - Enlaces a copias digitales y páginas de autor.
-- Piloto de IA para duplicados y etiquetas.
+- Sugerencias deterministas de duplicados y etiquetas (sin IA generativa).
 - Interoperabilidad con bibliotecas aliadas.
 - Trust & safety: reputación, incidencias y logística.
 - Push y deep links de la app.
@@ -691,7 +688,7 @@ CREATE TABLE saved_searches (
 | Migraciones rompen datos | Migraciones aditivas, backup previo y rollback probado |
 | Datos de autoridad erróneos | Revisión humana y fuentes citadas |
 | API pública abusada | Solo lectura, cuotas, cache y sin datos personales |
-| IA filtra privacidad | Local/opt-in, sin mensajes E2E, revisión humana |
+| Automatización opaca | Solo reglas deterministas, revisión humana y datos del catálogo |
 | Newsletter se percibe como spam | Doble opt-in, baja clara y frecuencia moderada |
 | Mantenimiento insostenible | Cambios pequeños, feature flags y documentación |
 | Deuda de accesibilidad | axe en CI, revisión manual y declaración pública |
@@ -785,4 +782,4 @@ Cada paquete se considera terminado cuando:
 
 ## 11. Fuente
 
-Este plan se inspira en el [Handbuch IT in Bibliotheken](https://it-in-bibliotheken.de/), en especial los capítulos 2 (infraestructura), 3 (IT-Management), 4 (proyecto), 5 (análisis de requisitos), 6 (privacidad y seguridad), 7 (datos y metadatos), 9 (descubrimiento), 10 (digitalización), 12 (IA), 13 (comunicación) y 14 (competencias). La segunda revisión se centró en los capítulos 2, 3, 4 y 14. El manual se publica bajo CC BY 3.0 DE.
+Este plan se inspira en el [Handbuch IT in Bibliotheken](https://it-in-bibliotheken.de/), en especial los capítulos 2 (infraestructura), 3 (IT-Management), 4 (proyecto), 5 (análisis de requisitos), 6 (privacidad y seguridad), 7 (datos y metadatos), 9 (descubrimiento), 10 (digitalización), 12 (IA, descartada en su parte generativa), 13 (comunicación) y 14 (competencias). La segunda revisión se centró en los capítulos 2, 3, 4 y 14. El manual se publica bajo CC BY 3.0 DE.

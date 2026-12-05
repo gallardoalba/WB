@@ -12,7 +12,7 @@
  * Ningún módulo importa este fichero (evita ciclos).
  */
 export * from "./repo/account";
-export * from "./repo/ai-suggestions";
+export * from "./repo/suggestions";
 export * from "./repo/alerts";
 export * from "./repo/appeals";
 export * from "./repo/catalog";

@@ -1,6 +1,6 @@
 import { json } from "@/lib/api";
 import { ApiError } from "@/lib/errors";
-import { duplicateCandidates, suggestTags } from "@/lib/repo/ai-suggestions";
+import { duplicateCandidates, suggestTags } from "@/lib/repo/suggestions";
 import { route } from "@/lib/route";
 
 export const GET = route({ auth: "admin" }, ({ request }) => {

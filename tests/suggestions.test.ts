@@ -5,11 +5,11 @@ process.env.WANDERBIBLIOTHEK_DB = ":memory:";
 process.env.SEED_DEMO = "0";
 
 let dbModule: typeof import("../src/lib/db/index.ts");
-let repo: typeof import("../src/lib/repo/ai-suggestions.ts");
+let repo: typeof import("../src/lib/repo/suggestions.ts");
 
 before(async () => {
   dbModule = await import("../src/lib/db/index.ts");
-  repo = await import("../src/lib/repo/ai-suggestions.ts");
+  repo = await import("../src/lib/repo/suggestions.ts");
   const db = dbModule.getDb();
   db.prepare(
     `INSERT INTO users (id, name, email, password_hash, city, bio, created_at)

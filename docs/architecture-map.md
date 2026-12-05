@@ -28,7 +28,6 @@
 | `/api/account/totp/recovery` | POST | JSON | `src/app/api/account/totp/recovery/route.ts` |
 | `/api/account/totp/setup` | POST | JSON | `src/app/api/account/totp/setup/route.ts` |
 | `/api/account/verify-email` | POST | JSON | `src/app/api/account/verify-email/route.ts` |
-| `/api/admin/ai-suggestions` | GET | JSON | `src/app/api/admin/ai-suggestions/route.ts` |
 | `/api/admin/appeals/:id` | POST | JSON | `src/app/api/admin/appeals/[id]/route.ts` |
 | `/api/admin/contributors` | GET, POST | JSON | `src/app/api/admin/contributors/route.ts` |
 | `/api/admin/identifiers` | GET, POST | JSON | `src/app/api/admin/identifiers/route.ts` |
@@ -38,6 +37,7 @@
 | `/api/admin/moderation` | POST | JSON | `src/app/api/admin/moderation/route.ts` |
 | `/api/admin/reports` | GET | JSON | `src/app/api/admin/reports/route.ts` |
 | `/api/admin/reports/:id` | POST | JSON | `src/app/api/admin/reports/[id]/route.ts` |
+| `/api/admin/suggestions` | GET | JSON | `src/app/api/admin/suggestions/route.ts` |
 | `/api/alerts/availability` | GET, POST | JSON | `src/app/api/alerts/availability/route.ts` |
 | `/api/auth/challenge` | GET | JSON | `src/app/api/auth/challenge/route.ts` |
 | `/api/auth/forgot` | POST | JSON | `src/app/api/auth/forgot/route.ts` |
@@ -175,7 +175,6 @@ Tablas internas de FTS (no forman parte del modelo de dominio): books_fts, books
 
 ```
 src/lib/repo/account.ts
-src/lib/repo/ai-suggestions.ts
 src/lib/repo/alerts.ts
 src/lib/repo/appeals.ts
 src/lib/repo/catalog.ts
@@ -202,6 +201,7 @@ src/lib/repo/shared.ts
 src/lib/repo/snapshots.ts
 src/lib/repo/social.ts
 src/lib/repo/stats.ts
+src/lib/repo/suggestions.ts
 src/lib/repo/totp-recovery.ts
 src/lib/repo/totp.ts
 src/lib/repo/users.ts
@@ -218,7 +218,6 @@ src/lib/repo/works.ts
 
 ```
 tests/account-email.test.ts
-tests/ai-suggestions.test.ts
 tests/architecture-map.test.ts
 tests/audit-dev.test.ts
 tests/authentication.test.ts
@@ -316,6 +315,7 @@ tests/session-lifecycle.test.ts
 tests/sessions.test.ts
 tests/site-maintenance.test.ts
 tests/social.test.ts
+tests/suggestions.test.ts
 tests/text.test.ts
 tests/throttle-maintenance.test.ts
 tests/totp-recovery.test.ts
