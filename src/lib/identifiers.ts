@@ -35,6 +35,16 @@ function digits(value: string): string {
   return value.replace(/[^0-9Xx]/g, "").toUpperCase();
 }
 
+/** Dígito de control ISO 7064 MOD 11-2 que usan ORCID e ISNI. */
+function validIso7064(value: string): boolean {
+  let total = 0;
+  for (const char of value.slice(0, -1)) {
+    total = (total + Number(char)) * 2;
+  }
+  const check = (12 - (total % 11)) % 11;
+  return value.at(-1) === (check === 10 ? "X" : String(check));
+}
+
 /** Valor canónico de un identificador, o `null` si no es válido. */
 export function normalizeIdentifier(scheme: IdentifierScheme, raw: string): string | null {
   const value = compact(raw);
@@ -56,20 +66,26 @@ export function normalizeIdentifier(scheme: IdentifierScheme, raw: string): stri
   }
 
   if (scheme === "gnd") {
-    const match = /(?:gnd[:/\s]*)?([0-9]{3,})/i.exec(value);
-    return match ? match[1]! : null;
+    // La GND usa 9 o 10 caracteres que empiezan por 1 y terminan en 0-9/X.
+    // No imponemos un checksum que no está documentado de forma uniforme para
+    // todos los rangos históricos.
+    const match = /(?:gnd[:/\s]*)?([1][0-9]{7,8}[0-9X])/i.exec(value);
+    return match ? match[1]!.toUpperCase() : null;
   }
 
   if (scheme === "orcid") {
     const normalized = digits(value);
-    return /^[0-9]{4}[0-9]{4}[0-9]{4}[0-9]{3}[0-9X]$/.test(normalized)
+    return /^[0-9]{4}[0-9]{4}[0-9]{4}[0-9]{3}[0-9X]$/.test(normalized) &&
+      validIso7064(normalized)
       ? `${normalized.slice(0, 4)}-${normalized.slice(4, 8)}-${normalized.slice(8, 12)}-${normalized.slice(12)}`
       : null;
   }
 
   if (scheme === "isni") {
     const normalized = digits(value);
-    return /^[0-9]{15}[0-9X]$/.test(normalized) ? normalized : null;
+    return /^[0-9]{15}[0-9X]$/.test(normalized) && validIso7064(normalized)
+      ? normalized
+      : null;
   }
 
   if (scheme === "oclc") {

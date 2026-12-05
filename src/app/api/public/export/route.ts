@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/errors";
 import { publicWorksCsv, publicWorksExport } from "@/lib/public-api";
 import { route } from "@/lib/route";
 
@@ -6,12 +7,15 @@ export const GET = route<undefined, "none">(
   ({ request }) => {
     const url = new URL(request.url);
     const format = url.searchParams.get("format") ?? "json";
+    if (format !== "json" && format !== "csv") {
+      throw new ApiError(400, "El formato debe ser json o csv.");
+    }
     const page = publicWorksExport({
       limit: Number(url.searchParams.get("limit") ?? undefined),
       offset: Number(url.searchParams.get("offset") ?? undefined),
     });
     const headers = {
-      "cache-control": "public, max-age=300",
+      "cache-control": "public, max-age=60, must-revalidate",
       "access-control-allow-origin": "*",
       "x-total-count": String(page.total),
       "x-limit": String(page.limit),

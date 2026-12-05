@@ -1,7 +1,7 @@
 # Mapa de arquitectura de Wanderbibliothek
 
 > Generado por `npm run docs:map`. No editar a mano.
-> Esquema actual: v83.
+> Esquema actual: v84.
 
 ## Rutas API
 

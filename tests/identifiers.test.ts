@@ -26,6 +26,10 @@ test("normaliza los identificadores habituales", () => {
   assert.equal(normalizeIdentifier("gnd", "https://d-nb.info/gnd/118557602"), "118557602");
   assert.equal(normalizeIdentifier("orcid", "https://orcid.org/0000-0002-1825-0097"), "0000-0002-1825-0097");
   assert.equal(normalizeIdentifier("doi", "https://doi.org/10.1000/XYZ"), "10.1000/xyz");
+  assert.equal(normalizeIdentifier("isni", "0000 0001 2345 6789"), "0000000123456789");
+  assert.equal(normalizeIdentifier("orcid", "0000-0002-1825-0098"), null);
+  assert.equal(normalizeIdentifier("isni", "0000000123456788"), null);
+  assert.equal(normalizeIdentifier("gnd", "123"), null);
   assert.equal(normalizeIdentifier("isbn", "no-es-isbn"), null);
   assert.equal(identifierUrl("wikidata", "Q42"), "https://www.wikidata.org/wiki/Q42");
   assert.equal(identifierUrl("gnd", "118557602"), "https://d-nb.info/gnd/118557602");

@@ -28,10 +28,10 @@ test("genera RIS válido con los datos principales", () => {
   assert.match(ris, /^ER {2}-/m);
 });
 
-test("genera BibTeX y escapa las llaves", () => {
+test("genera BibTeX preservando la protección de llaves", () => {
   const bib = formatCitation({ ...record, title: "Título {raro}" }, "bibtex");
   assert.match(bib, /^@book\{/);
-  assert.match(bib, /title = \{Título raro\}/);
+  assert.match(bib, /title = \{Título \{raro\}\}/);
   assert.match(bib, /isbn = \{9783866742390\}/);
 });
 
@@ -69,7 +69,7 @@ test("admite autoría múltiple, institucional y datos incompletos", () => {
 
   const bib = formatCitation(multiple, "bibtex");
   assert.match(bib, /author = \{Ana Pérez and Biblioteca Nacional de Alemania\}/);
-  assert.match(bib, /title = \{Título con & y llaves\}/);
+  assert.match(bib, /title = \{Título con \\& y \{llaves\}\}/);
   assert.doesNotMatch(bib, /publisher =/);
 
   const csl = JSON.parse(formatCitation(multiple, "csl-json")) as {

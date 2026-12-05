@@ -53,7 +53,7 @@ export const EN: TechnicalDocument = {
             "    styles/            tokens and styles",
             "  components/          server shell and client islands",
             "  lib/",
-            "    db/                SQLite, base schema (v2) and migrations (v3–v83)",
+            "    db/                SQLite, base schema (v2) and migrations (v3–v84)",
             "    repo/              SQL queries per domain",
             "    validation.ts      Zod schemas with translated messages",
             "    route.ts           session, body, quota, origin and errors",

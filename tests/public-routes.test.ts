@@ -53,12 +53,19 @@ test("las rutas públicas de catálogo responden sin sesión", async () => {
 
   const csv = await exportRoute.GET(new Request("http://localhost/api/public/export?format=csv"));
   assert.match(await csv.text(), /Der Doppelgänger/);
+  const invalid = await exportRoute.GET(
+    new Request("http://localhost/api/public/export?format=xml"),
+  );
+  assert.equal(invalid.status, 400);
+
   const limited = await exportRoute.GET(
     new Request("http://localhost/api/public/export?format=json&limit=1&offset=0"),
   );
   assert.equal(limited.headers.get("x-total-count"), "1");
   assert.equal(limited.headers.get("x-limit"), "1");
   assert.equal(limited.headers.get("x-offset"), "0");
+  assert.match(limited.headers.get("cache-control") ?? "", /max-age=60/);
+  assert.doesNotMatch(limited.headers.get("cache-control") ?? "", /max-age=300/);
 
   const spec = await openapi.GET(new Request("http://localhost/api/public/openapi.json"));
   assert.equal(spec.status, 200);

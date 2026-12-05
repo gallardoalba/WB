@@ -2633,6 +2633,27 @@ function migrateToV83(db: Db) {
   db.pragma("user_version = 83");
 }
 
+function migrateToV84(db: Db) {
+  // Antes de imponer la unicidad, se conserva el aviso más antiguo de cada
+  // pareja (persona, ejemplar). Así una base con duplicados históricos puede
+  // subir sin bloquearse.
+  db.exec(`
+    DELETE FROM notifications
+     WHERE type = 'want'
+       AND listing_id IS NOT NULL
+       AND rowid NOT IN (
+         SELECT MIN(rowid)
+           FROM notifications
+          WHERE type = 'want' AND listing_id IS NOT NULL
+          GROUP BY user_id, listing_id
+       );
+    CREATE UNIQUE INDEX IF NOT EXISTS notifications_want_listing
+      ON notifications(user_id, listing_id)
+      WHERE type = 'want' AND listing_id IS NOT NULL;
+  `);
+  db.pragma("user_version = 84");
+}
+
 export function migrate(db: Db) {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
@@ -2804,6 +2825,7 @@ export function migrate(db: Db) {
   if (userVersion(db) < 81) db.transaction(() => migrateToV81(db))();
   if (userVersion(db) < 82) db.transaction(() => migrateToV82(db))();
   if (userVersion(db) < 83) db.transaction(() => migrateToV83(db))();
+  if (userVersion(db) < 84) db.transaction(() => migrateToV84(db))();
 
   backfillSearchKeys(db);
 }

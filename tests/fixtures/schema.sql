@@ -50,6 +50,7 @@ index metrics_samples_created :: CREATE INDEX metrics_samples_created ON metrics
 index newsletter_subscriptions_status :: CREATE INDEX newsletter_subscriptions_status ON newsletter_subscriptions(status, created_at DESC)
 index notifications_created :: CREATE INDEX notifications_created ON notifications(created_at)
 index notifications_user :: CREATE INDEX notifications_user ON notifications(user_id, read_at, created_at DESC)
+index notifications_want_listing :: CREATE UNIQUE INDEX notifications_want_listing ON notifications(user_id, listing_id) WHERE type = 'want' AND listing_id IS NOT NULL
 index public_key_history_user :: CREATE INDEX public_key_history_user ON public_key_history(user_id, created_at DESC)
 index push_subscriptions_user :: CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id)
 index reading_lists_owner :: CREATE INDEX reading_lists_owner ON reading_lists(owner_id, created_at DESC)

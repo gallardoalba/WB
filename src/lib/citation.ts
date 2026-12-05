@@ -81,7 +81,15 @@ function bibtexKey(record: CitationRecord): string {
 }
 
 function bibtexEscape(value: string): string {
-  return value.replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+  // Las llaves de BibTeX protegen mayúsculas y estructura: no se tiran. Los
+  // caracteres que BibTeX interpreta como sintaxis sí se escapan.
+  return value
+    .replace(/\\/g, "\\textbackslash{}")
+    .replace(/([&%$#_])/g, "\\$1")
+    .replace(/~/g, "\\textasciitilde{}")
+    .replace(/\^/g, "\\textasciicircum{}")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function toBibtex(record: CitationRecord): string {

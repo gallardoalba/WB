@@ -79,3 +79,35 @@ test("una base v82 recibe la columna del cursor sin perder sus búsquedas", () =
   assert.equal(row.last_run_listing_id, null);
   db.close();
 });
+
+test("una base v83 deduplica avisos want y crea la garantía de unicidad", () => {
+  const db = new Database(":memory:");
+  migrate(db);
+  db.prepare(
+    `INSERT INTO users (id, name, email, password_hash, created_at)
+     VALUES ('usr_n', 'N', 'n@example.test', 'x', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.exec("DROP INDEX IF EXISTS notifications_want_listing");
+  db.prepare(
+    `INSERT INTO notifications (id, user_id, type, title, body, listing_id, created_at)
+     VALUES ('ntf_1', 'usr_n', 'want', 'Aviso', '', 'lst_n', '2026-01-01T00:00:00.000Z'),
+            ('ntf_2', 'usr_n', 'want', 'Aviso', '', 'lst_n', '2026-01-02T00:00:00.000Z')`,
+  ).run();
+  db.pragma("user_version = 83");
+
+  migrate(db);
+
+  const count = db
+    .prepare("SELECT COUNT(*) AS n FROM notifications WHERE type = 'want' AND listing_id = 'lst_n'")
+    .get() as { n: number };
+  assert.equal(count.n, 1);
+  assert.throws(
+    () =>
+      db.prepare(
+        `INSERT INTO notifications (id, user_id, type, title, body, listing_id, created_at)
+         VALUES ('ntf_3', 'usr_n', 'want', 'Aviso', '', 'lst_n', '2026-01-03T00:00:00.000Z')`,
+      ).run(),
+    /UNIQUE/,
+  );
+  db.close();
+});

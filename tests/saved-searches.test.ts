@@ -191,3 +191,61 @@ test("una publicación que coincide con dos búsquedas del mismo usuario solo av
     .get() as { n: number };
   assert.equal(count.n, 1);
 });
+
+test("el límite de búsquedas guardadas se aplica dentro de la transacción", () => {
+  const db = dbModule.getDb();
+  db.prepare("DELETE FROM saved_searches").run();
+  const query = validation.catalogParamsSchema.parse({ category: "Ficción" });
+  for (let index = 0; index < 20; index += 1) {
+    repo.createSavedSearch("usr_s", { name: `Límite ${index}`, query });
+  }
+  assert.throws(
+    () => repo.createSavedSearch("usr_s", { name: "Una más", query }),
+    /hasta 20/,
+  );
+  db.prepare("DELETE FROM saved_searches").run();
+});
+
+test("el procesamiento de 1.000 ejemplares no pierde ni duplica avisos", () => {
+  const db = dbModule.getDb();
+  db.prepare("DELETE FROM saved_searches").run();
+  db.prepare("DELETE FROM notifications").run();
+  db.prepare("DELETE FROM listings").run();
+  const query = validation.catalogParamsSchema.parse({ category: "Estrés" });
+  repo.createSavedSearch("usr_s", { name: "Estrés A", query });
+  repo.createSavedSearch("usr_s", { name: "Estrés B", query });
+
+  const createdAt = new Date(Date.now() + 300_000).toISOString();
+  db.transaction(() => {
+    for (let index = 0; index < 1_000; index += 1) {
+      const suffix = String(index).padStart(4, "0");
+      db.prepare(
+        `INSERT INTO books (id, title, title_key, author, category, language, created_at)
+         VALUES (?, ?, ?, 'Autora', 'Estrés', 'Alemán', ?)`,
+      ).run(`bok_stress_${suffix}`, `Estrés ${suffix}`, `estres ${suffix}`, createdAt);
+      db.prepare(
+        `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+         VALUES (?, ?, 'usr_s', 'Buen estado', 'Freiburg', 'available', ?, ?)`,
+      ).run(`lst_stress_${suffix}`, `bok_stress_${suffix}`, `estres ${suffix}`, createdAt);
+    }
+  })();
+
+  let notified = 0;
+  for (let pass = 0; pass < 12; pass += 1) {
+    notified += repo.processSavedSearches(new Date(Date.now() + 400_000).toISOString(), 100, {
+      maxSearches: 2,
+      timeBudgetMs: 0,
+    }).notified;
+  }
+  assert.equal(notified, 1_000);
+  const duplicates = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM (
+         SELECT user_id, listing_id FROM notifications
+          WHERE type = 'want' AND listing_id IS NOT NULL
+          GROUP BY user_id, listing_id HAVING COUNT(*) > 1
+       )`,
+    )
+    .get() as { n: number };
+  assert.equal(duplicates.n, 0);
+});

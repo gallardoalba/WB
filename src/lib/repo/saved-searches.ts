@@ -69,28 +69,33 @@ export function createSavedSearch(
   input: { name: string; query: CatalogParams },
 ): SavedSearchRow {
   const db = getDb();
-  const count = db
-    .prepare("SELECT COUNT(*) AS n FROM saved_searches WHERE user_id = ?")
-    .get(userId) as { n: number };
-  if (count.n >= MAX_PER_USER) {
-    throw new ApiError(422, `Puedes guardar hasta ${MAX_PER_USER} búsquedas.`);
-  }
   const id = `srch_${randomUUID()}`;
-  const now = nowIso();
   const queryJson = JSON.stringify(input.query);
-  db.prepare(
-    `INSERT INTO saved_searches (id, user_id, name, query_json, last_run_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(id, userId, input.name, queryJson, now, now);
-  return {
-    id,
-    name: input.name,
-    query: input.query,
-    queryJson,
-    lastRunAt: now,
-    lastRunListingId: null,
-    createdAt: now,
-  };
+
+  // Conteo e inserción en la misma transacción de escritura: dos procesos que
+  // guardan a la vez no pueden dejar la cuenta por encima del límite.
+  return db.transaction(() => {
+    const count = db
+      .prepare("SELECT COUNT(*) AS n FROM saved_searches WHERE user_id = ?")
+      .get(userId) as { n: number };
+    if (count.n >= MAX_PER_USER) {
+      throw new ApiError(422, `Puedes guardar hasta ${MAX_PER_USER} búsquedas.`);
+    }
+    const now = nowIso();
+    db.prepare(
+      `INSERT INTO saved_searches (id, user_id, name, query_json, last_run_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(id, userId, input.name, queryJson, now, now);
+    return {
+      id,
+      name: input.name,
+      query: input.query,
+      queryJson,
+      lastRunAt: now,
+      lastRunListingId: null,
+      createdAt: now,
+    };
+  }).immediate();
 }
 
 export function deleteSavedSearch(userId: string, id: string): boolean {
@@ -262,16 +267,25 @@ export function processSavedSearches(
         .get(search.user_id, candidate.listing_id);
       if (already) continue;
 
-      notify({
-        userId: search.user_id,
-        type: "want",
-        title: "Un libro que buscas ya está disponible",
-        body: `«${candidate.title}» acaba de publicarse en ${candidate.city}.`,
-        listingId: candidate.listing_id,
-        bookId: candidate.book_id,
-        link: `/libro/${candidate.listing_id}`,
-      });
-      notified += 1;
+      try {
+        notify({
+          userId: search.user_id,
+          type: "want",
+          title: "Un libro que buscas ya está disponible",
+          body: `«${candidate.title}» acaba de publicarse en ${candidate.city}.`,
+          listingId: candidate.listing_id,
+          bookId: candidate.book_id,
+          link: `/libro/${candidate.listing_id}`,
+        });
+        notified += 1;
+      } catch (error) {
+        // Otra pasada del cron pudo insertar el mismo aviso entre la consulta
+        // y el INSERT. El índice único lo impide; aquí se ignora esa carrera.
+        const code = (error as { code?: string }).code;
+        if (code !== "SQLITE_CONSTRAINT_UNIQUE" && code !== "SQLITE_CONSTRAINT") {
+          throw error;
+        }
+      }
     }
 
     // Solo se avanza hasta el último ejemplar revisado. Si se agotó el tiempo,
