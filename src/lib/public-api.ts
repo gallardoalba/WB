@@ -1,4 +1,4 @@
-import { getPublicWork, listPublicWorks, publicWorkCount } from "./repo/public-works";
+import { getPublicWork, listPublicWorksPage } from "./repo/public-works";
 import { listBookContributors, listBookIdentifiers } from "./repo/identifiers";
 import { siteUrl } from "./site";
 
@@ -75,13 +75,8 @@ export function publicWorksPage(options: { limit?: number; offset?: number } = {
   const offset = Number.isFinite(requestedOffset)
     ? Math.max(0, Math.trunc(requestedOffset))
     : 0;
-  const works = listPublicWorks({ limit, offset }).map(summaryFromWork);
-  return { total: publicWorkCount(), limit, offset, works };
-}
-
-export function publicWorksAll(): { total: number; works: PublicWorkSummary[] } {
-  const works = listPublicWorks().map(summaryFromWork);
-  return { total: works.length, works };
+  const page = listPublicWorksPage({ limit, offset });
+  return { total: page.total, limit, offset, works: page.works.map(summaryFromWork) };
 }
 
 /** Límites de la exportación: una página acotada, no el catálogo entero en RAM. */
@@ -99,11 +94,11 @@ export function publicWorksExport(
   const offset = Number.isFinite(requestedOffset)
     ? Math.max(0, Math.trunc(requestedOffset))
     : 0;
-  const works = listPublicWorks({ limit, offset }).map(summaryFromWork);
-  return { total: publicWorkCount(), limit, offset, works };
+  const page = listPublicWorksPage({ limit, offset });
+  return { total: page.total, limit, offset, works: page.works.map(summaryFromWork) };
 }
 
-export function publicWorksCsv(works = publicWorksAll().works): string {
+export function publicWorksCsv(works: PublicWorkSummary[]): string {
   const header = [
     "id",
     "title",
@@ -119,7 +114,10 @@ export function publicWorksCsv(works = publicWorksAll().works): string {
   ];
   const escape = (value: string | number | null | undefined) => {
     const text = value === null || value === undefined ? "" : String(value);
-    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    // Neutraliza fórmulas de hoja de cálculo sin romper los valores que
+    // empiezan por espacios y luego por =, +, - o @.
+    const safe = /^[\s]*[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   const rows = works.map((work) => [
     work.id,

@@ -30,6 +30,10 @@ test("normaliza los identificadores habituales", () => {
   assert.equal(normalizeIdentifier("orcid", "0000-0002-1825-0098"), null);
   assert.equal(normalizeIdentifier("isni", "0000000123456788"), null);
   assert.equal(normalizeIdentifier("gnd", "123"), null);
+  assert.equal(normalizeIdentifier("wikidata", "texto Q42"), null);
+  assert.equal(normalizeIdentifier("gnd", "texto 118557602"), null);
+  assert.equal(normalizeIdentifier("orcid", "texto 0000-0002-1825-0097"), null);
+  assert.equal(normalizeIdentifier("oclc", "abc 123"), null);
   assert.equal(normalizeIdentifier("isbn", "no-es-isbn"), null);
   assert.equal(identifierUrl("wikidata", "Q42"), "https://www.wikidata.org/wiki/Q42");
   assert.equal(identifierUrl("gnd", "118557602"), "https://d-nb.info/gnd/118557602");
@@ -112,4 +116,31 @@ test("normaliza las autoridades antes de buscar o crear entidades", () => {
     () => repo.findOrCreateEntity({ kind: "person", name: "Sin ORCID", orcid: "no-es-orcid" }),
     /orcid/,
   );
+});
+
+test("no fusiona autoridades contradictorias ni entidades solo por nombre", () => {
+  const wikidata = repo.findOrCreateEntity({
+    kind: "person",
+    name: "Autora Uno",
+    wikidataId: "Q424243",
+  });
+  const gnd = repo.findOrCreateEntity({
+    kind: "person",
+    name: "Autora Dos",
+    gndId: "118557602",
+  });
+  assert.notEqual(wikidata, gnd);
+  assert.throws(
+    () =>
+      repo.findOrCreateEntity({
+        kind: "person",
+        name: "Conflicto",
+        wikidataId: "Q424243",
+        gndId: "118557602",
+      }),
+    /entidades distintas/,
+  );
+  const first = repo.findOrCreateEntity({ kind: "person", name: "Mismo Nombre" });
+  const second = repo.findOrCreateEntity({ kind: "person", name: "Mismo Nombre" });
+  assert.notEqual(first, second);
 });

@@ -56,41 +56,51 @@ export function normalizeIdentifier(scheme: IdentifierScheme, raw: string): stri
   }
 
   if (scheme === "wikidata") {
-    const match = /(?:Q|q)\s*([0-9]+)/.exec(value) ?? /\/(?:wiki|entity)\/(Q[0-9]+)/i.exec(value);
-    if (match) {
-      const raw = match[1]!.toUpperCase();
-      const qid = raw.startsWith("Q") ? raw : `Q${raw}`;
-      return /^Q[0-9]+$/.test(qid) ? qid : null;
-    }
-    return null;
+    const match =
+      /^(?:Q|q)\s*([0-9]+)$/.exec(value) ??
+      /^https?:\/\/(?:www\.)?wikidata\.org\/(?:wiki|entity)\/(Q[0-9]+)\/?$/i.exec(value);
+    if (!match) return null;
+    const number = Number(match[1]!.replace(/^Q/i, ""));
+    return Number.isSafeInteger(number) && number > 0 ? `Q${number}` : null;
   }
 
   if (scheme === "gnd") {
     // La GND usa 9 o 10 caracteres que empiezan por 1 y terminan en 0-9/X.
     // No imponemos un checksum que no está documentado de forma uniforme para
     // todos los rangos históricos.
-    const match = /(?:gnd[:/\s]*)?([1][0-9]{7,8}[0-9X])/i.exec(value);
+    const match =
+      /^(?:GND[:\s-]*)?([1][0-9]{7,8}[0-9X])$/i.exec(value) ??
+      /^https?:\/\/d-nb\.info\/gnd\/([1][0-9]{7,8}[0-9X])\/?$/i.exec(value);
     return match ? match[1]!.toUpperCase() : null;
   }
 
   if (scheme === "orcid") {
-    const normalized = digits(value);
-    return /^[0-9]{4}[0-9]{4}[0-9]{4}[0-9]{3}[0-9X]$/.test(normalized) &&
-      validIso7064(normalized)
+    const match =
+      /^(?:https?:\/\/orcid\.org\/)?(?:ORCID[:/\s]*)?([0-9]{4}[- ]?[0-9]{4}[- ]?[0-9]{4}[- ]?[0-9]{3}[0-9X])$/i.exec(
+        value,
+      );
+    if (!match) return null;
+    const normalized = digits(match[1]!);
+    return validIso7064(normalized)
       ? `${normalized.slice(0, 4)}-${normalized.slice(4, 8)}-${normalized.slice(8, 12)}-${normalized.slice(12)}`
       : null;
   }
 
   if (scheme === "isni") {
-    const normalized = digits(value);
-    return /^[0-9]{15}[0-9X]$/.test(normalized) && validIso7064(normalized)
-      ? normalized
-      : null;
+    const match =
+      /^(?:https?:\/\/isni\.org\/isni\/)?([0-9]{4}[- ]?[0-9]{4}[- ]?[0-9]{4}[- ]?[0-9]{3}[0-9X])$/i.exec(
+        value,
+      );
+    if (!match) return null;
+    const normalized = digits(match[1]!);
+    return validIso7064(normalized) ? normalized : null;
   }
 
   if (scheme === "oclc") {
-    const normalized = digits(value);
-    return /^[0-9]+$/.test(normalized) ? normalized : null;
+    const match = /^(?:https?:\/\/search\.worldcat\.org\/oclc\/|OCLC[:\s]*)?([0-9]+)$/i.exec(
+      value,
+    );
+    return match ? match[1]! : null;
   }
 
   if (scheme === "doi") {

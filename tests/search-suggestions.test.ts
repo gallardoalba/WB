@@ -50,3 +50,17 @@ test("sugiere etiquetas, obras parecidas y filtros que ampliar", () => {
   assert.ok(result.broaden.includes("city"));
   assert.ok(result.broaden.includes("tag"));
 });
+
+test("no persiste consultas con correo, teléfono o URL", () => {
+  const db = dbModule.getDb();
+  const before = (
+    db.prepare("SELECT COUNT(*) AS n FROM search_misses").get() as { n: number }
+  ).n;
+  misses.logSearchMiss("escribe a persona@example.test");
+  misses.logSearchMiss("llama al +34 600 123 456");
+  misses.logSearchMiss("mira https://example.test/privado");
+  const after = (
+    db.prepare("SELECT COUNT(*) AS n FROM search_misses").get() as { n: number }
+  ).n;
+  assert.equal(after, before);
+});

@@ -57,12 +57,12 @@ test("los parámetros inválidos se acotan en lugar de devolver NaN", () => {
   const page = api.publicWorksPage({ limit: Number.NaN, offset: Number.NaN });
   assert.equal(page.limit, 50);
   assert.equal(page.offset, 0);
-  const all = api.publicWorksAll();
+  const all = api.publicWorksExport({ limit: 100 });
   assert.equal(all.total, 1);
 });
 
 test("la exportación CSV contiene la cabecera y la obra", () => {
-  const csv = api.publicWorksCsv();
+  const csv = api.publicWorksCsv(api.publicWorksExport({ limit: 10 }).works);
   assert.match(csv, /^id,title,author,isbn/m);
   assert.match(csv, /Der Doppelgänger/);
   assert.match(csv, /9783866742390/);
@@ -101,4 +101,14 @@ test("la paginación extrema se acota y no desborda", () => {
   assert.equal(exported.limit, 5_000);
   assert.equal(exported.works.length, 0);
   assert.equal(exported.total, 1);
+});
+
+test("la exportación neutraliza fórmulas CSV", () => {
+  const [work] = api.publicWorksExport({ limit: 1 }).works;
+  assert.ok(work);
+  const csv = api.publicWorksCsv([
+    { ...work, title: "=SUM(A1:A2)", author: "+cmd|' /C calc'!A0" },
+  ]);
+  assert.match(csv, /'=SUM\(A1:A2\)/);
+  assert.match(csv, /'\+cmd/);
 });

@@ -73,3 +73,26 @@ test("el token de confirmación no se reutiliza después de la baja", () => {
   assert.equal(repo.confirmNewsletter(confirmation), false);
   assert.equal(repo.unsubscribeNewsletter(unsubscribe), false);
 });
+
+test("la purga borra bajas antiguas y altas no confirmadas", () => {
+  assert.equal(repo.subscribeNewsletter("purga-baja@example.test"), "pending");
+  const confirmation = lastToken("/newsletter/confirmar");
+  assert.equal(repo.confirmNewsletter(confirmation), true);
+  const unsubscribe = lastToken("/newsletter/baja");
+  assert.equal(repo.unsubscribeNewsletter(unsubscribe), true);
+  assert.equal(repo.subscribeNewsletter("purga-pendiente@example.test"), "pending");
+  const db = dbModule.getDb();
+  db.prepare(
+    "UPDATE newsletter_subscriptions SET unsubscribed_at = '2000-01-01T00:00:00.000Z' WHERE email = 'purga-baja@example.test'",
+  ).run();
+  db.prepare(
+    "UPDATE newsletter_subscriptions SET created_at = '2000-01-01T00:00:00.000Z' WHERE email = 'purga-pendiente@example.test'",
+  ).run();
+  const purged = repo.purgeNewsletterSubscriptions();
+  assert.ok(purged.unsubscribed >= 1);
+  assert.ok(purged.pending >= 1);
+  const rows = db
+    .prepare("SELECT COUNT(*) AS n FROM newsletter_subscriptions WHERE email IN ('purga-baja@example.test','purga-pendiente@example.test')")
+    .get() as { n: number };
+  assert.equal(rows.n, 0);
+});

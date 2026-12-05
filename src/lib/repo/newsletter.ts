@@ -140,6 +140,29 @@ export function unsubscribeNewsletter(rawToken: string): boolean {
   return changes > 0;
 }
 
+/** Purga bajas antiguas y altas que nunca llegaron a confirmarse. */
+export function purgeNewsletterSubscriptions(
+  unsubscribedDays = 365,
+  pendingDays = 90,
+): { unsubscribed: number; pending: number } {
+  const db = getDb();
+  const unsubscribed = db
+    .prepare(
+      `DELETE FROM newsletter_subscriptions
+        WHERE status = 'unsubscribed'
+          AND unsubscribed_at < strftime('%Y-%m-%dT%H:%M:%fZ','now', ?)`,
+    )
+    .run(`-${unsubscribedDays} days`).changes;
+  const pending = db
+    .prepare(
+      `DELETE FROM newsletter_subscriptions
+        WHERE status = 'pending'
+          AND created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now', ?)`,
+    )
+    .run(`-${pendingDays} days`).changes;
+  return { unsubscribed, pending };
+}
+
 export function newsletterStats(): { pending: number; confirmed: number; unsubscribed: number } {
   const db = getDb();
   const rows = db

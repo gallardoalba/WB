@@ -1,16 +1,17 @@
 /**
  * Registro agregado de búsquedas sin resultados.
  *
- * No guarda quién busca ni desde dónde: solo el texto normalizado, el día y un
- * contador. Sirve para detectar huecos del catálogo y alimentar las
- * sugerencias. La retención se poda desde el mantenimiento.
+ * No guarda quién busca ni desde dónde: solo un texto normalizado y recortado,
+ * el día y un contador. Las consultas que parecen contener correo, teléfono o
+ * URL se descartan antes de persistirse. Sirve para detectar huecos del
+ * catálogo; la retención se poda desde el mantenimiento.
  */
 import { createHash } from "node:crypto";
 
 import { getDb } from "./db";
 import { normalizeText } from "./text";
 
-export function logSearchMiss(query: string, maxLength = 120): void {
+export function logSearchMiss(query: string, maxLength = 60): void {
   const text = cleanQuery(query, maxLength);
   if (!text) return;
   const key = createHash("sha256").update(text).digest("hex").slice(0, 24);
@@ -27,7 +28,18 @@ export function logSearchMiss(query: string, maxLength = 120): void {
     .run(key, text);
 }
 
+function looksPersonal(query: string): boolean {
+  return (
+    /[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(query) ||
+    /https?:\/\/|www\./i.test(query) ||
+    /\+?\d[\d\s().-]{7,}\d/.test(query)
+  );
+}
+
 function cleanQuery(query: string, maxLength: number): string {
+  // La normalización elimina la puntuación, así que la comprobación de datos
+  // personales se hace sobre la entrada original.
+  if (looksPersonal(query)) return "";
   const normalized = normalizeText(query);
   return Array.from(normalized).slice(0, maxLength).join("").trim();
 }

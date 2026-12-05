@@ -3,6 +3,7 @@ import { DELIVERY_INCIDENT_REASON } from "../domain";
 import { pruneCoverCache } from "../covers";
 import { purgeSearchMisses } from "../search-misses";
 import { listingTitle, notify } from "./notifications";
+import { purgeNewsletterSubscriptions } from "./newsletter";
 import { expireDueSuspensions } from "./users";
 
 let lastExpiryRun = Number.NEGATIVE_INFINITY;
@@ -165,6 +166,8 @@ export type MaintenanceReport = {
   covers: number;
   /** Mensajes de los últimos 30 días que aún llevan sobres de v1. */
   legacyV1Messages: number;
+  /** Suscripciones al boletín borradas por antigüedad. */
+  newsletterSubscriptions: number;
   /** Tamaño de la base y del WAL, ya después del checkpoint. */
   db: DbMetrics;
 };
@@ -263,6 +266,10 @@ export function runMaintenance(): MaintenanceReport {
   // Las búsquedas sin resultados se guardan por día para mejorar el catálogo;
   // no hacen falta más de seis meses.
   purgeSearchMisses(180);
+  // Las bajas del boletín y las altas que nunca se confirmaron también caducan:
+  // no tiene sentido conservar correos indefinidamente sin consentimiento.
+  const newsletter = purgeNewsletterSubscriptions();
+  const newsletterSubscriptions = newsletter.unsubscribed + newsletter.pending;
 
   // Las portadas cacheadas se acumulan con cada ISBN visitado: se olvidan las
   // que nadie ha pedido en medio año.
@@ -294,6 +301,7 @@ export function runMaintenance(): MaintenanceReport {
     appeals,
     acceptedReminders,
     covers,
+    newsletterSubscriptions,
     legacyV1Messages,
     // Se mide **después** del checkpoint: es el tamaño que ocupa de verdad.
     db: dbMetrics(),

@@ -188,28 +188,31 @@ export function findOrCreateEntity(input: EntityInput): string {
   // Búsqueda e inserción en la misma transacción: dos peticiones simultáneas
   // con la misma autoridad no deben crear dos entidades.
   return db.transaction(() => {
-    const byAuthority = db
-      .prepare(
-        `SELECT id FROM entities
-          WHERE (wikidata_id IS NOT NULL AND wikidata_id = @wikidata)
-             OR (gnd_id IS NOT NULL AND gnd_id = @gnd)
-             OR (orcid IS NOT NULL AND orcid = @orcid)
-             OR (isni IS NOT NULL AND isni = @isni)
-          LIMIT 1`,
-      )
-      .get({
-        wikidata,
-        gnd,
-        orcid,
-        isni,
-      }) as { id: string } | undefined;
-    if (byAuthority) return byAuthority.id;
+    const authorityIds = new Set<string>();
+    const lookups: Array<["wikidata_id" | "gnd_id" | "orcid" | "isni", string | null]> = [
+      ["wikidata_id", wikidata],
+      ["gnd_id", gnd],
+      ["orcid", orcid],
+      ["isni", isni],
+    ];
+    for (const [column, value] of lookups) {
+      if (!value) continue;
+      // El nombre de columna viene de esta lista fija, nunca de la entrada.
+      const rows = db
+        .prepare(`SELECT id FROM entities WHERE ${column} = ? LIMIT 2`)
+        .all(value) as { id: string }[];
+      for (const row of rows) authorityIds.add(row.id);
+    }
+    if (authorityIds.size > 1) {
+      throw new ApiError(
+        409,
+        "Los identificadores de autoridad apuntan a entidades distintas; hace falta revisión humana.",
+      );
+    }
+    if (authorityIds.size === 1) return [...authorityIds][0]!;
 
-    const byName = db
-      .prepare("SELECT id FROM entities WHERE kind = ? AND lower(preferred_name) = lower(?) LIMIT 1")
-      .get(input.kind, name) as { id: string } | undefined;
-    if (byName) return byName.id;
-
+    // No se fusiona por nombre: dos personas distintas pueden llamarse igual.
+    // La revisión humana decidirá si son la misma entidad.
     const id = `ent_${randomUUID()}`;
     db.prepare(
       `INSERT INTO entities

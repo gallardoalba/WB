@@ -35,18 +35,23 @@ test("genera BibTeX preservando la protección de llaves", () => {
   assert.match(bib, /isbn = \{9783866742390\}/);
   const withBackslash = formatCitation({ ...record, title: "Ruta \\ y &" }, "bibtex");
   assert.ok(withBackslash.includes("Ruta \\textbackslash{} y \\&"));
+  const withUrl = formatCitation({ ...record, url: "https://example.test/?a=1&b=2" }, "bibtex");
+  assert.ok(withUrl.includes("url = {https://example.test/?a=1\\&b=2}"));
 });
 
 test("genera CSL-JSON y declara el tipo book", () => {
   const json = JSON.parse(formatCitation(record, "csl-json")) as {
     type: string;
     title: string;
-    author: { literal: string }[];
+    author: ({ literal: string } | { family: string; given: string })[];
     URL: string;
   };
   assert.equal(json.type, "book");
   assert.equal(json.title, record.title);
-  assert.equal(json.author[0]!.literal, "Fjodor M. Dostojewski");
+  assert.deepEqual(json.author[0], {
+    family: "Dostojewski",
+    given: "Fjodor M.",
+  });
   assert.equal(json.URL, record.url);
 });
 
@@ -75,13 +80,11 @@ test("admite autoría múltiple, institucional y datos incompletos", () => {
   assert.doesNotMatch(bib, /publisher =/);
 
   const csl = JSON.parse(formatCitation(multiple, "csl-json")) as {
-    author: { literal: string }[];
+    author: ({ literal: string } | { family: string; given: string })[];
     issued?: unknown;
   };
-  assert.deepEqual(
-    csl.author.map((author) => author.literal),
-    ["Ana Pérez", "Biblioteca Nacional de Alemania"],
-  );
+  assert.deepEqual(csl.author[0], { family: "Pérez", given: "Ana" });
+  assert.deepEqual(csl.author[1], { literal: "Biblioteca Nacional de Alemania" });
   assert.equal(csl.issued, undefined);
 });
 

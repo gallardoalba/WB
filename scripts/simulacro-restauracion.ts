@@ -45,7 +45,10 @@ type DrillReport = {
   schemaAfter: number;
   expectedSchema: number;
   rows: RestoreReport["rows"];
+  /** Tiempo total del simulacro: copia, restauración, migración y arranque. */
   rtoMs: number;
+  backupRestoreMs: number;
+  bootMs: number;
   checks: DrillCheck[];
   versionStatus: number | null;
   reportPath?: string;
@@ -133,7 +136,8 @@ async function main(): Promise<void> {
     console.log("uso: simulacro:restauracion [--source RUTA_DB] [--timeout MS] [--keep]");
     return;
   }
-  const startedAt = new Date().toISOString();
+  const startedAtDate = Date.now();
+  const startedAt = new Date(startedAtDate).toISOString();
   const source = path.resolve(
     argument("--source", argv) ??
       process.env.WANDERBIBLIOTHEK_DB ??
@@ -158,6 +162,7 @@ async function main(): Promise<void> {
 
   try {
     console.log(`1. Copia consistente de ${source}...`);
+    const backupStarted = Date.now();
     await backupSource(source, backup);
     let backupFile = backup;
     let encrypted = false;
@@ -170,6 +175,7 @@ async function main(): Promise<void> {
 
     console.log("2. Restauración en un directorio vacío y migraciones...");
     const restore = runRestoreDrill({ backup: backupFile, targetDir: restoredDir });
+    const backupRestoreMs = Date.now() - backupStarted;
     console.log(
       `   Integridad ${restore.integrity}; esquema v${restore.schemaBefore} → v${restore.schemaAfter}; ${restore.tables} tablas.`,
     );
@@ -199,8 +205,9 @@ async function main(): Promise<void> {
     child.stderr?.on("data", appendLog);
 
     const health = await waitForHealth(baseUrl, child, timeoutMs, () => logs.join(""));
-    const rtoMs = Date.now() - serverStart;
-    console.log(`   /api/health respondió en ${rtoMs} ms.`);
+    const bootMs = Date.now() - serverStart;
+    const rtoMs = Date.now() - startedAtDate;
+    console.log(`   /api/health respondió en ${bootMs} ms; simulacro completo en ${rtoMs} ms.`);
 
     const checks: DrillCheck[] = [];
     // No se vuelca el cuerpo de /api/version (dato de red) en el informe: basta
@@ -253,6 +260,8 @@ async function main(): Promise<void> {
       expectedSchema: restore.expectedSchema,
       rows: restore.rows,
       rtoMs,
+      backupRestoreMs,
+      bootMs,
       checks,
       versionStatus,
     };
@@ -261,11 +270,14 @@ async function main(): Promise<void> {
     mkdirSync(reportDir, { recursive: true });
     const stamp = startedAt.replace(/[:.]/g, "-");
     const reportPath = path.join(reportDir, `restauracion-${stamp}.json`);
-    report.reportPath = reportPath;
+    report.source = path.basename(source);
+    report.backup = path.basename(backupFile);
+    report.restoredTo = path.basename(restore.restoredTo);
+    report.reportPath = path.relative(process.cwd(), reportPath) || "report.json";
     writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
-    console.log(`4. Informe: ${reportPath}`);
+    console.log(`4. Informe: ${report.reportPath}`);
     console.log(`   Comprobaciones: ${checks.length - failed.length}/${checks.length} correctas.`);
-    console.log(`SIMULACRO_RESULT=${JSON.stringify({ rtoMs, checks: checks.length, failed: failed.length, reportPath })}`);
+    console.log(`SIMULACRO_RESULT=${JSON.stringify({ rtoMs, backupRestoreMs, bootMs, checks: checks.length, failed: failed.length, reportPath: report.reportPath })}`);
 
     if (failed.length > 0) {
       throw new Error(

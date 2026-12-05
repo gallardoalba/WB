@@ -207,12 +207,21 @@ const catalogIndex = cache((): CatalogIndex => {
   return index;
 });
 
-/** Obras con al menos un ejemplar disponible, de más ofertadas a menos. */
-export function listPublicWorks(options: { limit?: number; offset?: number } = {}): PublicWork[] {
+/** Página de obras con al menos un ejemplar disponible, de más a menos. */
+export function listPublicWorksPage(
+  options: { limit?: number; offset?: number } = {},
+): { total: number; works: PublicWork[] } {
+  // `total` y la página salen de la misma instantánea del índice: si el
+  // catálogo cambia entre dos peticiones, no se mezclan dos recuentos.
   const { works } = catalogIndex();
   const offset = Math.max(0, options.offset ?? 0);
   const limit = options.limit === undefined ? works.length : Math.max(0, options.limit);
-  return works.slice(offset, offset + limit);
+  return { total: works.length, works: works.slice(offset, offset + limit) };
+}
+
+/** Obras con al menos un ejemplar disponible, de más ofertadas a menos. */
+export function listPublicWorks(options: { limit?: number; offset?: number } = {}): PublicWork[] {
+  return listPublicWorksPage(options).works;
 }
 
 /** Cuántas obras se pueden enseñar en público (para paginar y para el sitemap). */

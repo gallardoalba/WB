@@ -128,11 +128,13 @@ export function catalogFacets(
   userId: string | null,
   params: CatalogParams,
 ): CatalogFacets {
-  return {
+  // Las cinco dimensiones comparten una transacción de lectura: no se mezclan
+  // contadores de momentos distintos si el catálogo cambia a mitad del cálculo.
+  return getDb().transaction(() => ({
     category: values("category", userId, params),
     language: values("language", userId, params),
     tag: values("tag", userId, params),
     city: values("city", userId, params),
     condition: values("condition", userId, params),
-  };
+  }))();
 }

@@ -51,6 +51,22 @@ function risLine(tag: string, value: string | null | undefined): string {
   return value ? `${tag}  - ${value.replace(/\r?\n/g, " ")}` : "";
 }
 
+function cslName(name: string): { literal: string } | { family: string; given: string } {
+  // Instituciones y colectivos no tienen apellido/nombre: CSL los representa
+  // como `literal`. Para personas, separar familia y nombre mejora la
+  // importación en Zotero y otros gestores.
+  if (
+    /\b(Bibliothek|Biblioteca|Instituto|Institut|Universidad|Universität|University|Nacional|National|Verlag|GmbH|Inc\.?|Society|Association|National|Library|Museum|Archiv|Akademie|Stiftung)\b/i.test(
+      name,
+    )
+  ) {
+    return { literal: name };
+  }
+  const parts = name.split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return { literal: name };
+  return { family: parts.at(-1)!, given: parts.slice(0, -1).join(" ") };
+}
+
 export function toRis(record: CitationRecord): string {
   const lines = [
     "TY  - BOOK",
@@ -104,7 +120,7 @@ export function toBibtex(record: CitationRecord): string {
   if (record.year) fields.push(["year", `{${bibtexEscape(record.year)}}`]);
   if (record.isbn) fields.push(["isbn", `{${bibtexEscape(record.isbn)}}`]);
   if (record.language) fields.push(["language", `{${bibtexEscape(record.language)}}`]);
-  fields.push(["url", `{${record.url}}`]);
+  fields.push(["url", `{${bibtexEscape(record.url)}}`]);
   const body = fields.map(([key, value]) => `  ${key} = ${value}`).join(",\n");
   return `@book{${bibtexKey(record)},\n${body}\n}\n`;
 }
@@ -127,7 +143,7 @@ export function toCslJson(record: CitationRecord): string {
     {
       type: "book",
       title: record.title,
-      author: record.authors.map((family) => ({ literal: family })),
+      author: record.authors.map(cslName),
       ...(record.publisher ? { publisher: record.publisher } : {}),
       ...(issued ? { issued } : {}),
       ...(record.isbn ? { ISBN: record.isbn } : {}),
