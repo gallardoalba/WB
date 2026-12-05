@@ -67,3 +67,12 @@ test("la exportación CSV contiene la cabecera y la obra", () => {
   assert.match(csv, /Der Doppelgänger/);
   assert.match(csv, /9783866742390/);
 });
+
+test("la exportación se pagina y se puede limitar", () => {
+  const page = api.publicWorksExport({ limit: 1, offset: 0 });
+  assert.equal(page.total, 1);
+  assert.equal(page.limit, 1);
+  assert.equal(page.offset, 0);
+  assert.equal(page.works.length, 1);
+  assert.equal(api.publicWorksExport({ limit: Number.NaN }).limit, 1_000);
+});

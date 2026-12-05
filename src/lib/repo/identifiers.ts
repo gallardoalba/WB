@@ -67,31 +67,38 @@ export function addBookIdentifier(bookId: string, input: IdentifierInput): BookI
   }
   const value = normalizeIdentifier(input.scheme, input.value);
   if (!value) throw new ApiError(422, "El identificador no tiene un formato válido.");
-  const url = cleanWhitespace(input.url ?? "") || identifierUrl(input.scheme, value);
+  const explicitUrl = cleanWhitespace(input.url ?? "");
+  const normalizedUrl = explicitUrl ? normalizeIdentifier("url", explicitUrl) : null;
+  if (explicitUrl && !normalizedUrl) {
+    throw new ApiError(422, "La URL del identificador no es válida.");
+  }
+  const url = normalizedUrl || identifierUrl(input.scheme, value);
 
-  const existing = db
-    .prepare(
-      `SELECT id, book_id, scheme, value, url, source, created_at
-         FROM book_identifiers
-        WHERE book_id = ? AND scheme = ? AND value = ?`,
-    )
-    .get(bookId, input.scheme, value) as (IdentifierRow & { book_id: string }) | undefined;
-  if (existing) return mapIdentifier(existing);
+  return db.transaction(() => {
+    const existing = db
+      .prepare(
+        `SELECT id, book_id, scheme, value, url, source, created_at
+           FROM book_identifiers
+          WHERE book_id = ? AND scheme = ? AND value = ?`,
+      )
+      .get(bookId, input.scheme, value) as (IdentifierRow & { book_id: string }) | undefined;
+    if (existing) return mapIdentifier(existing);
 
-  const id = `bid_${randomUUID()}`;
-  const createdAt = nowIso();
-  db.prepare(
-    `INSERT INTO book_identifiers (id, book_id, scheme, value, url, source, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, bookId, input.scheme, value, url, input.source ?? null, createdAt);
-  return {
-    id,
-    scheme: input.scheme,
-    value,
-    url,
-    source: input.source ?? null,
-    createdAt,
-  };
+    const id = `bid_${randomUUID()}`;
+    const createdAt = nowIso();
+    db.prepare(
+      `INSERT INTO book_identifiers (id, book_id, scheme, value, url, source, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, bookId, input.scheme, value, url, input.source ?? null, createdAt);
+    return {
+      id,
+      scheme: input.scheme,
+      value,
+      url,
+      source: input.source ?? null,
+      createdAt,
+    };
+  }).immediate();
 }
 
 export function removeBookIdentifier(id: string): boolean {
@@ -156,50 +163,71 @@ export type EntityInput = {
   isni?: string | null;
 };
 
+function authorityId(
+  scheme: "wikidata" | "gnd" | "orcid" | "isni",
+  raw: string | null | undefined,
+): string | null {
+  const value = cleanWhitespace(raw ?? "");
+  if (!value) return null;
+  const normalized = normalizeIdentifier(scheme, value);
+  if (!normalized) {
+    throw new ApiError(422, `El identificador ${scheme} no tiene un formato válido.`);
+  }
+  return normalized;
+}
+
 export function findOrCreateEntity(input: EntityInput): string {
   const db = getDb();
   const name = cleanWhitespace(input.name);
   if (!name) throw new ApiError(422, "El nombre de la entidad no puede estar vacío.");
+  const wikidata = authorityId("wikidata", input.wikidataId);
+  const gnd = authorityId("gnd", input.gndId);
+  const orcid = authorityId("orcid", input.orcid);
+  const isni = authorityId("isni", input.isni);
 
-  const byAuthority = db
-    .prepare(
-      `SELECT id FROM entities
-        WHERE (wikidata_id IS NOT NULL AND wikidata_id = @wikidata)
-           OR (gnd_id IS NOT NULL AND gnd_id = @gnd)
-           OR (orcid IS NOT NULL AND orcid = @orcid)
-           OR (isni IS NOT NULL AND isni = @isni)
-        LIMIT 1`,
-    )
-    .get({
-      wikidata: input.wikidataId ?? null,
-      gnd: input.gndId ?? null,
-      orcid: input.orcid ?? null,
-      isni: input.isni ?? null,
-    }) as { id: string } | undefined;
-  if (byAuthority) return byAuthority.id;
+  // Búsqueda e inserción en la misma transacción: dos peticiones simultáneas
+  // con la misma autoridad no deben crear dos entidades.
+  return db.transaction(() => {
+    const byAuthority = db
+      .prepare(
+        `SELECT id FROM entities
+          WHERE (wikidata_id IS NOT NULL AND wikidata_id = @wikidata)
+             OR (gnd_id IS NOT NULL AND gnd_id = @gnd)
+             OR (orcid IS NOT NULL AND orcid = @orcid)
+             OR (isni IS NOT NULL AND isni = @isni)
+          LIMIT 1`,
+      )
+      .get({
+        wikidata,
+        gnd,
+        orcid,
+        isni,
+      }) as { id: string } | undefined;
+    if (byAuthority) return byAuthority.id;
 
-  const byName = db
-    .prepare("SELECT id FROM entities WHERE kind = ? AND lower(preferred_name) = lower(?) LIMIT 1")
-    .get(input.kind, name) as { id: string } | undefined;
-  if (byName) return byName.id;
+    const byName = db
+      .prepare("SELECT id FROM entities WHERE kind = ? AND lower(preferred_name) = lower(?) LIMIT 1")
+      .get(input.kind, name) as { id: string } | undefined;
+    if (byName) return byName.id;
 
-  const id = `ent_${randomUUID()}`;
-  db.prepare(
-    `INSERT INTO entities
-       (id, kind, preferred_name, sort_name, wikidata_id, gnd_id, orcid, isni, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    input.kind,
-    name,
-    cleanWhitespace(input.sortName ?? "") || null,
-    input.wikidataId ?? null,
-    input.gndId ?? null,
-    input.orcid ?? null,
-    input.isni ?? null,
-    nowIso(),
-  );
-  return id;
+    const id = `ent_${randomUUID()}`;
+    db.prepare(
+      `INSERT INTO entities
+         (id, kind, preferred_name, sort_name, wikidata_id, gnd_id, orcid, isni, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      id,
+      input.kind,
+      name,
+      cleanWhitespace(input.sortName ?? "") || null,
+      wikidata,
+      gnd,
+      orcid,
+      isni,
+      nowIso(),
+    );
+    return id;
+  }).immediate();
 }
 
 export function addBookContributor(

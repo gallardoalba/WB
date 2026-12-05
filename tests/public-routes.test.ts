@@ -53,9 +53,22 @@ test("las rutas públicas de catálogo responden sin sesión", async () => {
 
   const csv = await exportRoute.GET(new Request("http://localhost/api/public/export?format=csv"));
   assert.match(await csv.text(), /Der Doppelgänger/);
+  const limited = await exportRoute.GET(
+    new Request("http://localhost/api/public/export?format=json&limit=1&offset=0"),
+  );
+  assert.equal(limited.headers.get("x-total-count"), "1");
+  assert.equal(limited.headers.get("x-limit"), "1");
+  assert.equal(limited.headers.get("x-offset"), "0");
 
   const spec = await openapi.GET(new Request("http://localhost/api/public/openapi.json"));
   assert.equal(spec.status, 200);
+  const document = (await spec.json()) as {
+    components?: { schemas?: Record<string, unknown> };
+    paths?: Record<string, unknown>;
+  };
+  assert.ok(document.components?.schemas?.PublicWorkSummary);
+  assert.ok(document.components?.schemas?.PaginatedWorks);
+  assert.ok(document.paths?.["/api/public/export"]);
 
   const cite = await citation.GET(
     new Request("http://localhost/api/werk/bok_pr/citation?format=ris"),

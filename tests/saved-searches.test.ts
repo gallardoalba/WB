@@ -118,3 +118,49 @@ test("una fila corrupta no rompe la lista ni el mantenimiento", () => {
   assert.doesNotThrow(() => repo.processSavedSearches());
   db.prepare("DELETE FROM saved_searches WHERE id = 'srch_bad'").run();
 });
+
+test("el cursor compuesto no pierde ejemplares con el mismo timestamp", () => {
+  const db = dbModule.getDb();
+  db.prepare("DELETE FROM saved_searches").run();
+  db.prepare("DELETE FROM notifications").run();
+  db.prepare("DELETE FROM listings").run();
+  const query = validation.catalogParamsSchema.parse({ category: "Cursor" });
+  repo.createSavedSearch("usr_s", { name: "Mismo instante", query });
+
+  const base = Date.now() + 120_000;
+  const createdAt = new Date(base).toISOString();
+  for (const suffix of ["a", "b", "c"]) {
+    db.prepare(
+      `INSERT INTO books (id, title, title_key, author, category, language, created_at)
+       VALUES (?, ?, ?, 'Autora', 'Cursor', 'Alemán', ?)`,
+    ).run(`bok_cursor_${suffix}`, `Cursor ${suffix}`, `cursor ${suffix}`, createdAt);
+    db.prepare(
+      `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+       VALUES (?, ?, 'usr_s', 'Buen estado', 'Freiburg', 'available', ?, ?)`,
+    ).run(`lst_cursor_${suffix}`, `bok_cursor_${suffix}`, `cursor ${suffix}`, createdAt);
+  }
+
+  assert.equal(repo.processSavedSearches(new Date(base + 5_000).toISOString(), 2).notified, 2);
+  assert.equal(repo.processSavedSearches(new Date(base + 6_000).toISOString(), 2).notified, 1);
+  assert.equal(repo.processSavedSearches(new Date(base + 7_000).toISOString(), 2).notified, 0);
+});
+
+test("el mantenimiento acota cuántas búsquedas procesa por pasada", () => {
+  const db = dbModule.getDb();
+  db.prepare("DELETE FROM saved_searches").run();
+  db.prepare("DELETE FROM notifications").run();
+  db.prepare("DELETE FROM listings").run();
+  const query = validation.catalogParamsSchema.parse({ category: "Ficción" });
+  for (let index = 0; index < 3; index += 1) {
+    repo.createSavedSearch("usr_s", { name: `Acotada ${index}`, query });
+  }
+  db.prepare(
+    "UPDATE saved_searches SET last_run_at = '2000-01-01T00:00:00.000Z', last_run_listing_id = NULL",
+  ).run();
+  const now = "2030-01-01T00:00:00.000Z";
+  repo.processSavedSearches(now, 100, { maxSearches: 1, timeBudgetMs: 0 });
+  const updated = db
+    .prepare("SELECT COUNT(*) AS n FROM saved_searches WHERE last_run_at = ?")
+    .get(now) as { n: number };
+  assert.equal(updated.n, 1);
+});

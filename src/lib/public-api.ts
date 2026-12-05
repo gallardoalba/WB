@@ -84,8 +84,26 @@ export function publicWorksAll(): { total: number; works: PublicWorkSummary[] } 
   return { total: works.length, works };
 }
 
-export function publicWorksCsv(): string {
-  const works = listPublicWorks();
+/** Límites de la exportación: una página acotada, no el catálogo entero en RAM. */
+export const PUBLIC_EXPORT_DEFAULT_LIMIT = 1_000;
+export const PUBLIC_EXPORT_MAX_LIMIT = 5_000;
+
+export function publicWorksExport(
+  options: { limit?: number; offset?: number } = {},
+): { total: number; limit: number; offset: number; works: PublicWorkSummary[] } {
+  const requestedLimit = options.limit ?? PUBLIC_EXPORT_DEFAULT_LIMIT;
+  const requestedOffset = options.offset ?? 0;
+  const limit = Number.isFinite(requestedLimit)
+    ? Math.min(PUBLIC_EXPORT_MAX_LIMIT, Math.max(1, Math.trunc(requestedLimit)))
+    : PUBLIC_EXPORT_DEFAULT_LIMIT;
+  const offset = Number.isFinite(requestedOffset)
+    ? Math.max(0, Math.trunc(requestedOffset))
+    : 0;
+  const works = listPublicWorks({ limit, offset }).map(summaryFromWork);
+  return { total: publicWorkCount(), limit, offset, works };
+}
+
+export function publicWorksCsv(works = publicWorksAll().works): string {
   const header = [
     "id",
     "title",
@@ -119,23 +137,162 @@ export function publicWorksCsv(): string {
   return `${[header, ...rows].map((row) => row.map(escape).join(",")).join("\n")}\n`;
 }
 
+const PUBLIC_WORK_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "id",
+    "title",
+    "author",
+    "category",
+    "language",
+    "isbn",
+    "publisher",
+    "year",
+    "series",
+    "pages",
+    "copies",
+    "cities",
+    "url",
+  ],
+  properties: {
+    id: { type: "string" },
+    title: { type: "string" },
+    author: { type: "string" },
+    category: { type: "string" },
+    language: { type: "string" },
+    isbn: { type: ["string", "null"] },
+    publisher: { type: ["string", "null"] },
+    year: { type: ["string", "null"] },
+    series: { type: ["string", "null"] },
+    pages: { type: ["integer", "null"] },
+    copies: { type: "integer", minimum: 1 },
+    cities: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["city", "copies"],
+        properties: {
+          city: { type: "string" },
+          copies: { type: "integer", minimum: 1 },
+        },
+      },
+    },
+    url: { type: "string", format: "uri" },
+  },
+} as const;
+
+const PUBLIC_IDENTIFIER_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["id", "scheme", "value", "url", "source", "createdAt"],
+  properties: {
+    id: { type: "string" },
+    scheme: {
+      type: "string",
+      enum: ["isbn", "wikidata", "gnd", "orcid", "isni", "oclc", "doi", "url"],
+    },
+    value: { type: "string" },
+    url: { type: ["string", "null"], format: "uri" },
+    source: { type: ["string", "null"] },
+    createdAt: { type: "string", format: "date-time" },
+  },
+} as const;
+
+const PUBLIC_CONTRIBUTOR_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["entityId", "kind", "name", "role", "position", "wikidataId", "gndId", "orcid", "isni"],
+  properties: {
+    entityId: { type: "string" },
+    kind: { type: "string" },
+    name: { type: "string" },
+    role: { type: "string" },
+    position: { type: "integer" },
+    wikidataId: { type: ["string", "null"] },
+    gndId: { type: ["string", "null"] },
+    orcid: { type: ["string", "null"] },
+    isni: { type: ["string", "null"] },
+  },
+} as const;
+
+const PAGINATED_WORKS_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["total", "limit", "offset", "works"],
+  properties: {
+    total: { type: "integer", minimum: 0 },
+    limit: { type: "integer", minimum: 1 },
+    offset: { type: "integer", minimum: 0 },
+    works: { type: "array", items: { $ref: "#/components/schemas/PublicWorkSummary" } },
+  },
+} as const;
+
+const ERROR_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["error"],
+  properties: {
+    error: { type: "string" },
+    issues: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          message: { type: "string" },
+        },
+      },
+    },
+    reference: { type: "string" },
+  },
+} as const;
+
+const LIMIT_PARAMETER = {
+  name: "limit",
+  in: "query",
+  required: false,
+  description: "Máximo de obras devueltas.",
+  schema: { type: "integer", minimum: 1, maximum: 100, default: 50 },
+} as const;
+
+const OFFSET_PARAMETER = {
+  name: "offset",
+  in: "query",
+  required: false,
+  description: "Obras que se saltan antes de empezar la página.",
+  schema: { type: "integer", minimum: 0, default: 0 },
+} as const;
+
 export const PUBLIC_OPENAPI = {
   openapi: "3.1.0",
   info: {
     title: "Wanderbibliothek public catalogue API",
     version: "1.0.0",
-    description: "Solo lectura. No incluye datos personales ni permite mutaciones.",
+    description:
+      "Solo lectura. No incluye datos personales ni permite mutaciones. Los cambios de contrato se anuncian en «Novedades».",
   },
   servers: [{ url: siteUrl() }],
   paths: {
     "/api/public/works": {
       get: {
         summary: "Lista de obras públicas",
-        parameters: [
-          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
-          { name: "offset", in: "query", schema: { type: "integer", minimum: 0 } },
-        ],
-        responses: { "200": { description: "Lista paginada de obras" } },
+        parameters: [LIMIT_PARAMETER, OFFSET_PARAMETER],
+        responses: {
+          "200": {
+            description: "Lista paginada de obras",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/PaginatedWorks" },
+              },
+            },
+          },
+          "429": {
+            description: "Demasiadas peticiones",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+          },
+        },
       },
     },
     "/api/public/works/{id}": {
@@ -143,19 +300,105 @@ export const PUBLIC_OPENAPI = {
         summary: "Detalle público de una obra",
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
         responses: {
-          "200": { description: "Obra con identificadores y contribuyentes" },
-          "404": { description: "Obra no encontrada" },
+          "200": {
+            description: "Obra con identificadores y contribuyentes",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/PublicWorkDetail" },
+              },
+            },
+          },
+          "404": {
+            description: "Obra no encontrada o sin ejemplares",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+          },
+          "429": {
+            description: "Demasiadas peticiones",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+          },
         },
       },
     },
     "/api/public/export": {
       get: {
-        summary: "Exporta el catálogo en CSV o JSON",
+        summary: "Exporta una página del catálogo en CSV o JSON",
         parameters: [
-          { name: "format", in: "query", schema: { type: "string", enum: ["csv", "json"] } },
+          {
+            name: "format",
+            in: "query",
+            schema: { type: "string", enum: ["csv", "json"], default: "json" },
+          },
+          {
+            name: "limit",
+            in: "query",
+            description: "Máximo de obras por exportación.",
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: PUBLIC_EXPORT_MAX_LIMIT,
+              default: PUBLIC_EXPORT_DEFAULT_LIMIT,
+            },
+          },
+          OFFSET_PARAMETER,
         ],
-        responses: { "200": { description: "Catálogo exportado" } },
+        responses: {
+          "200": {
+            description: "Página del catálogo exportada",
+            headers: {
+              "X-Total-Count": {
+                description: "Total de obras públicas en el catálogo.",
+                schema: { type: "integer" },
+              },
+              "X-Limit": {
+                description: "Límite aplicado a esta respuesta.",
+                schema: { type: "integer" },
+              },
+              "X-Offset": {
+                description: "Desplazamiento aplicado a esta respuesta.",
+                schema: { type: "integer" },
+              },
+            },
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/PaginatedWorks" },
+              },
+              "text/csv": { schema: { type: "string" } },
+            },
+          },
+          "429": {
+            description: "Demasiadas peticiones",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+          },
+        },
       },
+    },
+  },
+  components: {
+    schemas: {
+      PublicWorkSummary: PUBLIC_WORK_SCHEMA,
+      PublicIdentifier: PUBLIC_IDENTIFIER_SCHEMA,
+      PublicContributor: PUBLIC_CONTRIBUTOR_SCHEMA,
+      PublicWorkDetail: {
+        allOf: [
+          { $ref: "#/components/schemas/PublicWorkSummary" },
+          {
+            type: "object",
+            required: ["identifiers", "contributors"],
+            properties: {
+              identifiers: {
+                type: "array",
+                items: { $ref: "#/components/schemas/PublicIdentifier" },
+              },
+              contributors: {
+                type: "array",
+                items: { $ref: "#/components/schemas/PublicContributor" },
+              },
+            },
+          },
+        ],
+      },
+      PaginatedWorks: PAGINATED_WORKS_SCHEMA,
+      Error: ERROR_SCHEMA,
     },
   },
 } as const;

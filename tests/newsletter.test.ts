@@ -45,3 +45,11 @@ test("un token inválido no confirma ni da de baja", () => {
   assert.equal(repo.confirmNewsletter("token-invalido"), false);
   assert.equal(repo.unsubscribeNewsletter("token-invalido"), false);
 });
+
+test("un token de confirmación solo se canjea una vez", () => {
+  assert.equal(repo.subscribeNewsletter("unica@example.test"), "pending");
+  const confirmation = lastToken("/newsletter/confirmar");
+  assert.equal(repo.confirmNewsletter(confirmation), true);
+  assert.equal(repo.confirmNewsletter(confirmation), false);
+  assert.equal(repo.newsletterStats().confirmed, 1);
+});

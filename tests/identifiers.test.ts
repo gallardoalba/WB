@@ -79,3 +79,33 @@ test("crea entidades y contribuyentes sin duplicar por autoridad", () => {
   assert.equal(contributors[0]!.name, "Fjodor M. Dostojewski");
   assert.equal(repo.removeBookContributor("bok_id", first), true);
 });
+
+test("rechaza URLs de identificador que no son http o https", () => {
+  assert.throws(
+    () =>
+      repo.addBookIdentifier("bok_id", {
+        scheme: "wikidata",
+        value: "Q42",
+        url: "javascript:alert(1)",
+      }),
+    /URL del identificador no es válida/,
+  );
+});
+
+test("normaliza las autoridades antes de buscar o crear entidades", () => {
+  const first = repo.findOrCreateEntity({
+    kind: "person",
+    name: "Autor Único Q424242 A",
+    wikidataId: " Q424242 ",
+  });
+  const second = repo.findOrCreateEntity({
+    kind: "person",
+    name: "Autor Único Q424242 B",
+    wikidataId: "https://www.wikidata.org/wiki/Q424242",
+  });
+  assert.equal(first, second);
+  assert.throws(
+    () => repo.findOrCreateEntity({ kind: "person", name: "Sin ORCID", orcid: "no-es-orcid" }),
+    /orcid/,
+  );
+});

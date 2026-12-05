@@ -2619,6 +2619,14 @@ function migrateToV82(db: Db) {
   db.pragma("user_version = 82");
 }
 
+function migrateToV83(db: Db) {
+  const columns = db.pragma("table_info(saved_searches)") as { name: string }[];
+  if (!columns.some((column) => column.name === "last_run_listing_id")) {
+    db.exec("ALTER TABLE saved_searches ADD COLUMN last_run_listing_id TEXT");
+  }
+  db.pragma("user_version = 83");
+}
+
 export function migrate(db: Db) {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
@@ -2789,6 +2797,7 @@ export function migrate(db: Db) {
   if (userVersion(db) < 80) db.transaction(() => migrateToV80(db))();
   if (userVersion(db) < 81) db.transaction(() => migrateToV81(db))();
   if (userVersion(db) < 82) db.transaction(() => migrateToV82(db))();
+  if (userVersion(db) < 83) db.transaction(() => migrateToV83(db))();
 
   backfillSearchKeys(db);
 }

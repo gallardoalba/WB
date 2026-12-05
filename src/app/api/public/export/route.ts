@@ -1,25 +1,32 @@
-import { publicWorksAll, publicWorksCsv } from "@/lib/public-api";
+import { publicWorksCsv, publicWorksExport } from "@/lib/public-api";
 import { route } from "@/lib/route";
 
 export const GET = route<undefined, "none">(
   { auth: "none", limit: { bucket: "public:export", by: "ip", limit: 30, windowMs: 60_000 } },
   ({ request }) => {
-    const format = new URL(request.url).searchParams.get("format") ?? "json";
+    const url = new URL(request.url);
+    const format = url.searchParams.get("format") ?? "json";
+    const page = publicWorksExport({
+      limit: Number(url.searchParams.get("limit") ?? undefined),
+      offset: Number(url.searchParams.get("offset") ?? undefined),
+    });
+    const headers = {
+      "cache-control": "public, max-age=300",
+      "access-control-allow-origin": "*",
+      "x-total-count": String(page.total),
+      "x-limit": String(page.limit),
+      "x-offset": String(page.offset),
+      "access-control-expose-headers": "X-Total-Count, X-Limit, X-Offset",
+    };
     if (format === "csv") {
-      return new Response(publicWorksCsv(), {
+      return new Response(publicWorksCsv(page.works), {
         headers: {
+          ...headers,
           "content-type": "text/csv; charset=utf-8",
           "content-disposition": 'attachment; filename="wanderbibliothek-katalog.csv"',
-          "cache-control": "public, max-age=300",
-          "access-control-allow-origin": "*",
         },
       });
     }
-    return Response.json(publicWorksAll(), {
-      headers: {
-        "cache-control": "public, max-age=300",
-        "access-control-allow-origin": "*",
-      },
-    });
+    return Response.json(page, { headers });
   },
 );

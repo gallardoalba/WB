@@ -1,7 +1,7 @@
 # Mapa de arquitectura de Wanderbibliothek
 
 > Generado por `npm run docs:map`. No editar a mano.
-> Esquema actual: v82.
+> Esquema actual: v83.
 
 ## Rutas API
 
@@ -213,7 +213,7 @@ src/lib/repo/works.ts
 
 ## Tests
 
-- Unitarios/integración: 156 ficheros en `tests/`.
+- Unitarios/integración: 157 ficheros en `tests/`.
 - Navegador: 14 ficheros en `e2e/`.
 
 ### Unitarios
@@ -281,6 +281,7 @@ tests/metadata-reports.test.ts
 tests/metrics-history.test.ts
 tests/metrics.test.ts
 tests/migrations-data.test.ts
+tests/migrations-v83.test.ts
 tests/newsletter.test.ts
 tests/nginx.test.ts
 tests/no-secrets.test.ts

@@ -21,6 +21,7 @@ export type SavedSearchRow = {
   query: CatalogParams;
   queryJson: string;
   lastRunAt: string | null;
+  lastRunListingId: string | null;
   createdAt: string;
 };
 
@@ -29,6 +30,7 @@ type RawRow = {
   name: string;
   query_json: string;
   last_run_at: string | null;
+  last_run_listing_id: string | null;
   created_at: string;
 };
 
@@ -42,6 +44,7 @@ function mapRow(row: RawRow): SavedSearchRow | null {
       query: catalogParamsSchema.parse(JSON.parse(row.query_json)),
       queryJson: row.query_json,
       lastRunAt: row.last_run_at,
+      lastRunListingId: row.last_run_listing_id,
       createdAt: row.created_at,
     };
   } catch {
@@ -52,7 +55,7 @@ function mapRow(row: RawRow): SavedSearchRow | null {
 export function listSavedSearches(userId: string): SavedSearchRow[] {
   const rows = getDb()
     .prepare(
-      `SELECT id, name, query_json, last_run_at, created_at
+      `SELECT id, name, query_json, last_run_at, last_run_listing_id, created_at
          FROM saved_searches WHERE user_id = ? ORDER BY created_at DESC`,
     )
     .all(userId) as RawRow[];
@@ -85,6 +88,7 @@ export function createSavedSearch(
     query: input.query,
     queryJson,
     lastRunAt: now,
+    lastRunListingId: null,
     createdAt: now,
   };
 }
@@ -174,19 +178,27 @@ export function matchesSavedSearch(
 export function processSavedSearches(
   now = nowIso(),
   batchLimit = 100,
+  options: { maxSearches?: number; timeBudgetMs?: number } = {},
 ): { checked: number; notified: number } {
   const db = getDb();
+  const maxSearches = Math.max(1, Math.trunc(options.maxSearches ?? 500));
+  const timeBudgetMs = Math.max(0, options.timeBudgetMs ?? 5_000);
+  const startedAt = performance.now();
+  // Las más atrasadas primero: así una cuenta con muchas búsquedas no deja
+  // siempre a las mismas al final de la cola.
   const searches = db
     .prepare(
-      `SELECT id, user_id, query_json, last_run_at, created_at
+      `SELECT id, user_id, query_json, last_run_at, last_run_listing_id, created_at
          FROM saved_searches
-        ORDER BY created_at ASC`,
+        ORDER BY COALESCE(last_run_at, created_at) ASC, created_at ASC
+        LIMIT ?`,
     )
-    .all() as {
+    .all(maxSearches) as {
     id: string;
     user_id: string;
     query_json: string;
     last_run_at: string | null;
+    last_run_listing_id: string | null;
     created_at: string;
   }[];
 
@@ -194,26 +206,36 @@ export function processSavedSearches(
   let notified = 0;
 
   for (const search of searches) {
+    if (timeBudgetMs > 0 && performance.now() - startedAt >= timeBudgetMs) break;
+
     let params: CatalogParams;
     try {
       params = catalogParamsSchema.parse(JSON.parse(search.query_json));
     } catch {
       // Una fila corrupta no puede bloquear al resto de la cola.
-      db.prepare("UPDATE saved_searches SET last_run_at = ? WHERE id = ?").run(now, search.id);
+      db.prepare(
+        "UPDATE saved_searches SET last_run_at = ?, last_run_listing_id = NULL WHERE id = ?",
+      ).run(now, search.id);
       continue;
     }
 
-    const since = search.last_run_at ?? search.created_at;
+    // El cursor es (created_at, id): `created_at` solo no distingue varios
+    // ejemplares publicados en el mismo milisegundo y podía saltarse el resto
+    // del grupo. Si la fila viene de antes de la v83, `id` es NULL y se revisa
+    // una vez ese milisegundo; los avisos ya enviados se deduplican después.
+    const cursorAt = search.last_run_at ?? search.created_at;
+    const cursorId = search.last_run_at ? (search.last_run_listing_id ?? "") : "";
     const candidates = db
       .prepare(
         `SELECT l.id AS listing_id, l.book_id, l.city, b.title, l.created_at
            FROM listings l
            JOIN books b ON b.id = l.book_id
-          WHERE l.status = 'available' AND l.created_at > ?
+          WHERE l.status = 'available'
+            AND (l.created_at > ? OR (l.created_at = ? AND l.id > ?))
           ORDER BY l.created_at ASC, l.id ASC
           LIMIT ?`,
       )
-      .all(since, batchLimit) as {
+      .all(cursorAt, cursorAt, cursorId, batchLimit) as {
       listing_id: string;
       book_id: string;
       city: string;
@@ -222,7 +244,14 @@ export function processSavedSearches(
     }[];
 
     checked += candidates.length;
+    let lastProcessed: (typeof candidates)[number] | null = null;
+    let ranOutOfTime = false;
     for (const candidate of candidates) {
+      if (timeBudgetMs > 0 && performance.now() - startedAt >= timeBudgetMs) {
+        ranOutOfTime = true;
+        break;
+      }
+      lastProcessed = candidate;
       if (!matchesSavedSearch(candidate.listing_id, search.user_id, params)) continue;
       const already = db
         .prepare(
@@ -245,10 +274,19 @@ export function processSavedSearches(
       notified += 1;
     }
 
-    // Solo se avanza hasta el último ejemplar revisado. Si la tanda se llenó,
-    // la siguiente pasada sigue desde ahí y no se pierde ninguna alerta.
-    const next = candidates.length > 0 ? candidates[candidates.length - 1]!.created_at : now;
-    db.prepare("UPDATE saved_searches SET last_run_at = ? WHERE id = ?").run(next, search.id);
+    // Solo se avanza hasta el último ejemplar revisado. Si se agotó el tiempo,
+    // `lastProcessed` puede quedar antes del final de la tanda: la siguiente
+    // pasada continúa exactamente donde se quedó.
+    if (lastProcessed) {
+      db.prepare(
+        "UPDATE saved_searches SET last_run_at = ?, last_run_listing_id = ? WHERE id = ?",
+      ).run(lastProcessed.created_at, lastProcessed.listing_id, search.id);
+    } else if (candidates.length === 0) {
+      db.prepare(
+        "UPDATE saved_searches SET last_run_at = ?, last_run_listing_id = NULL WHERE id = ?",
+      ).run(now, search.id);
+    }
+    if (ranOutOfTime) break;
   }
 
   return { checked, notified };

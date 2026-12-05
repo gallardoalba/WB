@@ -93,31 +93,39 @@ export function subscribeNewsletter(email: string, userId: string | null = null)
 export function confirmNewsletter(rawToken: string): boolean {
   const db = getDb();
   const now = nowIso();
-  const row = db
-    .prepare(
-      `SELECT id, email FROM newsletter_subscriptions
-        WHERE status = 'pending' AND token_hash = ? AND token_expires_at > ?`,
-    )
-    .get(hash(rawToken), now) as { id: string; email: string } | undefined;
-  if (!row) return false;
-
+  const tokenHash = hash(rawToken);
   const unsubscribe = token();
-  db.prepare(
-    `UPDATE newsletter_subscriptions
-        SET status = 'confirmed', confirmed_at = ?, token_hash = '',
-            unsubscribe_token_hash = ?
-      WHERE id = ?`,
-  ).run(now, hash(unsubscribe), row.id);
-  enqueueMail({
-    to: row.email,
-    subject: "Suscripción confirmada",
-    text: [
-      "Tu suscripción al boletín de Wanderbibliothek está confirmada.",
-      "",
-      `Puedes darte de baja cuando quieras: ${baseUrl()}/newsletter/baja?token=${encodeURIComponent(unsubscribe)}`,
-    ].join("\n"),
-  });
-  return true;
+
+  // La transición y el token de baja se hacen en una sola sentencia atómica:
+  // dos confirmaciones simultáneas no pueden canjear el mismo enlace ni dejar
+  // un token de baja que no corresponda al correo enviado.
+  const confirmed = db.transaction(() => {
+    const row = db
+      .prepare(
+        `UPDATE newsletter_subscriptions
+            SET status = 'confirmed', confirmed_at = ?, token_hash = '',
+                unsubscribe_token_hash = ?
+          WHERE status = 'pending' AND token_hash = ? AND token_expires_at > ?
+          RETURNING id, email`,
+      )
+      .get(now, hash(unsubscribe), tokenHash, now) as
+      | { id: string; email: string }
+      | undefined;
+    if (!row) return null;
+
+    enqueueMail({
+      to: row.email,
+      subject: "Suscripción confirmada",
+      text: [
+        "Tu suscripción al boletín de Wanderbibliothek está confirmada.",
+        "",
+        `Puedes darte de baja cuando quieras: ${baseUrl()}/newsletter/baja?token=${encodeURIComponent(unsubscribe)}`,
+      ].join("\n"),
+    });
+    return row;
+  })();
+
+  return Boolean(confirmed);
 }
 
 export function unsubscribeNewsletter(rawToken: string): boolean {
