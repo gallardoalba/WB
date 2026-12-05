@@ -14,7 +14,7 @@ const work = {
 test("el resumen completo nombra la obra y la disponibilidad", () => {
   assert.equal(
     workSummary(work, "de"),
-    "„Der Doppelgänger“ von Fjodor M. Dostojewski: 1 Exemplar zum Tauschen in Lahr/Schwarzwald.",
+    "„Der Doppelgänger“ von Fjodor M. Dostojewski: 1 Exemplar verfügbar in Lahr/Schwarzwald.",
   );
   assert.equal(
     workSummary(
@@ -22,6 +22,17 @@ test("el resumen completo nombra la obra y la disponibilidad", () => {
       "en",
     ),
     "“Der Doppelgänger” by Fjodor M. Dostojewski: 2 copies available in Lahr/Schwarzwald.",
+  );
+  assert.equal(
+    workSummary(work, "es"),
+    "«Der Doppelgänger» de Fjodor M. Dostojewski: 1 ejemplar disponible en Lahr/Schwarzwald.",
+  );
+  assert.equal(
+    workSummary(
+      { ...work, copies: 2, cities: [{ city: "Lahr/Schwarzwald", copies: 2 }] },
+      "es",
+    ),
+    "«Der Doppelgänger» de Fjodor M. Dostojewski: 2 ejemplares disponibles en Lahr/Schwarzwald.",
   );
   assert.equal(
     workSummary({ ...work, copies: 0, cities: [] }, "es"),
@@ -32,11 +43,19 @@ test("el resumen completo nombra la obra y la disponibilidad", () => {
 test("la descripción social no repite título ni autoría", () => {
   assert.equal(
     availabilitySummary(work, "de"),
-    "1 Exemplar zum Tauschen in Lahr/Schwarzwald.",
+    "1 Exemplar verfügbar in Lahr/Schwarzwald.",
   );
   assert.equal(
     availabilitySummary({ ...work, copies: 2, cities: [{ city: "Freiburg", copies: 2 }] }, "en"),
     "2 copies available in Freiburg.",
+  );
+  assert.equal(
+    availabilitySummary(work, "es"),
+    "1 ejemplar disponible en Lahr/Schwarzwald.",
+  );
+  assert.equal(
+    availabilitySummary({ ...work, copies: 2, cities: [{ city: "Freiburg", copies: 2 }] }, "es"),
+    "2 ejemplares disponibles en Freiburg.",
   );
   assert.equal(
     availabilitySummary({ ...work, copies: 0, cities: [] }, "es"),

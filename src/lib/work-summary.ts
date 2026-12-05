@@ -33,13 +33,13 @@ export function workSummary(work: Summarizable, locale: Locale): string {
     });
   }
   if (work.copies === 1) {
-    return translate(locale, "«{title}» de {author}: 1 ejemplar para intercambiar en {cities}.", {
+    return translate(locale, "«{title}» de {author}: 1 ejemplar disponible en {cities}.", {
       title,
       author,
       cities,
     });
   }
-  return translate(locale, "«{title}» de {author}: {n} ejemplares para intercambiar en {cities}.", {
+  return translate(locale, "«{title}» de {author}: {n} ejemplares disponibles en {cities}.", {
     title,
     author,
     n: work.copies,
@@ -61,9 +61,9 @@ export function availabilitySummary(work: Summarizable, locale: Locale): string 
     return translate(locale, "Ahora mismo no hay ejemplares disponibles.");
   }
   if (work.copies === 1) {
-    return translate(locale, "1 ejemplar para intercambiar en {cities}.", { cities });
+    return translate(locale, "1 ejemplar disponible en {cities}.", { cities });
   }
-  return translate(locale, "{n} ejemplares para intercambiar en {cities}.", {
+  return translate(locale, "{n} ejemplares disponibles en {cities}.", {
     n: work.copies,
     cities,
   });
