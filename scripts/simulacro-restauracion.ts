@@ -47,7 +47,7 @@ type DrillReport = {
   rows: RestoreReport["rows"];
   rtoMs: number;
   checks: DrillCheck[];
-  version: unknown;
+  versionStatus: number | null;
   reportPath?: string;
 };
 
@@ -203,11 +203,18 @@ async function main(): Promise<void> {
     console.log(`   /api/health respondió en ${rtoMs} ms.`);
 
     const checks: DrillCheck[] = [];
-    const version = await (async () => {
-      const response = await fetch(`${baseUrl}/api/version`, { signal: AbortSignal.timeout(5_000) });
-      if (!response.ok) return null;
-      return response.json();
-    })();
+    // No se vuelca el cuerpo de /api/version (dato de red) en el informe: basta
+    // con el estado HTTP. Así el fichero solo contiene datos locales y
+    // controlados.
+    let versionStatus: number | null = null;
+    try {
+      const versionResponse = await fetch(`${baseUrl}/api/version`, {
+        signal: AbortSignal.timeout(5_000),
+      });
+      versionStatus = versionResponse.status;
+    } catch {
+      versionStatus = null;
+    }
     await check(checks, "health", `${baseUrl}/api/health`, async (response) => {
       const body = (await response.json()) as { status?: string };
       return body.status === "ok" ? null : "status distinto de ok";
@@ -247,7 +254,7 @@ async function main(): Promise<void> {
       rows: restore.rows,
       rtoMs,
       checks,
-      version,
+      versionStatus,
     };
 
     const reportDir = path.join(process.cwd(), ".data", "reports");

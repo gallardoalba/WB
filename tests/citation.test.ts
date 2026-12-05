@@ -33,6 +33,8 @@ test("genera BibTeX preservando la protección de llaves", () => {
   assert.match(bib, /^@book\{/);
   assert.match(bib, /title = \{Título \{raro\}\}/);
   assert.match(bib, /isbn = \{9783866742390\}/);
+  const withBackslash = formatCitation({ ...record, title: "Ruta \\ y &" }, "bibtex");
+  assert.ok(withBackslash.includes("Ruta \\textbackslash{} y \\&"));
 });
 
 test("genera CSL-JSON y declara el tipo book", () => {

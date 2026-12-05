@@ -81,13 +81,16 @@ function bibtexKey(record: CitationRecord): string {
 }
 
 function bibtexEscape(value: string): string {
-  // Las llaves de BibTeX protegen mayúsculas y estructura: no se tiran. Los
-  // caracteres que BibTeX interpreta como sintaxis sí se escapan.
+  // Las llaves de BibTeX protegen mayúsculas y estructura: no se tiran. Se
+  // recorren los caracteres especiales en una sola pasada para no depender de
+  // sustituciones encadenadas que CodeQL no puede demostrar seguras.
   return value
-    .replace(/\\/g, "\\textbackslash{}")
-    .replace(/([&%$#_])/g, "\\$1")
-    .replace(/~/g, "\\textasciitilde{}")
-    .replace(/\^/g, "\\textasciicircum{}")
+    .replace(/[\\&%$#_~^]/g, (char) => {
+      if (char === "\\") return "\\textbackslash{}";
+      if (char === "~") return "\\textasciitilde{}";
+      if (char === "^") return "\\textasciicircum{}";
+      return `\\${char}`;
+    })
     .replace(/\s+/g, " ")
     .trim();
 }
