@@ -7,14 +7,20 @@ import { SiteShell } from "@/components/site-shell";
 import { getSessionUser } from "@/lib/auth";
 import { translate } from "@/lib/i18n";
 import { getForcedLocale, getLocale } from "@/lib/i18n-server";
+import { identifierLabel } from "@/lib/identifiers";
 import { DEFAULT_LOCALE, authPath, localePath } from "@/lib/locale";
 import { ogCardUrl } from "@/lib/og-cache";
 import { alternatesFor } from "@/lib/seo";
 import { socialMetadata } from "@/lib/social";
-import { getPublicWork } from "@/lib/repo";
+import { getPublicWork, listBookContributors, listBookIdentifiers } from "@/lib/repo";
 import { siteUrl } from "@/lib/site";
 import { toneForId } from "@/lib/text";
-import { availabilitySummary, workSummary, workTitle } from "@/lib/work-summary";
+import {
+  availabilitySummary,
+  circulationTitle,
+  workSummary,
+  workTitle,
+} from "@/lib/work-summary";
 
 export const instant = false;
 
@@ -58,9 +64,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ...socialMetadata({
       locale: socialLocale,
       path: `/werk/${work.id}`,
-      title: workTitle(work, socialLocale),
-      // La vista previa no repite título ni autoría: ya están en el título de
-      // la tarjeta y en el propio aviso. Aquí solo va la disponibilidad.
+      title: circulationTitle(work, socialLocale),
+      // La vista previa no repite título ni autoría: el título social ya dice
+      // que el libro está en circulación y aquí solo va la disponibilidad.
       description: availabilitySummary(work, socialLocale),
       // La tarjeta de la obra y no la portada suelta: la portada es vertical
       // (231×400 la de este ejemplar) y la vista previa se dibuja apaisada, así
@@ -93,6 +99,13 @@ export default async function Page({ params }: PageProps) {
   const workPath = localePath(locale, `/werk/${work.id}`);
   const requestPath = localePath(locale, `/obra/${work.id}`);
   const summary = workSummary(work, locale);
+  const identifiers = listBookIdentifiers(work.id);
+  const contributors = listBookContributors(work.id);
+  const authors = contributors.filter((contributor) => contributor.role === "author");
+  const isbn = identifiers.find((identifier) => identifier.scheme === "isbn")?.value ?? work.isbn;
+  const sameAs = identifiers
+    .map((identifier) => identifier.url)
+    .filter((url): url is string => Boolean(url));
 
   return (
     <SiteShell user={viewer} section="obra" title={work.title} rail={Boolean(viewer)}>
@@ -118,14 +131,19 @@ export default async function Page({ params }: PageProps) {
               <strong>
                 {work.copies === 1 ? t("1 ejemplar") : t("{n} ejemplares", { n: work.copies })}
               </strong>
-              <span aria-hidden="true">·</span>
-              {/* Con más de un ejemplar interesa saber cuántos hay en cada
-                  ciudad; con uno solo, el número sería ruido. */}
-              <span>
-                {work.cities
-                  .map((city) => (work.copies > 1 ? `${city.city} (${city.copies})` : city.city))
-                  .join(" · ")}
-              </span>
+              {work.cities.length > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  {/* Con más de un ejemplar interesa saber cuántos hay en cada
+                      ciudad; con uno solo, el número sería ruido. Si todas las
+                      ciudades están ocultas no se pinta un separador vacío. */}
+                  <span>
+                    {work.cities
+                      .map((city) => (work.copies > 1 ? `${city.city} (${city.copies})` : city.city))
+                      .join(" · ")}
+                  </span>
+                </>
+              )}
             </p>
           ) : (
             <p className="public-work-availability is-empty">
@@ -164,6 +182,25 @@ export default async function Page({ params }: PageProps) {
             >
               {t("Ver en el catálogo")}
             </Link>
+
+            <div className="public-work-citation">
+              <span>{t("Cómo citar")}:</span>
+              <a className="secondary-button" href={`/api/werk/${work.id}/citation?format=ris`}>
+                RIS
+              </a>
+              <a className="secondary-button" href={`/api/werk/${work.id}/citation?format=bibtex`}>
+                BibTeX
+              </a>
+              <a className="secondary-button" href={`/api/werk/${work.id}/citation?format=csl-json`}>
+                CSL-JSON
+              </a>
+              <Link
+                className="secondary-button"
+                href={localePath(locale, `/werk/${work.id}/melden`)}
+              >
+                {t("Informar de un error en la ficha")}
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -217,6 +254,24 @@ export default async function Page({ params }: PageProps) {
                 <dd>{work.pages}</dd>
               </div>
             )}
+            {identifiers.length > 0 && (
+              <div>
+                <dt>{t("Identificadores")}</dt>
+                <dd>
+                  {identifiers.map((identifier) => (
+                    <span key={identifier.id}>
+                      {identifier.url ? (
+                        <a href={identifier.url} target="_blank" rel="noreferrer">
+                          {identifierLabel(identifier.scheme)}
+                        </a>
+                      ) : (
+                        identifierLabel(identifier.scheme)
+                      )}{" "}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            )}
           </dl>
           {/* La sinopsis del catálogo (Open Library y DNB) ya no se publica:
               llega en el idioma de la edición, así que en una ficha alemana
@@ -243,10 +298,23 @@ export default async function Page({ params }: PageProps) {
             "@context": "https://schema.org",
             "@type": "Book",
             name: work.title,
-            author: { "@type": "Person", name: work.author },
             description: summary,
             url: `${base}${workPath}`,
-            ...(work.isbn ? { isbn: work.isbn } : {}),
+            ...(isbn ? { isbn } : {}),
+            author:
+              authors.length > 0
+                ? authors.map((author) => ({
+                    "@type": author.kind === "organisation" ? "Organization" : "Person",
+                    name: author.name,
+                    ...(author.wikidataId
+                      ? { sameAs: `https://www.wikidata.org/wiki/${author.wikidataId}` }
+                      : author.gndId
+                        ? { sameAs: `https://d-nb.info/gnd/${author.gndId}` }
+                        : {}),
+                  }))
+                : { "@type": "Person", name: work.author },
+            ...(sameAs.length > 0 ? { sameAs } : {}),
+            ...(work.pages ? { numberOfPages: work.pages } : {}),
             ...(language ? { inLanguage: language } : {}),
             ...(work.publisher
               ? { publisher: { "@type": "Organization", name: work.publisher } }

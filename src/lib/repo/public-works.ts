@@ -162,7 +162,12 @@ type CatalogIndex = { works: PublicWork[]; byBook: Map<string, PublicWork> };
 
 /** Un minuto: la ficha, el feed y la tarjeta social comparten el mismo trabajo. */
 const CATALOG_CACHE_MS = 60_000;
-let cachedIndex: { at: number; index: CatalogIndex } | null = null;
+let cachedIndex: { at: number; revision: number; index: CatalogIndex } | null = null;
+
+/** SQLite cambia `data_version` cuando otra conexión escribe en la base. */
+function catalogRevision(): number {
+  return Number(getDb().pragma("data_version", { simple: true }));
+}
 
 /** Tira la copia en proceso. La llama `invalidatePublicData()` al mutar. */
 export function invalidatePublicWorksCache(): void {
@@ -189,18 +194,34 @@ const catalogIndex = cache((): CatalogIndex => {
   // la copia en proceso sigue fresca—, así que es lo correcto aquí: además no
   // salta si alguien ajusta la hora del servidor.
   const now = performance.now();
-  if (cachedIndex && now - cachedIndex.at < CATALOG_CACHE_MS) return cachedIndex.index;
+  const revision = catalogRevision();
+  if (
+    cachedIndex &&
+    cachedIndex.revision === revision &&
+    now - cachedIndex.at < CATALOG_CACHE_MS
+  ) {
+    return cachedIndex.index;
+  }
   const index = buildCatalogIndex();
-  cachedIndex = { at: now, index };
+  cachedIndex = { at: now, revision, index };
   return index;
 });
 
-/** Obras con al menos un ejemplar disponible, de más ofertadas a menos. */
-export function listPublicWorks(options: { limit?: number; offset?: number } = {}): PublicWork[] {
+/** Página de obras con al menos un ejemplar disponible, de más a menos. */
+export function listPublicWorksPage(
+  options: { limit?: number; offset?: number } = {},
+): { total: number; works: PublicWork[] } {
+  // `total` y la página salen de la misma instantánea del índice: si el
+  // catálogo cambia entre dos peticiones, no se mezclan dos recuentos.
   const { works } = catalogIndex();
   const offset = Math.max(0, options.offset ?? 0);
   const limit = options.limit === undefined ? works.length : Math.max(0, options.limit);
-  return works.slice(offset, offset + limit);
+  return { total: works.length, works: works.slice(offset, offset + limit) };
+}
+
+/** Obras con al menos un ejemplar disponible, de más ofertadas a menos. */
+export function listPublicWorks(options: { limit?: number; offset?: number } = {}): PublicWork[] {
+  return listPublicWorksPage(options).works;
 }
 
 /** Cuántas obras se pueden enseñar en público (para paginar y para el sitemap). */

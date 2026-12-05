@@ -39,6 +39,7 @@ export const TITLES_EN: Record<string, string> = {
   "Nuevo mensaje en tu intercambio": "New message in your swap",
   "Nuevo mensaje directo": "New direct message",
   "Nueva valoración": "New rating",
+  "Tu informe de metadatos se ha revisado": "Your metadata report has been reviewed",
   "Un libro que buscas ya está disponible": "A book you are looking for is now available",
   "Nueva clave de cifrado en tu cuenta": "New encryption key in your account",
   "Cambio de clave de cifrado": "Encryption key changed",

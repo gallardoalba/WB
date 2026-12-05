@@ -1,7 +1,7 @@
 # Mapa de arquitectura de Wanderbibliothek
 
 > Generado por `npm run docs:map`. No editar a mano.
-> Esquema actual: v79.
+> Esquema actual: v84.
 
 ## Rutas API
 
@@ -29,9 +29,15 @@
 | `/api/account/totp/setup` | POST | JSON | `src/app/api/account/totp/setup/route.ts` |
 | `/api/account/verify-email` | POST | JSON | `src/app/api/account/verify-email/route.ts` |
 | `/api/admin/appeals/:id` | POST | JSON | `src/app/api/admin/appeals/[id]/route.ts` |
+| `/api/admin/contributors` | GET, POST | JSON | `src/app/api/admin/contributors/route.ts` |
+| `/api/admin/identifiers` | GET, POST | JSON | `src/app/api/admin/identifiers/route.ts` |
+| `/api/admin/identifiers/:id` | DELETE | JSON | `src/app/api/admin/identifiers/[id]/route.ts` |
+| `/api/admin/metadata-reports` | GET | JSON | `src/app/api/admin/metadata-reports/route.ts` |
+| `/api/admin/metadata-reports/:id` | PATCH | JSON | `src/app/api/admin/metadata-reports/[id]/route.ts` |
 | `/api/admin/moderation` | POST | JSON | `src/app/api/admin/moderation/route.ts` |
 | `/api/admin/reports` | GET | JSON | `src/app/api/admin/reports/route.ts` |
 | `/api/admin/reports/:id` | POST | JSON | `src/app/api/admin/reports/[id]/route.ts` |
+| `/api/admin/suggestions` | GET | JSON | `src/app/api/admin/suggestions/route.ts` |
 | `/api/alerts/availability` | GET, POST | JSON | `src/app/api/alerts/availability/route.ts` |
 | `/api/auth/challenge` | GET | JSON | `src/app/api/auth/challenge/route.ts` |
 | `/api/auth/forgot` | POST | JSON | `src/app/api/auth/forgot/route.ts` |
@@ -46,6 +52,8 @@
 | `/api/books/:bookId/comments` | GET, POST | JSON | `src/app/api/books/[bookId]/comments/route.ts` |
 | `/api/books/:bookId/reading-state` | GET, POST | JSON | `src/app/api/books/[bookId]/reading-state/route.ts` |
 | `/api/books/:bookId/want` | GET, POST | JSON | `src/app/api/books/[bookId]/want/route.ts` |
+| `/api/catalog/facets` | GET | JSON | `src/app/api/catalog/facets/route.ts` |
+| `/api/catalog/suggestions` | GET | JSON | `src/app/api/catalog/suggestions/route.ts` |
 | `/api/cities` | GET | JSON | `src/app/api/cities/route.ts` |
 | `/api/comments/:commentId` | DELETE | JSON | `src/app/api/comments/[commentId]/route.ts` |
 | `/api/comments/:commentId/body` | GET | JSON | `src/app/api/comments/[commentId]/body/route.ts` |
@@ -63,13 +71,21 @@
 | `/api/lists` | GET, POST | JSON | `src/app/api/lists/route.ts` |
 | `/api/lists/:listId` | DELETE, GET, PATCH | JSON | `src/app/api/lists/[listId]/route.ts` |
 | `/api/lists/:listId/items` | DELETE, POST | JSON | `src/app/api/lists/[listId]/items/route.ts` |
+| `/api/metadata-reports` | POST | JSON | `src/app/api/metadata-reports/route.ts` |
 | `/api/metrics` | GET | JSON | `src/app/api/metrics/route.ts` |
+| `/api/newsletter/confirm` | POST | JSON | `src/app/api/newsletter/confirm/route.ts` |
+| `/api/newsletter/subscribe` | POST | JSON | `src/app/api/newsletter/subscribe/route.ts` |
+| `/api/newsletter/unsubscribe` | POST | JSON | `src/app/api/newsletter/unsubscribe/route.ts` |
 | `/api/notifications` | GET | JSON | `src/app/api/notifications/route.ts` |
 | `/api/notifications/:notificationId` | DELETE, PATCH | JSON | `src/app/api/notifications/[notificationId]/route.ts` |
 | `/api/notifications/:notificationId/go` | GET | JSON | `src/app/api/notifications/[notificationId]/go/route.ts` |
 | `/api/notifications/read` | POST | JSON | `src/app/api/notifications/read/route.ts` |
 | `/api/og/:locale` | ? | OG | `src/app/api/og/[locale]/route.tsx` |
 | `/api/og/werk/:id` | ? | OG | `src/app/api/og/werk/[id]/route.tsx` |
+| `/api/public/export` | GET | JSON | `src/app/api/public/export/route.ts` |
+| `/api/public/openapi.json` | GET | JSON | `src/app/api/public/openapi.json/route.ts` |
+| `/api/public/works` | GET | JSON | `src/app/api/public/works/route.ts` |
+| `/api/public/works/:id` | GET | JSON | `src/app/api/public/works/[id]/route.ts` |
 | `/api/push` | DELETE, GET, POST | JSON | `src/app/api/push/route.ts` |
 | `/api/reports` | POST | JSON | `src/app/api/reports/route.ts` |
 | `/api/requests` | GET, POST | JSON | `src/app/api/requests/route.ts` |
@@ -79,6 +95,8 @@
 | `/api/requests/:requestId/messages` | GET, POST | JSON | `src/app/api/requests/[requestId]/messages/route.ts` |
 | `/api/requests/:requestId/read` | POST | JSON | `src/app/api/requests/[requestId]/read/route.ts` |
 | `/api/requests/:requestId/review` | POST | JSON | `src/app/api/requests/[requestId]/review/route.ts` |
+| `/api/saved-searches` | GET, POST | JSON | `src/app/api/saved-searches/route.ts` |
+| `/api/saved-searches/:id` | DELETE | JSON | `src/app/api/saved-searches/[id]/route.ts` |
 | `/api/shelf` | GET | JSON | `src/app/api/shelf/route.ts` |
 | `/api/transparency` | GET | JSON | `src/app/api/transparency/route.ts` |
 | `/api/transparency/export` | GET | JSON | `src/app/api/transparency/export/route.ts` |
@@ -89,10 +107,11 @@
 | `/api/users/:userId/devices/:deviceId/proof` | GET | JSON | `src/app/api/users/[userId]/devices/[deviceId]/proof/route.ts` |
 | `/api/users/:userId/follow` | POST | JSON | `src/app/api/users/[userId]/follow/route.ts` |
 | `/api/version` | GET | JSON | `src/app/api/version/route.ts` |
+| `/api/werk/:id/citation` | GET | JSON | `src/app/api/werk/[id]/citation/route.ts` |
 
 ## Tablas SQLite
 
-48 tablas de dominio en la instantánea del esquema.
+55 tablas de dominio en la instantánea del esquema.
 
 ```
 account_tokens
@@ -103,6 +122,8 @@ availability_alerts
 blocks
 book_comment_likes
 book_comments
+book_contributors
+book_identifiers
 book_wants
 books
 cities
@@ -114,6 +135,7 @@ dm_message_envelopes
 dm_messages
 dm_reads
 dm_threads
+entities
 events
 favorites
 follows
@@ -124,7 +146,9 @@ listing_tags
 listings
 message_envelopes
 messages
+metadata_reports
 metrics_samples
+newsletter_subscriptions
 notifications
 public_key_history
 push_subscriptions
@@ -136,6 +160,8 @@ request_archives
 request_reads
 requests
 reviews
+saved_searches
+search_misses
 sessions
 throttle
 totp_recovery_codes
@@ -157,11 +183,14 @@ src/lib/repo/catalog.ts
 src/lib/repo/comments.ts
 src/lib/repo/devices.ts
 src/lib/repo/direct.ts
+src/lib/repo/identifiers.ts
 src/lib/repo/journey.ts
 src/lib/repo/lists.ts
 src/lib/repo/maintenance.ts
+src/lib/repo/metadata-reports.ts
 src/lib/repo/moderation-report.ts
 src/lib/repo/moderation.ts
+src/lib/repo/newsletter.ts
 src/lib/repo/notifications.ts
 src/lib/repo/profile.ts
 src/lib/repo/provenance.ts
@@ -169,10 +198,12 @@ src/lib/repo/public-works.ts
 src/lib/repo/reading.ts
 src/lib/repo/requests.ts
 src/lib/repo/reviews.ts
+src/lib/repo/saved-searches.ts
 src/lib/repo/shared.ts
 src/lib/repo/snapshots.ts
 src/lib/repo/social.ts
 src/lib/repo/stats.ts
+src/lib/repo/suggestions.ts
 src/lib/repo/totp-recovery.ts
 src/lib/repo/totp.ts
 src/lib/repo/users.ts
@@ -182,7 +213,7 @@ src/lib/repo/works.ts
 
 ## Tests
 
-- Unitarios/integración: 145 ficheros en `tests/`.
+- Unitarios/integración: 159 ficheros en `tests/`.
 - Navegador: 14 ficheros en `e2e/`.
 
 ### Unitarios
@@ -198,7 +229,9 @@ tests/backup-hook.test.ts
 tests/backup-verify.test.ts
 tests/build-info.test.ts
 tests/captcha.test.ts
+tests/carga-publica.test.ts
 tests/catalog-search.test.ts
+tests/citation.test.ts
 tests/cities-germany.test.ts
 tests/city-lookup.test.ts
 tests/city-search.test.ts
@@ -226,10 +259,12 @@ tests/e2e-v2-safety.test.ts
 tests/e2e-v2.test.ts
 tests/env-check.test.ts
 tests/exchange-audit.test.ts
+tests/facets.test.ts
 tests/formatting.test.ts
 tests/governance.test.ts
 tests/health.test.ts
 tests/i18n.test.ts
+tests/identifiers.test.ts
 tests/impact.test.ts
 tests/isbn-lookup.test.ts
 tests/jobs.test.ts
@@ -243,9 +278,12 @@ tests/mail-templates.test.ts
 tests/mailer-failures.test.ts
 tests/message-encryption.test.ts
 tests/message-v2.test.ts
+tests/metadata-reports.test.ts
 tests/metrics-history.test.ts
 tests/metrics.test.ts
 tests/migrations-data.test.ts
+tests/migrations-v83.test.ts
+tests/newsletter.test.ts
 tests/nginx.test.ts
 tests/no-secrets.test.ts
 tests/observability.test.ts
@@ -260,6 +298,9 @@ tests/privacy.test.ts
 tests/prometheus.test.ts
 tests/provenance.test.ts
 tests/proxy.test.ts
+tests/public-api.test.ts
+tests/public-routes.test.ts
+tests/public-works-cache.test.ts
 tests/push.test.ts
 tests/repo-edges.test.ts
 tests/repo.test.ts
@@ -268,15 +309,19 @@ tests/request-flow.test.ts
 tests/restore-drill.test.ts
 tests/reviews-trust.test.ts
 tests/route.test.ts
+tests/saved-searches.test.ts
 tests/schema-snapshot.test.ts
 tests/schema.test.ts
+tests/search-suggestions.test.ts
 tests/secret-box-formats.test.ts
 tests/security.test.ts
 tests/sensitive-routes.test.ts
+tests/service-docs.test.ts
 tests/session-lifecycle.test.ts
 tests/sessions.test.ts
 tests/site-maintenance.test.ts
 tests/social.test.ts
+tests/suggestions.test.ts
 tests/text.test.ts
 tests/throttle-maintenance.test.ts
 tests/totp-recovery.test.ts

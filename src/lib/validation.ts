@@ -15,6 +15,7 @@ import {
   VIEWS,
 } from "./domain";
 import { findCity } from "./cities";
+import { IDENTIFIER_SCHEMES } from "./identifiers";
 import { isCommonPassword } from "./passwords";
 import { isValidIsbn, normalizeIsbn } from "./text";
 
@@ -396,6 +397,10 @@ export const catalogParamsSchema = z.object({
     .optional()
     .transform((value) => (value && (TAGS as readonly string[]).includes(value) ? value : ""))
     .default(""),
+  // Ciudad y estado del ejemplar: filtros de faceta que también viajan en la
+  // URL para que la vista sea compartible.
+  city: z.string().trim().max(80).optional(),
+  condition: z.string().trim().max(30).optional(),
   // Pestaña y ámbito del panel de comunidad: viajan en la URL para poder
   // compartir la vista que se está mirando.
   tab: z.enum(COMMUNITY_TABS, { error: "Esa pestaña no existe." }).optional().default("conversations"),
@@ -480,6 +485,63 @@ export const logoutSchema = z.object({
   // Un navegador sin Push devuelve `null`: no es un error, no hay nada que
   // dar de baja en el servidor.
   endpoint: z.string().url("El endpoint Push no es válido.").max(2_000).nullish(),
+});
+
+const savedSearchQuerySchema = catalogParamsSchema.omit({
+  page: true,
+  pageSize: true,
+  view: true,
+});
+
+export const savedSearchSchema = z.object({
+  name: trimmed(1, 80, "El nombre de la búsqueda"),
+  query: savedSearchQuerySchema,
+});
+
+export const metadataReportSchema = z.object({
+  bookId: z.string().trim().min(1).max(120),
+  reason: z.enum(["title", "author", "cover", "isbn", "other"], {
+    error: "Elige un motivo del listado.",
+  }),
+  details: z
+    .string()
+    .trim()
+    .max(1_000, "Los detalles no pueden superar 1000 caracteres.")
+    .optional()
+    .default(""),
+});
+
+export const adminIdentifierSchema = z.object({
+  bookId: z.string().trim().min(1).max(120),
+  scheme: z.enum(IDENTIFIER_SCHEMES, { error: "Ese esquema no es válido." }),
+  value: z.string().trim().min(1).max(300),
+  url: z.string().trim().url().max(2_000).optional(),
+  source: z.string().trim().max(120).optional(),
+});
+
+export const adminContributorSchema = z.object({
+  bookId: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(160),
+  kind: z.enum(["person", "organisation", "place", "work"]).default("person"),
+  role: z.string().trim().min(1).max(40).default("author"),
+  position: z.coerce.number().int().min(0).max(100).default(0),
+  wikidataId: z.string().trim().max(40).optional(),
+  gndId: z.string().trim().max(40).optional(),
+  orcid: z.string().trim().max(40).optional(),
+  isni: z.string().trim().max(40).optional(),
+});
+
+export const metadataReportResolveSchema = z.object({
+  status: z.enum(["resolved", "dismissed"], { error: "Elige un estado válido." }),
+});
+
+export const newsletterSubscribeSchema = z.object({
+  email: z.string().trim().email("La dirección de correo no es válida.").max(200),
+  consent: z.literal(true, { error: "Hace falta consentimiento explícito." }),
+});
+
+export const newsletterTokenSchema = z.object({
+  token: z.string().trim().min(20, "El enlace no es válido.").max(200),
 });
 
 export const accountExportSchema = z.object({

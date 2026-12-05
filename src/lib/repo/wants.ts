@@ -94,15 +94,24 @@ export function notifyBookWants(input: {
     "UPDATE book_wants SET last_notified_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id = ? AND book_id = ?",
   );
   for (const recipient of recipients) {
-    notify({
-      userId: recipient.id,
-      type: "want",
-      title: "Un libro que buscas ya está disponible",
-      body: `«${input.title}» se ha publicado en ${input.city}.`,
-      listingId: input.listingId,
-      bookId: input.bookId,
-      link: `/libro/${input.listingId}`,
-    });
+    try {
+      notify({
+        userId: recipient.id,
+        type: "want",
+        title: "Un libro que buscas ya está disponible",
+        body: `«${input.title}» se ha publicado en ${input.city}.`,
+        listingId: input.listingId,
+        bookId: input.bookId,
+        link: `/libro/${input.listingId}`,
+      });
+    } catch (error) {
+      // Otra vía (una búsqueda guardada o un reintento) pudo insertar el mismo
+      // aviso; el índice único lo impide y la publicación no debe fallar.
+      const code = (error as { code?: string }).code;
+      if (code !== "SQLITE_CONSTRAINT_UNIQUE" && code !== "SQLITE_CONSTRAINT") {
+        throw error;
+      }
+    }
     markNotified.run(recipient.id, input.bookId);
   }
 }
