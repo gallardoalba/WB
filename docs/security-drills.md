@@ -23,6 +23,9 @@ Registrar fecha, participantes, resultado y acciones.
 | `security.txt` | Comprobado en CI; revisar caducidad cada trimestre |
 | Dependencias y CVEs | Revisión automatizada; informe trimestral pendiente |
 | Simulación de incidente | Pendiente |
+| Rotación de secretos | Script disponible (`npm run rotate:secrets`); ejecución real pendiente |
+| Revocación de accesos administrativos | Pendiente de la próxima revisión |
+| Rollback de versión | Procedimiento documentado; ensayo pendiente |
 | Sustitución de servicio no crítico | Pendiente |
 
 ## Registro

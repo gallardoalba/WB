@@ -1,8 +1,8 @@
 # Plan de implementación: mejoras inspiradas en el *Handbuch IT in Bibliotheken*
 
-- **Estado:** propuesta para revisión
+- **Estado:** implementado en la rama `feature/plan-handbuch-it`; en revisión
 - **Ámbito:** repositorio principal de Wanderbibliothek
-- **Base:** evaluación del [Handbuch IT in Bibliotheken](https://it-in-bibliotheken.de/) (CC BY 3.0 DE)
+- **Base:** evaluación del [Handbuch IT in Bibliotheken](https://it-in-bibliotheken.de/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de))
 - **Principio rector:** adoptar prácticas de biblioteca que mejoren el catálogo y la comunidad sin convertir Wanderbibliothek en un BMS institucional.
 
 ---
@@ -27,6 +27,22 @@ Este plan se organiza en trece paquetes de trabajo pequeños y reversibles. Los 
 La segunda revisión del manual añade los paquetes 12 y 13 y refuerza el descubrimiento geográfico, la gobernanza del cambio, el mapa de datos, el registro legal y el kit para bibliotecas aliadas.
 
 La IA generativa se descarta explícitamente: solo se conservan sugerencias deterministas de duplicados y etiquetas. **No se adopta** BMS/ILS, MARC21/PICA, Z39.50/SRU, SIP2/NCIP/PAIA, Solr/Elasticsearch, repositorios digitales, METS/MODS ni IIIF.
+
+---
+
+## 1.1. Estado de implementación en esta rama
+
+| Área | Estado |
+| --- | --- |
+| Catálogo, identificadores, citas, facetas, alertas, API y newsletter web | Implementado y cubierto por pruebas automatizadas |
+| Administración de metadatos y reportes | Implementado; el tiempo de resolución se mide con el informe de calidad |
+| Accesibilidad | Comprobación automatizada con axe; revisión manual pendiente según `docs/accesibilidad-manual.md` |
+| Restauración | Simulacro local reproducible con `npm run simulacro:restauracion` y evidencia registrada |
+| Seguridad operativa | Runbooks y tabla de evidencias en `docs/security-drills.md`; simulacro de incidente y rotación real pendientes |
+| App Android, push y caché offline | Fuera de este repositorio; no se presenta como implementado hasta verificarlo en la app real |
+| Licencia del manual | CC BY 4.0, según el apartado 1.5 de la edición actual |
+
+La documentación distingue explícitamente entre código implementado, prueba automatizada y procedimiento operativo pendiente. No se considera “terminado” un paquete solo por tener una página o un runbook.
 
 ---
 
@@ -700,7 +716,7 @@ CREATE TABLE saved_searches (
 - **ADRs** en `docs/adr/` para decisiones de arquitectura y datos.
 - **Issues** con plantilla de problema, propuesta y criterios de aceptación.
 - **Release notes** con cambios, migraciones y rollback.
-- **Atribución:** citar el *Handbuch IT in Bibliotheken* (CC BY 3.0 DE) cuando se reutilicen ideas o textos.
+- **Atribución:** citar el *Handbuch IT in Bibliotheken* (CC BY 4.0) cuando se reutilicen ideas o textos.
 - **Revisión comunitaria:** publicar el roadmap y abrir periodos de comentarios antes de cambios grandes.
 
 ---
@@ -782,4 +798,4 @@ Cada paquete se considera terminado cuando:
 
 ## 11. Fuente
 
-Este plan se inspira en el [Handbuch IT in Bibliotheken](https://it-in-bibliotheken.de/), en especial los capítulos 2 (infraestructura), 3 (IT-Management), 4 (proyecto), 5 (análisis de requisitos), 6 (privacidad y seguridad), 7 (datos y metadatos), 9 (descubrimiento), 10 (digitalización), 12 (IA, descartada en su parte generativa), 13 (comunicación) y 14 (competencias). La segunda revisión se centró en los capítulos 2, 3, 4 y 14. El manual se publica bajo CC BY 3.0 DE.
+Este plan se inspira en el [Handbuch IT in Bibliotheken](https://it-in-bibliotheken.de/), en especial los capítulos 2 (infraestructura), 3 (IT-Management), 4 (proyecto), 5 (análisis de requisitos), 6 (privacidad y seguridad), 7 (datos y metadatos), 9 (descubrimiento), 10 (digitalización), 12 (IA, descartada en su parte generativa), 13 (comunicación) y 14 (competencias). La segunda revisión se centró en los capítulos 2, 3, 4 y 14. El manual se publica bajo CC BY 4.0.

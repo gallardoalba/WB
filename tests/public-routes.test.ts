@@ -69,6 +69,18 @@ test("las rutas públicas de catálogo responden sin sesión", async () => {
   assert.ok(document.components?.schemas?.PublicWorkSummary);
   assert.ok(document.components?.schemas?.PaginatedWorks);
   assert.ok(document.paths?.["/api/public/export"]);
+  // Cada $ref tiene que resolver a un componente real y cada operación debe
+  // declarar al menos una respuesta con contenido.
+  const refs = [...JSON.stringify(document).matchAll(/"\$ref":"#\/components\/schemas\/([^"]+)"/g)].map(
+    (match) => match[1]!,
+  );
+  for (const ref of refs) assert.ok(document.components?.schemas?.[ref], `$ref roto: ${ref}`);
+  for (const pathItem of Object.values(document.paths ?? {}) as Record<string, unknown>[]) {
+    for (const operation of Object.values(pathItem) as { responses?: Record<string, unknown> }[]) {
+      if (!operation || typeof operation !== "object" || !operation.responses) continue;
+      assert.ok(operation.responses["200"], "una operación no declara respuesta 200");
+    }
+  }
 
   const cite = await citation.GET(
     new Request("http://localhost/api/werk/bok_pr/citation?format=ris"),

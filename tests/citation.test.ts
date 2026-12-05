@@ -53,3 +53,48 @@ test("el tipo MIME y la extensión dependen del formato", () => {
   assert.equal(citationExtension("bibtex"), "bib");
   assert.equal(citationExtension("csl-json"), "json");
 });
+
+test("admite autoría múltiple, institucional y datos incompletos", () => {
+  const multiple = citationRecord({
+    title: "Título con & y {llaves}",
+    author: "Equipo de la Biblioteca",
+    authors: ["Ana Pérez", "Biblioteca Nacional de Alemania"],
+    url: "https://wanderbibliothek.org/werk/bok_2",
+  });
+  const ris = formatCitation(multiple, "ris");
+  assert.match(ris, /^AU {2}- Ana Pérez$/m);
+  assert.match(ris, /^AU {2}- Biblioteca Nacional de Alemania$/m);
+  assert.doesNotMatch(ris, /^PB {2}-/m);
+  assert.doesNotMatch(ris, /^PY {2}-/m);
+
+  const bib = formatCitation(multiple, "bibtex");
+  assert.match(bib, /author = \{Ana Pérez and Biblioteca Nacional de Alemania\}/);
+  assert.match(bib, /title = \{Título con & y llaves\}/);
+  assert.doesNotMatch(bib, /publisher =/);
+
+  const csl = JSON.parse(formatCitation(multiple, "csl-json")) as {
+    author: { literal: string }[];
+    issued?: unknown;
+  };
+  assert.deepEqual(
+    csl.author.map((author) => author.literal),
+    ["Ana Pérez", "Biblioteca Nacional de Alemania"],
+  );
+  assert.equal(csl.issued, undefined);
+});
+
+test("las fechas CSL incompletas se conservan como texto", () => {
+  const raro = citationRecord({
+    title: "Sin fecha clara",
+    author: "Autora",
+    year: "s. f.",
+    url: "https://wanderbibliothek.org/werk/bok_3",
+    accessed: "2026-12-05",
+  });
+  const csl = JSON.parse(formatCitation(raro, "csl-json")) as {
+    issued: { literal?: string };
+    accessed: { "date-parts": number[][] };
+  };
+  assert.equal(csl.issued.literal, "s. f.");
+  assert.deepEqual(csl.accessed["date-parts"], [[2026, 12, 5]]);
+});

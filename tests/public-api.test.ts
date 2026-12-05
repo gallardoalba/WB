@@ -76,3 +76,29 @@ test("la exportación se pagina y se puede limitar", () => {
   assert.equal(page.works.length, 1);
   assert.equal(api.publicWorksExport({ limit: Number.NaN }).limit, 1_000);
 });
+
+test("ocultar la ciudad se refleja al invalidar el índice público", async () => {
+  const publicWorks = await import("../src/lib/repo/public-works.ts");
+  const db = dbModule.getDb();
+  const before = api.publicWorkSummary("bok_p");
+  assert.equal(before?.cities[0]?.city, "Freiburg");
+
+  db.prepare("UPDATE users SET city_precision = 'hidden' WHERE id = 'usr_p'").run();
+  publicWorks.invalidatePublicWorksCache();
+  const hidden = api.publicWorkSummary("bok_p");
+  assert.equal(hidden?.copies, 1);
+  assert.deepEqual(hidden?.cities, []);
+
+  db.prepare("UPDATE users SET city_precision = 'exact' WHERE id = 'usr_p'").run();
+  publicWorks.invalidatePublicWorksCache();
+});
+
+test("la paginación extrema se acota y no desborda", () => {
+  const works = api.publicWorksPage({ limit: 99_999, offset: 99_999 });
+  assert.equal(works.limit, 100);
+  assert.equal(works.works.length, 0);
+  const exported = api.publicWorksExport({ limit: 99_999, offset: 99_999 });
+  assert.equal(exported.limit, 5_000);
+  assert.equal(exported.works.length, 0);
+  assert.equal(exported.total, 1);
+});

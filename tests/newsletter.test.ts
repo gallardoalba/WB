@@ -53,3 +53,23 @@ test("un token de confirmación solo se canjea una vez", () => {
   assert.equal(repo.confirmNewsletter(confirmation), false);
   assert.equal(repo.newsletterStats().confirmed, 1);
 });
+
+test("un token caducado no confirma", () => {
+  assert.equal(repo.subscribeNewsletter("caducada@example.test"), "pending");
+  const confirmation = lastToken("/newsletter/confirmar");
+  const db = dbModule.getDb();
+  db.prepare(
+    "UPDATE newsletter_subscriptions SET token_expires_at = '2000-01-01T00:00:00.000Z' WHERE email = 'caducada@example.test'",
+  ).run();
+  assert.equal(repo.confirmNewsletter(confirmation), false);
+});
+
+test("el token de confirmación no se reutiliza después de la baja", () => {
+  assert.equal(repo.subscribeNewsletter("baja@example.test"), "pending");
+  const confirmation = lastToken("/newsletter/confirmar");
+  assert.equal(repo.confirmNewsletter(confirmation), true);
+  const unsubscribe = lastToken("/newsletter/baja");
+  assert.equal(repo.unsubscribeNewsletter(unsubscribe), true);
+  assert.equal(repo.confirmNewsletter(confirmation), false);
+  assert.equal(repo.unsubscribeNewsletter(unsubscribe), false);
+});

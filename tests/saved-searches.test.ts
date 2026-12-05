@@ -164,3 +164,30 @@ test("el mantenimiento acota cuántas búsquedas procesa por pasada", () => {
     .get(now) as { n: number };
   assert.equal(updated.n, 1);
 });
+
+test("una publicación que coincide con dos búsquedas del mismo usuario solo avisa una vez", () => {
+  const db = dbModule.getDb();
+  db.prepare("DELETE FROM saved_searches").run();
+  db.prepare("DELETE FROM notifications").run();
+  db.prepare("DELETE FROM listings").run();
+  const query = validation.catalogParamsSchema.parse({ category: "Ficción" });
+  repo.createSavedSearch("usr_s", { name: "Primera", query });
+  repo.createSavedSearch("usr_s", { name: "Segunda", query });
+
+  const createdAt = new Date(Date.now() + 180_000).toISOString();
+  db.prepare(
+    `INSERT INTO books (id, title, title_key, author, category, language, created_at)
+     VALUES ('bok_dupe', 'Duplicada', 'duplicada', 'Autora', 'Ficción', 'Alemán', ?)`,
+  ).run(createdAt);
+  db.prepare(
+    `INSERT INTO listings (id, book_id, owner_id, condition, city, status, search_key, created_at)
+     VALUES ('lst_dupe', 'bok_dupe', 'usr_s', 'Buen estado', 'Freiburg', 'available', 'duplicada', ?)`,
+  ).run(createdAt);
+
+  const result = repo.processSavedSearches(new Date(Date.now() + 190_000).toISOString());
+  assert.equal(result.notified, 1);
+  const count = db
+    .prepare("SELECT COUNT(*) AS n FROM notifications WHERE listing_id = 'lst_dupe'")
+    .get() as { n: number };
+  assert.equal(count.n, 1);
+});

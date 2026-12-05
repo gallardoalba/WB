@@ -8,6 +8,8 @@ export type DuplicateCandidate = {
   author: string;
   isbn: string | null;
   score: number;
+  confidence: "alta" | "media" | "baja";
+  sameWork: boolean;
   reasons: string[];
 };
 
@@ -21,30 +23,32 @@ export type DuplicateCandidate = {
 export function duplicateCandidates(bookId: string, limit = 10): DuplicateCandidate[] {
   const db = getDb();
   const book = db
-    .prepare("SELECT id, title, author, title_key FROM books WHERE id = ?")
+    .prepare("SELECT id, title, author, isbn, title_key, work_id FROM books WHERE id = ?")
     .get(bookId) as
-    | { id: string; title: string; author: string; title_key: string }
+    | { id: string; title: string; author: string; isbn: string | null; title_key: string; work_id: string | null }
     | undefined;
   if (!book) return [];
 
   const authorKey = normalizeText(book.author);
   const rows = db
     .prepare(
-      `SELECT id, title, author, isbn, title_key
+      `SELECT id, title, author, isbn, title_key, work_id
          FROM books
         WHERE id <> ?
           AND (
             title_key = ?
             OR lower(trim(author)) = lower(trim(?))
+            OR (isbn IS NOT NULL AND isbn = ?)
           )
         LIMIT 50`,
     )
-    .all(book.id, book.title_key, book.author) as {
+    .all(book.id, book.title_key, book.author, book.isbn ?? "") as {
     id: string;
     title: string;
     author: string;
     isbn: string | null;
     title_key: string;
+    work_id: string | null;
   }[];
 
   return rows
@@ -55,9 +59,14 @@ export function duplicateCandidates(bookId: string, limit = 10): DuplicateCandid
         reasons.push("mismo título normalizado");
         score += 50;
       }
-      if (normalizeText(row.author) === authorKey) {
+      const rowAuthor = normalizeText(row.author);
+      if (rowAuthor === authorKey) {
         reasons.push("misma autoría normalizada");
         score += 30;
+      }
+      if (row.isbn && book.isbn && row.isbn === book.isbn) {
+        reasons.push("mismo ISBN");
+        score += 40;
       }
       const titleTokens = new Set(book.title_key.split(" ").filter(Boolean));
       const otherTokens = new Set(row.title_key.split(" ").filter(Boolean));
@@ -66,7 +75,27 @@ export function duplicateCandidates(bookId: string, limit = 10): DuplicateCandid
         score += Math.min(20, shared * 4);
         reasons.push(`${shared} palabra(s) de título en común`);
       }
-      return { ...row, score, reasons };
+      const titleUnion = new Set([...titleTokens, ...otherTokens]).size;
+      if (titleUnion > 0 && shared / titleUnion >= 0.6 && row.title_key !== book.title_key) {
+        score += 10;
+        reasons.push("título muy parecido");
+      }
+      const authorTokens = new Set(authorKey.split(" ").filter(Boolean));
+      const otherAuthorTokens = new Set(rowAuthor.split(" ").filter(Boolean));
+      const sharedAuthor = [...authorTokens].filter((token) => otherAuthorTokens.has(token)).length;
+      if (sharedAuthor > 0 && rowAuthor !== authorKey) {
+        score += Math.min(10, sharedAuthor * 4);
+        reasons.push(`${sharedAuthor} palabra(s) de autoría en común`);
+      }
+      const sameWork = Boolean(book.work_id && row.work_id === book.work_id);
+      if (sameWork) reasons.push("misma obra, edición distinta");
+      return {
+        ...row,
+        score,
+        confidence: (score >= 70 ? "alta" : score >= 45 ? "media" : "baja") as DuplicateCandidate["confidence"],
+        sameWork,
+        reasons,
+      };
     })
     .filter((candidate) => candidate.score >= 30)
     .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, "de"))

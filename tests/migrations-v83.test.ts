@@ -54,3 +54,28 @@ test("una base v79 sube a la versión actual y recupera las tablas nuevas", () =
   });
   db.close();
 });
+
+test("una base v82 recibe la columna del cursor sin perder sus búsquedas", () => {
+  const db = new Database(":memory:");
+  migrate(db);
+  db.prepare(
+    `INSERT INTO users (id, name, email, password_hash, created_at)
+     VALUES ('usr_m', 'M', 'm@example.test', 'x', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO saved_searches (id, user_id, name, query_json, last_run_at, created_at)
+     VALUES ('srch_m', 'usr_m', 'Mía', '{}', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  db.exec("ALTER TABLE saved_searches DROP COLUMN last_run_listing_id");
+  db.pragma("user_version = 82");
+
+  migrate(db);
+
+  assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION);
+  const row = db
+    .prepare("SELECT name, last_run_listing_id FROM saved_searches WHERE id = 'srch_m'")
+    .get() as { name: string; last_run_listing_id: string | null };
+  assert.equal(row.name, "Mía");
+  assert.equal(row.last_run_listing_id, null);
+  db.close();
+});

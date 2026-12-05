@@ -14,6 +14,8 @@ index book_contributors_book :: CREATE INDEX book_contributors_book ON book_cont
 index book_identifiers_book :: CREATE INDEX book_identifiers_book ON book_identifiers(book_id)
 index book_wants_book :: CREATE INDEX book_wants_book ON book_wants(book_id, user_id)
 index book_wants_user :: CREATE INDEX book_wants_user ON book_wants(user_id, created_at DESC)
+index books_category :: CREATE INDEX books_category ON books(category)
+index books_language :: CREATE INDEX books_language ON books(language)
 index books_title_key :: CREATE INDEX books_title_key ON books(title_key)
 index books_work_id :: CREATE INDEX books_work_id ON books(work_id)
 index books_work_key :: CREATE INDEX books_work_key ON books(work_key)
@@ -35,6 +37,7 @@ index key_snapshots_created :: CREATE INDEX key_snapshots_created ON key_snapsho
 index listing_tags_tag :: CREATE INDEX listing_tags_tag ON listing_tags(tag, listing_id)
 index listings_book :: CREATE INDEX listings_book ON listings(book_id, status)
 index listings_city_status :: CREATE INDEX listings_city_status ON listings(city, status)
+index listings_condition_status :: CREATE INDEX listings_condition_status ON listings(condition, status)
 index listings_from_request :: CREATE UNIQUE INDEX listings_from_request ON listings(from_request_id) WHERE from_request_id IS NOT NULL
 index listings_owner :: CREATE INDEX listings_owner ON listings(owner_id, status)
 index listings_search :: CREATE INDEX listings_search ON listings(search_key)

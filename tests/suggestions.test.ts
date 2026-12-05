@@ -34,6 +34,8 @@ test("encuentra duplicados por título, autoría e ISBN", () => {
   assert.equal(candidates[0]!.id, "bok_a2");
   assert.ok(candidates[0]!.score >= 50);
   assert.ok(candidates[0]!.reasons.some((reason) => reason.startsWith("mismo título")));
+  assert.equal(candidates[0]!.confidence, "media");
+  assert.equal(candidates[0]!.sameWork, false);
 });
 
 test("no propone obras que no se parecen", () => {
@@ -45,4 +47,21 @@ test("sugiere etiquetas del género y de obras parecidas", () => {
   const tags = repo.suggestTags("bok_a1");
   assert.equal(tags[0], "Clásicos");
   assert.ok(tags.length <= 3);
+});
+
+test("distingue una edición de la misma obra y explica la confianza", () => {
+  const db = dbModule.getDb();
+  db.prepare(
+    `INSERT INTO works (id, key, title, author, created_at)
+     VALUES ('wrk_x', 'wrk_x', 'Obra compartida', 'Autora', '2026-01-04T00:00:00.000Z')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO books (id, title, title_key, author, work_id, category, created_at)
+     VALUES ('bok_w1', 'Obra compartida', 'obra compartida', 'Autora', 'wrk_x', 'Ficción', '2026-01-04T00:00:00.000Z'),
+            ('bok_w2', 'Obra compartida', 'obra compartida', 'Autora', 'wrk_x', 'Ficción', '2026-01-05T00:00:00.000Z')`,
+  ).run();
+  const [candidate] = repo.duplicateCandidates("bok_w1");
+  assert.equal(candidate?.sameWork, true);
+  assert.ok(candidate?.reasons.includes("misma obra, edición distinta"));
+  assert.equal(candidate?.confidence, "alta");
 });

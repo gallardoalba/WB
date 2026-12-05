@@ -63,3 +63,19 @@ test("al filtrar por categoría, la faceta de categoría conserva todas las opci
   );
   assert.deepEqual(result.language.map((item) => item.value), ["Alemán"]);
 });
+
+test("combina categoría, idioma, etiqueta, ciudad y estado sin perder dimensiones", () => {
+  const params = validation.catalogParamsSchema.parse({
+    category: "Ficción",
+    language: "Alemán",
+    tag: "Clásicos",
+    city: "Freiburg",
+    condition: "Buen estado",
+  });
+  const result = facets.catalogFacets("usr_f", params);
+  assert.deepEqual(result.category.map((item) => item.value), ["Ficción"]);
+  assert.deepEqual(result.language.map((item) => item.value), ["Alemán"]);
+  assert.deepEqual(result.tag.map((item) => item.value), ["Clásicos"]);
+  assert.deepEqual(result.city.map((item) => item.value), ["Freiburg"]);
+  assert.deepEqual(result.condition.map((item) => item.value), ["Buen estado"]);
+});

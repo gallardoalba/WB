@@ -87,7 +87,7 @@ function bibtexEscape(value: string): string {
 export function toBibtex(record: CitationRecord): string {
   const fields: [string, string][] = [
     ["title", `{${bibtexEscape(record.title)}}`],
-    ["author", record.authors.map(bibtexEscape).join(" and ")],
+    ["author", `{${record.authors.map(bibtexEscape).join(" and ")}}`],
   ];
   if (record.publisher) fields.push(["publisher", `{${bibtexEscape(record.publisher)}}`]);
   if (record.year) fields.push(["year", `{${bibtexEscape(record.year)}}`]);
@@ -98,10 +98,20 @@ export function toBibtex(record: CitationRecord): string {
   return `@book{${bibtexKey(record)},\n${body}\n}\n`;
 }
 
+/**
+ * Fecha CSL: `date-parts` solo si es una fecha ISO reconocible; si no, se
+ * conserva el texto original en `literal` (por ejemplo «s. f.» o «2012?»).
+ */
+function cslDate(value: string): { "date-parts": number[][] } | { literal: string } {
+  const match = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(value);
+  if (!match) return { literal: value };
+  return {
+    "date-parts": [[Number(match[1]), ...(match[2] ? [Number(match[2])] : []), ...(match[3] ? [Number(match[3])] : [])]],
+  };
+}
+
 export function toCslJson(record: CitationRecord): string {
-  const issued = record.year
-    ? { "date-parts": [[Number(record.year.replace(/[^0-9]/g, "")) || record.year]] }
-    : undefined;
+  const issued = record.year ? cslDate(record.year) : undefined;
   return `${JSON.stringify(
     {
       type: "book",
@@ -112,7 +122,7 @@ export function toCslJson(record: CitationRecord): string {
       ...(record.isbn ? { ISBN: record.isbn } : {}),
       ...(record.language ? { language: record.language } : {}),
       URL: record.url,
-      ...(record.accessed ? { accessed: { "date-parts": [[record.accessed]] } } : {}),
+      ...(record.accessed ? { accessed: cslDate(record.accessed) } : {}),
     },
     null,
     2,

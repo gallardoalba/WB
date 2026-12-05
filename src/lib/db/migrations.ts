@@ -2624,6 +2624,12 @@ function migrateToV83(db: Db) {
   if (!columns.some((column) => column.name === "last_run_listing_id")) {
     db.exec("ALTER TABLE saved_searches ADD COLUMN last_run_listing_id TEXT");
   }
+  // Facetas y filtros: columnas de baja cardinalidad que se agrupan a menudo.
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS books_category ON books(category);
+    CREATE INDEX IF NOT EXISTS books_language ON books(language);
+    CREATE INDEX IF NOT EXISTS listings_condition_status ON listings(condition, status);
+  `);
   db.pragma("user_version = 83");
 }
 
