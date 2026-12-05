@@ -1,0 +1,56 @@
+import type { Locale } from "./locale";
+import { translate } from "./i18n";
+import type { PublicWork } from "./repo/public-works";
+
+type Summarizable = Pick<PublicWork, "title" | "author" | "copies" | "cities">;
+
+/**
+ * Resumen completo de la obra para la descripción y los datos estructurados.
+ *
+ * En castellano y en alemán el singular no se forma cambiando la terminación
+ * («1 ejemplares»), así que el único ejemplar tiene su propia frase.
+ */
+export function workSummary(work: Summarizable, locale: Locale): string {
+  const cities = work.cities.map((city) => city.city).join(", ");
+  if (work.copies === 0) {
+    return translate(locale, "«{title}» de {author}: ahora mismo no hay ejemplares disponibles.", {
+      title: work.title,
+      author: work.author,
+    });
+  }
+  if (work.copies === 1) {
+    return translate(locale, "«{title}» de {author}: 1 ejemplar para intercambiar en {cities}.", {
+      title: work.title,
+      author: work.author,
+      cities,
+    });
+  }
+  return translate(locale, "«{title}» de {author}: {n} ejemplares para intercambiar en {cities}.", {
+    title: work.title,
+    author: work.author,
+    n: work.copies,
+    cities,
+  });
+}
+
+/**
+ * Texto de la tarjeta social: solo la disponibilidad.
+ *
+ * El título de la tarjeta ya lleva «obra — autoría» y el aviso de Mastodon
+ * repite esos datos. Volver a escribirlos aquí duplicaba media vista previa;
+ * esta descripción añade lo que el título no dice: cuántos ejemplares hay y
+ * dónde.
+ */
+export function availabilitySummary(work: Summarizable, locale: Locale): string {
+  const cities = work.cities.map((city) => city.city).join(", ");
+  if (work.copies === 0) {
+    return translate(locale, "Ahora mismo no hay ejemplares disponibles.");
+  }
+  if (work.copies === 1) {
+    return translate(locale, "1 ejemplar para intercambiar en {cities}.", { cities });
+  }
+  return translate(locale, "{n} ejemplares para intercambiar en {cities}.", {
+    n: work.copies,
+    cities,
+  });
+}

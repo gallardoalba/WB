@@ -1,6 +1,8 @@
 import { json } from "@/lib/api";
 import { ApiError } from "@/lib/errors";
 import { purgeMetricsSamples, recordMetricsSample } from "@/lib/metrics-history";
+import { currentOgCardFiles, ensureMissingOgCards } from "@/lib/og-card";
+import { pruneOgCards } from "@/lib/og-cache";
 import { bearerToken, safeEqual } from "@/lib/ops-auth";
 import { processOutbox, purgeOutbox } from "@/lib/outbox";
 import { runMaintenance } from "@/lib/repo";
@@ -66,6 +68,14 @@ export const POST = route<undefined, "none">(
     // inclusión, la transparencia del catálogo no cubre lo que más importa,
     // que es qué clave ve cada parte.
     const keys = await run("keys", () => ensureDailyKeySnapshot()?.id ?? null);
+    // Tarjetas sociales: se pintan por adelantado para que un enlace compartido
+    // no dependa de una petición del rastreador. El límite evita que una
+    // catálogo grande convierta una pasada del cron en un pico de CPU.
+    const ogCards = await run("ogCards", () => ensureMissingOgCards({ limit: 100 }));
+    const keepOgCards = currentOgCardFiles();
+    const purgedOgCards = await run("purgedOgCards", () =>
+      pruneOgCards(undefined, keepOgCards),
+    );
     return json({
       // `ok` sigue siendo el estado del endpoint: si algo falló se ve en
       // `failed` y en el valor `null` de esa tarea, sin devolver un 500 que
@@ -78,6 +88,8 @@ export const POST = route<undefined, "none">(
       purgedMetrics,
       transparency,
       keys,
+      ogCards,
+      purgedOgCards,
       ...maintenance,
     });
   },

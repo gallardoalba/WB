@@ -7,12 +7,14 @@ import { SiteShell } from "@/components/site-shell";
 import { getSessionUser } from "@/lib/auth";
 import { translate } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n-server";
-import { authPath, localePath, type Locale } from "@/lib/locale";
+import { authPath, localePath } from "@/lib/locale";
+import { ogCardUrl } from "@/lib/og-cache";
 import { alternatesFor } from "@/lib/seo";
 import { socialMetadata } from "@/lib/social";
-import { getPublicWork, type PublicWork } from "@/lib/repo";
+import { getPublicWork } from "@/lib/repo";
 import { siteUrl } from "@/lib/site";
 import { toneForId } from "@/lib/text";
+import { availabilitySummary, workSummary } from "@/lib/work-summary";
 
 export const instant = false;
 
@@ -24,40 +26,6 @@ const LANGUAGE_ISO: Record<string, string> = {
   Alemán: "de",
   Inglés: "en",
 };
-
-/**
- * Resumen de la obra para la descripción y los datos estructurados.
- *
- * En castellano y en alemán el singular no se forma cambiando la terminación
- * («1 ejemplares»), así que el único ejemplar tiene su propia frase. Lo usan
- * tanto el `metadata` como el JSON-LD: el buscador debe leer lo mismo que la
- * vista previa.
- */
-function workSummary(
-  work: Pick<PublicWork, "title" | "author" | "copies" | "cities">,
-  locale: Locale,
-): string {
-  const cities = work.cities.map((city) => city.city).join(", ");
-  if (work.copies === 0) {
-    return translate(locale, "«{title}» de {author}: ahora mismo no hay ejemplares disponibles.", {
-      title: work.title,
-      author: work.author,
-    });
-  }
-  if (work.copies === 1) {
-    return translate(locale, "«{title}» de {author}: 1 ejemplar para intercambiar en {cities}.", {
-      title: work.title,
-      author: work.author,
-      cities,
-    });
-  }
-  return translate(locale, "«{title}» de {author}: {n} ejemplares para intercambiar en {cities}.", {
-    title: work.title,
-    author: work.author,
-    n: work.copies,
-    cities,
-  });
-}
 
 /**
  * Ficha pública de una obra.
@@ -86,12 +54,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       locale,
       path: `/werk/${work.id}`,
       title: `${work.title} — ${work.author}`,
-      description,
+      // La vista previa no repite título ni autoría: ya están en el título de
+      // la tarjeta y en el propio aviso. Aquí solo va la disponibilidad.
+      description: availabilitySummary(work, locale),
       // La tarjeta de la obra y no la portada suelta: la portada es vertical
       // (231×400 la de este ejemplar) y la vista previa se dibuja apaisada, así
       // que se recortaba y perdía la marca al compartir el enlace en cualquier
-      // sitio. La ruta se cachea una hora, así que el coste es el primero.
-      image: `/api/og/werk/${work.id}`,
+      // sitio. La versión de la huella cambia la URL cuando cambia la ficha, de
+      // modo que las cachés externas no sigan mostrando la tarjeta anterior.
+      image: ogCardUrl(work),
       type: "book",
     }),
   };

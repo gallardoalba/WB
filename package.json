@@ -56,6 +56,7 @@
     "test:coverage": "node --enable-source-maps --import tsx --test --experimental-test-coverage --test-coverage-lines=92 --test-coverage-functions=88 --test-coverage-branches=80 \"tests/*.test.ts\"",
     "audit:dev": "node --import tsx scripts/audit-dev.ts",
     "db:works": "node --import tsx scripts/works-report.ts",
+    "og:generate": "node --import tsx scripts/og-cards.ts",
     "impact": "node --import tsx scripts/impact.ts",
     "validate": "node --import tsx scripts/validate.ts",
     "docs:map": "node --import tsx scripts/architecture-map.ts",

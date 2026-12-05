@@ -143,7 +143,9 @@ Production options that change behaviour but are not required to start:
 `TRANSPARENCY_SIGNING_KEY` (signed catalogue snapshots and v2 device
 activation; without it v2 answers 503), `E2E_V1_SUNSET` (date from which v1
 envelopes are rejected), `SSE_MAX_STREAMS` (global live-stream cap, default
-`500`) and `WANDERBIBLIOTHEK_BACKUP_OLD_KEYS` / `_KEY_ID` for key rotation.
+`500`), `WANDERBIBLIOTHEK_OG_CACHE` (directory for the pre-rendered social
+cards; defaults to `og` next to the database) and
+`WANDERBIBLIOTHEK_BACKUP_OLD_KEYS` / `_KEY_ID` for key rotation.
 See `deploy/env.example` for the full list.
 
 On startup, `[env]` also warns (without blocking) about errors that would only

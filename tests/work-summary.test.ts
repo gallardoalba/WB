@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { availabilitySummary, workSummary } from "../src/lib/work-summary.ts";
+
+const work = {
+  title: "Der Doppelgänger",
+  author: "Fjodor M. Dostojewski",
+  copies: 1,
+  cities: [{ city: "Lahr/Schwarzwald", copies: 1 }],
+};
+
+test("el resumen completo nombra la obra y la disponibilidad", () => {
+  assert.equal(
+    workSummary(work, "de"),
+    "„Der Doppelgänger“ von Fjodor M. Dostojewski: 1 Exemplar zum Tauschen in Lahr/Schwarzwald.",
+  );
+  assert.equal(
+    workSummary(
+      { ...work, copies: 2, cities: [{ city: "Lahr/Schwarzwald", copies: 2 }] },
+      "en",
+    ),
+    "“Der Doppelgänger” by Fjodor M. Dostojewski: 2 copies to exchange in Lahr/Schwarzwald.",
+  );
+  assert.equal(
+    workSummary({ ...work, copies: 0, cities: [] }, "es"),
+    "«Der Doppelgänger» de Fjodor M. Dostojewski: ahora mismo no hay ejemplares disponibles.",
+  );
+});
+
+test("la descripción social no repite título ni autoría", () => {
+  assert.equal(
+    availabilitySummary(work, "de"),
+    "1 Exemplar zum Tauschen in Lahr/Schwarzwald.",
+  );
+  assert.equal(
+    availabilitySummary({ ...work, copies: 2, cities: [{ city: "Freiburg", copies: 2 }] }, "en"),
+    "2 copies to exchange in Freiburg.",
+  );
+  assert.equal(
+    availabilitySummary({ ...work, copies: 0, cities: [] }, "es"),
+    "Ahora mismo no hay ejemplares disponibles.",
+  );
+});

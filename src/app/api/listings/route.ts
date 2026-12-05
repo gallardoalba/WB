@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import { invalidatePublicData } from "@/lib/revalidate";
 import { json, readJson } from "@/lib/api";
 import { cityName } from "@/lib/city-name";
+import { ensureOgCard } from "@/lib/og-card";
 import { catalogPage, countBookWants, createListing } from "@/lib/repo";
 import { assertSameOrigin, clientKey, guard, hasClientIp, hit, publicaSinTope } from "@/lib/throttle";
 import { catalogParamsSchema, listingSchema } from "@/lib/validation";
@@ -58,6 +60,11 @@ export const POST = route(
       input.city ? { ...input, city: await cityName(input.city) } : input,
     );
     invalidatePublicData();
+    // La tarjeta de la obra se deja pintada antes de que el aviso de Mastodon
+    // pueda compartir el enlace; el alta no espera al rasterizado.
+    after(() => {
+      void ensureOgCard(listing.bookId).catch(() => {});
+    });
     // La demanda se calcula después de publicar: si alguien buscaba la obra
     // en la misma ciudad, la persona que publica lo ve de inmediato.
     const demand = countBookWants(listing.bookId, user.city, user.id);

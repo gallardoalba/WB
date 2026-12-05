@@ -9,17 +9,28 @@
  * el token sigue siendo obligatorio.
  */
 import assert from "node:assert/strict";
-import { before, test } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
 
 process.env.WANDERBIBLIOTHEK_DB = ":memory:";
 process.env.MAINTENANCE_TOKEN = "token-de-prueba";
 
 let POST: (request: Request) => Promise<Response>;
+let ogDir: string;
 
 before(async () => {
+  // Las tarjetas sociales del mantenimiento no deben acabar en el repositorio.
+  ogDir = mkdtempSync(path.join(tmpdir(), "wb-cron-og-"));
+  process.env.WANDERBIBLIOTHEK_OG_CACHE = ogDir;
   // Se importa después de fijar el entorno: el módulo lee `MAINTENANCE_TOKEN`
   // en cada llamada, pero la base se abre al importar.
   ({ POST } = await import("../src/app/api/cron/maintenance/route.ts"));
+});
+
+after(() => {
+  rmSync(ogDir, { recursive: true, force: true });
 });
 
 const llamada = (token = "token-de-prueba") =>

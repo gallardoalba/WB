@@ -1,5 +1,6 @@
 import { revalidateTag } from "next/cache";
 
+import { invalidateOgCard } from "./og-cache";
 import { invalidatePublicWorksCache } from "./repo/public-works";
 
 /**
@@ -18,4 +19,15 @@ export function invalidatePublicData(): void {
   } catch {
     // Sin contexto de petición (scripts/tests): no hay caché que invalidar.
   }
+}
+
+/**
+ * Invalida los datos públicos y la tarjeta social de una obra.
+ *
+ * La tarjeta se borra de la caché en disco; quien muta la ficha puede además
+ * regenerarla en segundo plano para no esperar a la siguiente visita.
+ */
+export function invalidateBookData(bookId: string): void {
+  invalidateOgCard(bookId);
+  invalidatePublicData();
 }
