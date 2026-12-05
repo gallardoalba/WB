@@ -2,15 +2,15 @@
 
 **Books travel, ideas connect people.**
 
-Wanderbibliothek is a community project with no commercial purpose: a place to share the books that have shaped us and give them new readers. Nothing is sold, there is no advertising and no data is sold.
+Wanderbibliothek is a community project with no commercial purpose: a place to share the books that have shaped us and give them new readers. Nothing is sold, and no one is rewarded for taking part.
 
-**Live instance:** [wanderbibliothek.org](https://wanderbibliothek.org) — the interface is available in German, Spanish and English.
+**Live instance:** [wanderbibliothek.org](https://wanderbibliothek.org)
 
 ## Why it exists
 
 Some books stay with us because of what they mean and the mark they leave. Passing them on is a way of sharing what we learned from them and of treating the library as a commons rather than a private collection.
 
-Knowledge is not something each of us owns and keeps to ourselves, but a commons that grows through circulation. A book passed from hand to hand gives rise to new readings, conversations and disagreements. That is why this platform is about books that matter, not about stock.
+Knowledge is not property each of us keeps, but a commons that grows when it circulates: a book in circulation produces readings, conversations and also disagreement. That is why the platform is meant for titles that matter, not for stock.
 
 ## What you can do
 
@@ -24,7 +24,7 @@ Knowledge is not something each of us owns and keeps to ourselves, but a commons
 
 ## Principles
 
-**Reciprocity.** Nobody has to give something back. Anyone can request any book, and whoever has it is free to give it away or exchange it. Every contribution helps keep books in circulation; there is no currency, no balance and no points.
+**Reciprocity.** Nobody is obliged to give something back. Anyone can request any book, and whoever has it is free to give it away or exchange it. There is no currency, no balance and no points.
 
 **Non-profit and no market.** The project charges nothing and shows no advertising. It does not sell data. There is no premium tier and no paid placement: everything the platform offers is available to every account.
 
@@ -32,7 +32,7 @@ Knowledge is not something each of us owns and keeps to ourselves, but a commons
 
 **Transparency.** The source code is open, the documentation is public and every release is published as a signed image with an SBOM and SLSA provenance. Each instance publishes the commit and image digest it runs, and snapshots of the public catalogue (signed when the operator configures `TRANSPARENCY_SIGNING_KEY`), so what happens can be checked rather than taken on trust.
 
-**Privacy.** Signing up asks for a name, a city, an email address and a password, which is stored only as a hash; the biography is optional. There is no third-party analytics and no tracking pixels: notifications and activity data stay in the database and are purged (read notifications after 90 days; notifications and activity events after 180). You can export your data as JSON or delete the account permanently.
+**Privacy.** Signing up asks for a name, a city, an email address and a password, stored only as a hash; the biography is optional. Exchange chats and direct messages are end-to-end encrypted: keys are generated in the browser, the private key never leaves it, and the server keeps only ciphertext and delivery metadata, so neither the operator nor moderation can read their content. There is no third-party analytics or tracking pixels; read notifications are purged after 90 days and all notifications and activity data after 180. Export your data as JSON or delete the account permanently.
 
 **Autonomy.** No dependence on a corporate platform or a payment provider. Anyone can run their own instance.
 

@@ -45,6 +45,11 @@ after(() => {
 test("la huella cambia con el título, la autoría o la portada", () => {
   const fingerprint = ogCardFingerprint(base);
   assert.equal(ogCardFingerprint({ ...base }), fingerprint);
+  // Los huecos de más no cambian lo que se pinta, así que no deben cambiar la URL.
+  assert.equal(
+    ogCardFingerprint({ ...base, title: "  Der   Doppelgänger  ", author: " Fjodor M. Dostojewski " }),
+    fingerprint,
+  );
   assert.notEqual(ogCardFingerprint({ ...base, title: "Otro" }), fingerprint);
   assert.notEqual(ogCardFingerprint({ ...base, author: "Otra" }), fingerprint);
   assert.notEqual(ogCardFingerprint({ ...base, coverUrl: "/api/cover/book/bok_1?v=def" }), fingerprint);

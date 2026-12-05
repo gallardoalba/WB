@@ -4,8 +4,9 @@ import { test } from "node:test";
 import { availabilitySummary, workSummary, workTitle } from "../src/lib/work-summary.ts";
 
 const work = {
-  title: "Der Doppelgänger",
-  author: "Fjodor M. Dostojewski",
+  // Huecos de más: el texto que se enlaza y se pinta tiene que salir limpio.
+  title: "  Der   Doppelgänger  ",
+  author: " Fjodor   M. Dostojewski ",
   copies: 1,
   cities: [{ city: "Lahr/Schwarzwald", copies: 1 }],
 };
@@ -20,7 +21,7 @@ test("el resumen completo nombra la obra y la disponibilidad", () => {
       { ...work, copies: 2, cities: [{ city: "Lahr/Schwarzwald", copies: 2 }] },
       "en",
     ),
-    "“Der Doppelgänger” by Fjodor M. Dostojewski: 2 copies to exchange in Lahr/Schwarzwald.",
+    "“Der Doppelgänger” by Fjodor M. Dostojewski: 2 copies available in Lahr/Schwarzwald.",
   );
   assert.equal(
     workSummary({ ...work, copies: 0, cities: [] }, "es"),
@@ -35,7 +36,7 @@ test("la descripción social no repite título ni autoría", () => {
   );
   assert.equal(
     availabilitySummary({ ...work, copies: 2, cities: [{ city: "Freiburg", copies: 2 }] }, "en"),
-    "2 copies to exchange in Freiburg.",
+    "2 copies available in Freiburg.",
   );
   assert.equal(
     availabilitySummary({ ...work, copies: 0, cities: [] }, "es"),

@@ -20,7 +20,7 @@ import {
   type OgCardSubject,
 } from "./og-cache";
 import { getPublicWork, type PublicWork } from "./repo/public-works";
-import { normalizeCoverUrl } from "./text";
+import { cleanWhitespace, normalizeCoverUrl } from "./text";
 
 /* El mismo libro abierto del icono de la app, invertido: crema sobre el verde de
    la tarjeta, porque el verde del icono original se confunde con el fondo. */
@@ -149,8 +149,8 @@ async function cardCover(bookId: string): Promise<CardCover | null> {
 /** Pinta el PNG de la tarjeta a partir de los datos de la obra. */
 async function renderOgCard(subject: OgCardSubject): Promise<Buffer> {
   const cover = await cardCover(subject.id);
-  const title = clamp(subject.title, 90);
-  const author = clamp(subject.author, 64);
+  const title = clamp(cleanWhitespace(subject.title), 90);
+  const author = clamp(cleanWhitespace(subject.author), 64);
   // El ancho del texto se calcula en píxeles: con `flexGrow` a secas, Satori
   // deja crecer el bloque y un título largo se sale de la tarjeta.
   const textWidth = CARD_WIDTH - PADDING_X * 2 - GAP - (cover?.width ?? 0);

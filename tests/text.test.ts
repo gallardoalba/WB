@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  cleanWhitespace,
   formatDistance,
   initialsOf,
   isValidIsbn,
@@ -14,6 +15,11 @@ import { normalizeLocale } from "../src/lib/locale.ts";
 test("normalizeText elimina acentos, mayúsculas y signos", () => {
   assert.equal(normalizeText("  Martínez, Lucía  "), "martinez lucia");
   assert.equal(normalizeText("Ilíada"), "iliada");
+});
+
+test("cleanWhitespace colapsa huecos internos y recorta los extremos", () => {
+  assert.equal(cleanWhitespace("  Der   Doppelgänger:  ein  Poem  "), "Der Doppelgänger: ein Poem");
+  assert.equal(cleanWhitespace("Fjodor\tM.\nDostojewski"), "Fjodor M. Dostojewski");
 });
 
 test("matchesQuery ignora acentos en la consulta y en el texto", () => {

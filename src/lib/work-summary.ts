@@ -1,6 +1,7 @@
 import type { Locale } from "./locale";
 import { translate } from "./i18n";
 import type { PublicWork } from "./repo/public-works";
+import { cleanWhitespace } from "./text";
 
 type Summarizable = Pick<PublicWork, "title" | "author" | "copies" | "cities">;
 
@@ -10,8 +11,8 @@ type Summarizable = Pick<PublicWork, "title" | "author" | "copies" | "cities">;
  */
 export function workTitle(work: Pick<PublicWork, "title" | "author">, locale: Locale): string {
   return translate(locale, "{title}, de {author}", {
-    title: work.title,
-    author: work.author,
+    title: cleanWhitespace(work.title),
+    author: cleanWhitespace(work.author),
   });
 }
 
@@ -23,22 +24,24 @@ export function workTitle(work: Pick<PublicWork, "title" | "author">, locale: Lo
  */
 export function workSummary(work: Summarizable, locale: Locale): string {
   const cities = work.cities.map((city) => city.city).join(", ");
+  const title = cleanWhitespace(work.title);
+  const author = cleanWhitespace(work.author);
   if (work.copies === 0) {
     return translate(locale, "«{title}» de {author}: ahora mismo no hay ejemplares disponibles.", {
-      title: work.title,
-      author: work.author,
+      title,
+      author,
     });
   }
   if (work.copies === 1) {
     return translate(locale, "«{title}» de {author}: 1 ejemplar para intercambiar en {cities}.", {
-      title: work.title,
-      author: work.author,
+      title,
+      author,
       cities,
     });
   }
   return translate(locale, "«{title}» de {author}: {n} ejemplares para intercambiar en {cities}.", {
-    title: work.title,
-    author: work.author,
+    title,
+    author,
     n: work.copies,
     cities,
   });
