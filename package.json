@@ -65,7 +65,9 @@
     "prebuild": "node --import tsx scripts/olm-assets.ts",
     "olm:assets": "node --import tsx scripts/olm-assets.ts",
     "identifiers:import": "node --import tsx scripts/reconcile-identifiers.ts",
-    "calidad:catalogo": "node --import tsx scripts/calidad-catalogo.ts"
+    "calidad:catalogo": "node --import tsx scripts/calidad-catalogo.ts",
+    "carga:publica": "node --import tsx scripts/carga-publica.ts",
+    "simulacro:restauracion": "node --import tsx scripts/simulacro-restauracion.ts"
   },
   "engines": {
     "node": ">=24"

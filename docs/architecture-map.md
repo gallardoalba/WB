@@ -213,7 +213,7 @@ src/lib/repo/works.ts
 
 ## Tests
 
-- Unitarios/integración: 157 ficheros en `tests/`.
+- Unitarios/integración: 158 ficheros en `tests/`.
 - Navegador: 14 ficheros en `e2e/`.
 
 ### Unitarios
@@ -229,6 +229,7 @@ tests/backup-hook.test.ts
 tests/backup-verify.test.ts
 tests/build-info.test.ts
 tests/captcha.test.ts
+tests/carga-publica.test.ts
 tests/catalog-search.test.ts
 tests/citation.test.ts
 tests/cities-germany.test.ts

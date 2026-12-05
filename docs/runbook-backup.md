@@ -7,3 +7,4 @@
 5. Probar login, catálogo y una operación de solo lectura.
 6. Documentar duración, incidencias y versión.
 7. Repetir al menos cada 90 días y conservar el registro.
+8. Para el ensayo rápido en desarrollo o staging: `npm run build && npm run simulacro:restauracion -- --source <base-o-copia>`.

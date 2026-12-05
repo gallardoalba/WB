@@ -29,7 +29,7 @@ src/
     e2e.ts             end-to-end encryption (ECDH + HKDF + AES-GCM)
     e2e-v2*.ts         device identity, ratchet, key directory and safety numbers
     route.ts           route wrapper: session, body, quota, errors
-tests/                 1139 unit and integration tests (157 files)
+tests/                 1141 unit and integration tests (158 files)
 e2e/                   14 spec files; 87 browser tests in Chromium with Playwright (+ WebCrypto smoke in Firefox and WebKit)
 deploy/                systemd, nginx, environment template and guide
 ```
@@ -274,7 +274,7 @@ The canonical template is `deploy/env.example`: it holds the variables an operat
 
 ## Tests and continuous integration
 
-`npm test` runs 1139 unit and integration tests in 157 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 87 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
+`npm test` runs 1141 unit and integration tests in 158 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 87 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
 
 `npm run test:coverage` enforces minimum thresholds of 92 % lines, 80 % branches and 88 % functions. Two of the browser tests are guards rather than features: `e2e/accesibilidad.spec.ts` runs **axe** (WCAG 2.0/2.1 A and AA) on the home page, the catalogue, a copy page and the sign-in dialog and fails on `serious` or `critical` findings, and `e2e/rendimiento.spec.ts` checks that a catalogue visit stays under a **byte budget** and that no single image goes over 250 KB — the guard against covers going back to the 1.3 MB originals. The budget is measured against the production build, so it only runs in CI. Continuous integration (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, `test`, `test:coverage`, `build`, `npm audit --omit=dev`, the browser tests and a build of the Docker image, which is then scanned with Trivy. The image scan only fails on **critical vulnerabilities that have a fix**; `npm audit --omit=dev` follows npm's rule and can also fail on high or unfixed advisories.
 
@@ -292,6 +292,8 @@ npx playwright install chromium && npm run test:e2e
 ## Operations
 
 - `npm run db:backup` uses SQLite's `.backup()` API, checks integrity, rotates backups, encrypts when a key is present and runs `WANDERBIBLIOTHEK_BACKUP_HOOK`. Never copy the file while WAL is active.
+- `npm run simulacro:restauracion` copies a database, restores it in an empty directory, starts the production build against it and checks health, version, catalogue and export. It writes a JSON report with the measured RTO under `.data/reports/`.
+- `npm run carga:publica` runs a read-only load test against public and health routes, with configurable concurrency, duration and p95/error thresholds. Use staging or a local copy, not production without coordination.
 - `npm run db:verify` is the restore rehearsal: it decrypts the newest backup (or the one given as an argument), opens it read-only like the app would, runs `integrity_check` and `foreign_key_check`, checks the schema version and counts the main tables. It exits non-zero when the backup cannot be restored. The `wanderbibliothek-verify.timer` runs it every Sunday against the latest backup, so a copy that no longer restores shows up in the journal instead of on the day it is needed.
 - `POST /api/cron/maintenance` with `Authorization: Bearer $MAINTENANCE_TOKEN` expires requests, purges sessions, notifications and quotas, deletes old activity (`events`, 180 days), resolved reports (1 year), resolved appeals (2 years) and the moderation audit according to `AUDIT_RETENTION_DAYS`.
 - `npm run user:verify -- <address>` and `npm run admin:2fa-off -- <address>` are the emergency exits when mail or the second factor locks someone out.
