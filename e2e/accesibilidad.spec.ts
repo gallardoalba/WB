@@ -124,7 +124,7 @@ test("el monograma y la cifra de avisos van en el nombre accesible", async ({ pa
 });
 
 test("las páginas de servicio no tienen barreras de accesibilidad", async ({ page }) => {
-  for (const path of ["/hilfe", "/barrierefreiheit", "/newsletter"]) {
+  for (const path of ["/hilfe", "/barrierefreiheit", "/was-ist-neu", "/status", "/newsletter"]) {
     await page.goto(path);
     await waitForHydration(page);
     await revisar(page, path);

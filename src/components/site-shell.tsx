@@ -16,8 +16,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { LocaleSwitcher } from "./locale-switcher";
 import { RepositoryLink } from "./repository-link";
 import { VerifyEmailBanner } from "./verify-email-banner";
-import { MastodonLink } from "./mastodon-link";
-import { FooterSeparator } from "./footer-sep";
+import { SiteFooterNav } from "./site-footer-nav";
 import { SiteNotifications } from "./site-notifications";
 import { SessionExpiryRedirect } from "./session-expiry-redirect";
 
@@ -128,43 +127,7 @@ export async function SiteShell({
 
           <footer className="page-footer">
             <span>{t("Hecho para que las historias sigan viajando.")}{" "}</span>
-            <nav className="footer-links" aria-label={t("Secciones de la comunidad")}>
-              <Link href={href("/lectores")}>{t("Lectores")}</Link>
-              <FooterSeparator />
-              <Link href={href("/listas")}>{t("Listas")}</Link>
-            </nav>
-            <FooterSeparator />
-            <nav
-              className="footer-links legal-links"
-              aria-label={t("Información y documentación")}
-            >
-              <Link href={href("/descubrir")}>{t("Descubrir todos los libros")}</Link>
-              <FooterSeparator />
-              <Link href={href("/datenschutz")}>{t("Privacidad")}</Link>
-              <FooterSeparator />
-              <Link href={href("/aviso-legal")}>{t("Aviso legal")}</Link>
-              <FooterSeparator />
-              <Link href={href("/projekt")}>{t("El proyecto")}</Link>
-              <FooterSeparator />
-              <Link href={href("/normas")}>{t("Normas")}</Link>
-              <FooterSeparator />
-              <Link href={href("/techdoc")}>{t("Documentación")}</Link>
-              <FooterSeparator />
-              <Link href={href("/hilfe")}>{t("Ayuda")}</Link>
-              <FooterSeparator />
-              <Link href={href("/barrierefreiheit")}>{t("Barrierefreiheit")}</Link>
-              <FooterSeparator />
-              <Link href={href("/was-ist-neu")}>{t("Novedades")}</Link>
-              <FooterSeparator />
-              <Link href={href("/newsletter")}>{t("Boletín")}</Link>
-              <FooterSeparator />
-              <Link href={href("/cuenta/busquedas")}>{t("Búsquedas guardadas")}</Link>
-              <FooterSeparator />
-              <Link href={href("/status")}>{t("Estado del servicio")}</Link>
-              <FooterSeparator />
-              <MastodonLink />
-            </nav>
-            <FooterSeparator />
+            <SiteFooterNav locale={locale} signedIn={Boolean(user)} />
             {build.commit && build.commitUrl ? (
               <span className="footer-build">
                 {t("Código desplegado")}{" "}

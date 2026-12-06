@@ -293,7 +293,12 @@
   /* Con panel lateral el pie se queda con poco ancho: sin envolver, la última
      frase empujaba la página entera y sacaba una barra horizontal. */
   flex-wrap: wrap;
-  justify-content: space-between;
+  /* Los enlaces van seguidos, no repartidos: con `space-between` cada grupo
+     (comunidad, información y la línea del commit) acababa en un extremo
+     distinto y, con sesión, «Lectores · Listas ·» quedaba solo a la derecha.
+     Ahora el pie se lee como una lista que fluye y envuelve. */
+  justify-content: flex-start;
+  align-items: baseline;
   column-gap: 12px;
   row-gap: 8px;
   margin-top: 34px;
@@ -301,6 +306,28 @@
   border-top: 1px solid var(--line);
   color: var(--muted-2);
   font-size: 13px;
+}
+
+/* La frase de marca y la línea de la comunidad ocupan su propia fila: así los
+   enlaces quedan entre las dos, alineados a la izquierda, sin mezclarse con
+   texto que no es un enlace. */
+.page-footer > span:first-child,
+.page-footer > span:last-child {
+  flex: 1 0 100%;
+}
+
+/* Los dos grupos de enlaces van seguidos, con un hueco algo mayor que el de los
+   puntos internos para que se lean como dos bloques sin añadir un separador que
+   pudiera quedar suelto al cambiar de línea. */
+.footer-links + .legal-links {
+  margin-inline-start: 10px;
+}
+
+/* El punto que sigue a cada enlace conserva su espacio final. En móvil el
+   enlace pasa a `inline-flex` (objetivo táctil) y entonces el espacio de un
+   nodo de texto se colapsa: el pie quedaba como «Privacidad ·Aviso legal». */
+.footer-sep {
+  white-space: pre;
 }
 
 /* Enlace al commit desplegado: mismo peso que el resto del pie, pero con

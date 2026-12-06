@@ -1,4 +1,4 @@
-import { after } from "next/server";
+import { after, connection } from "next/server";
 import { redirect } from "next/navigation";
 import WanderbibliothekApp from "@/components/wanderbibliothek-app";
 import { getSessionUser } from "@/lib/auth";
@@ -35,6 +35,11 @@ const primerValor = (value: string | string[] | undefined): string | null =>
   typeof value === "string" ? value : (value?.[0] ?? null);
 
 export async function renderAppView(routeView: View, raw: RawParams, path: string) {
+  // La vista depende de la sesión, los filtros y datos que cambian en cada
+  // petición. `connection()` la marca como request-time: sin él, Next intenta
+  // prerenderizar el cuerpo y avisa de valores inestables como `Date.now()`.
+  await connection();
+
   // La ruta manda; en la portada se acepta `?view=x` por compatibilidad.
   const view: View = routeView === "home" && isView(raw.view) ? raw.view : routeView;
   const locale = await getLocale();

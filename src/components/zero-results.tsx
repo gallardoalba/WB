@@ -25,11 +25,9 @@ type Patch = Partial<Pick<Filters, "q" | "tag" | "city" | "condition" | "languag
 export function ZeroResultsSuggestions({
   filters,
   onSelect,
-  onClear,
 }: {
   filters: Filters;
   onSelect: (patch: Patch) => void;
-  onClear: () => void;
 }) {
   const { t, locale } = useI18n();
   const [suggestions, setSuggestions] = useState<Suggestions | null>(null);
@@ -133,9 +131,6 @@ export function ZeroResultsSuggestions({
                 {t("Sin límite")}
               </button>
             )}
-            <button type="button" className="inline-link" onClick={onClear}>
-              {t("Limpiar filtros")}
-            </button>
           </div>
         </div>
       )}

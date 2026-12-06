@@ -1,7 +1,8 @@
+import { REPOSITORY } from "./brand";
 import { pick, type Locale } from "./locale";
 import type { TechnicalDocument } from "./technical";
 
-const updated = "2026-12-05";
+const updated = "2026-12-06";
 const t = (locale: Locale, es: string, de: string, en: string) => pick(locale, { es, de, en });
 
 export function helpDocument(locale: Locale): TechnicalDocument {
@@ -11,12 +12,59 @@ export function helpDocument(locale: Locale): TechnicalDocument {
     intro: [
       t(
         locale,
-        "Guía breve para usar Wanderbibliothek: buscar, pedir, intercambiar y cuidar los datos.",
-        "Kurze Anleitung für Wanderbibliothek: suchen, anfragen, tauschen und Daten schützen.",
-        "A short guide to Wanderbibliothek: search, request, exchange and protect your data.",
+        "Wanderbibliothek es un catálogo de libros en papel que pasan de mano en mano: quien tiene un ejemplar lo ofrece a la comunidad y quien lo quiere lo pide. Nadie paga por el intercambio y no hay publicidad.",
+        "Wanderbibliothek ist ein Katalog gedruckter Bücher, die von Hand zu Hand gehen: Wer ein Exemplar hat, stellt es der Gemeinschaft zur Verfügung, und wer es lesen möchte, fragt danach. Für den Tausch zahlt niemand, und es gibt keine Werbung.",
+        "Wanderbibliothek is a catalogue of physical books that pass from hand to hand: whoever owns a copy offers it to the community, and whoever wants it asks for it. Nobody pays for the exchange and there is no advertising.",
       ),
     ],
     sections: [
+      {
+        id: "que-es",
+        heading: t(locale, "Cómo está organizado", "Wie alles aufgebaut ist", "How it is organised"),
+        blocks: [
+          {
+            kind: "terms",
+            items: [
+              {
+                label: t(locale, "Obra", "Werk", "Work"),
+                text: t(
+                  locale,
+                  "el libro como tal. Su ficha es pública y muestra título, autoría y las ciudades donde hay ejemplares, nunca quién los tiene.",
+                  "das Buch als solches. Die Werkseite ist öffentlich und zeigt Titel, Autor:in und die Städte, in denen es Exemplare gibt – nie, wer sie hat.",
+                  "the book itself. Its page is public and shows title, author and the cities where copies are available, never who owns them.",
+                ),
+              },
+              {
+                label: t(locale, "Ejemplar", "Exemplar", "Copy"),
+                text: t(
+                  locale,
+                  "cada copia concreta que una persona ofrece, con su estado y su ciudad.",
+                  "jedes konkrete Stück, das jemand anbietet, mit Zustand und Stadt.",
+                  "each concrete copy someone offers, with its condition and city.",
+                ),
+              },
+              {
+                label: t(locale, "Estantería", "Regal", "Shelf"),
+                text: t(
+                  locale,
+                  "tus ejemplares, tus solicitudes y el recorrido de los libros que ya han pasado por tus manos.",
+                  "deine Exemplare, deine Anfragen und der Weg der Bücher, die schon bei dir waren.",
+                  "your copies, your requests and the journey of the books that have already been in your hands.",
+                ),
+              },
+              {
+                label: t(locale, "Intercambio", "Tausch", "Exchange"),
+                text: t(
+                  locale,
+                  "el acuerdo entre dos personas para entregar un ejemplar. No hay pagos ni envíos gestionados por la plataforma.",
+                  "die Absprache zwischen zwei Personen, ein Exemplar zu übergeben. Es gibt keine Zahlungen und keinen von der Plattform organisierten Versand.",
+                  "the agreement between two people to hand over a copy. There are no payments and no shipping arranged by the platform.",
+                ),
+              },
+            ],
+          },
+        ],
+      },
       {
         id: "empezar",
         heading: t(locale, "Primeros pasos", "Erste Schritte", "Getting started"),
@@ -24,10 +72,146 @@ export function helpDocument(locale: Locale): TechnicalDocument {
           {
             kind: "list",
             items: [
-              t(locale, "Crea una cuenta y confirma tu correo.", "Erstelle ein Konto und bestätige deine E-Mail.", "Create an account and confirm your email."),
-              t(locale, "Publica un libro con su estado y ciudad.", "Stelle ein Buch mit Zustand und Stadt ein.", "List a book with its condition and city."),
+              t(
+                locale,
+                "Sin cuenta puedes ver el catálogo y la ficha pública de cada obra. Para ver un ejemplar concreto, pedirlo o publicar hace falta entrar.",
+                "Ohne Konto kannst du den Katalog und die öffentliche Werkseite ansehen. Um ein konkretes Exemplar zu sehen, es anzufragen oder selbst eines einzustellen, musst du dich anmelden.",
+                "Without an account you can browse the catalogue and each work's public page. To see a specific copy, request it or list one, you need to sign in.",
+              ),
+              t(locale, "Crea una cuenta y confirma el correo: sin esa confirmación no se puede publicar ni pedir.", "Erstelle ein Konto und bestätige die E-Mail-Adresse: ohne Bestätigung lässt sich nichts einstellen oder anfragen.", "Create an account and confirm your email: without that confirmation you cannot list or request anything."),
+              t(locale, "Publica un libro con su estado y su ciudad.", "Stelle ein Buch mit Zustand und Stadt ein.", "List a book with its condition and city."),
               t(locale, "Busca un ejemplar y envía una solicitud; la otra persona decide.", "Suche ein Exemplar und sende eine Anfrage; die andere Person entscheidet.", "Find a copy and send a request; the other person decides."),
             ],
+          },
+          {
+            kind: "links",
+            items: [
+              {
+                label: t(locale, "Descubrir el catálogo", "Katalog entdecken", "Browse the catalogue"),
+                href: "/descubrir",
+                note: t(locale, "Buscar por título, autoría, género, idioma, etiqueta, ciudad y distancia.", "Nach Titel, Autor:in, Genre, Sprache, Tag, Stadt und Entfernung suchen.", "Search by title, author, genre, language, tag, city and distance."),
+              },
+              {
+                label: t(locale, "Publicar un ejemplar", "Ein Exemplar einstellen", "List a copy"),
+                href: "/ofrecer",
+                note: t(locale, "Con ISBN la ficha se rellena sola; si no lo tiene, se escribe a mano.", "Mit ISBN füllt sich der Eintrag selbst; ohne ISBN trägst du ihn von Hand ein.", "With an ISBN the record fills itself in; without one you type it yourself."),
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "intercambio",
+        heading: t(locale, "Cómo funciona un intercambio", "Wie ein Tausch abläuft", "How an exchange works"),
+        blocks: [
+          {
+            kind: "list",
+            items: [
+              t(locale, "Encuentras un ejemplar y envías una solicitud, con un mensaje si quieres explicar algo.", "Du findest ein Exemplar und sendest eine Anfrage, mit einer Nachricht, wenn du etwas erklären möchtest.", "You find a copy and send a request, with a message if you want to explain something."),
+              t(locale, "Quien lo tiene acepta o rechaza. Mientras no acepta, el ejemplar sigue visible para el resto.", "Wer es hat, nimmt an oder lehnt ab. Bis zur Annahme bleibt das Exemplar für alle sichtbar.", "Whoever owns it accepts or declines. Until they accept, the copy stays visible to everyone else."),
+              t(locale, "Si acepta, el ejemplar queda reservado y acordáis por mensajes dónde y cuándo entregarlo.", "Bei Annahme wird das Exemplar reserviert; wo und wann die Übergabe stattfindet, klärt ihr per Nachricht.", "If they accept, the copy becomes reserved and you agree by message where and when to hand it over."),
+              t(locale, "Quien entrega confirma la entrega; quien lo recibe confirma la recepción. El intercambio se cierra cuando han confirmado las dos partes.", "Wer übergibt, bestätigt die Übergabe; wer erhält, bestätigt den Erhalt. Der Tausch ist abgeschlossen, wenn beide bestätigt haben.", "Whoever hands it over confirms the handover; whoever receives it confirms receipt. The exchange closes when both sides have confirmed."),
+              t(locale, "El ejemplar pasa a tu estantería y puede volver a viajar.", "Das Exemplar wandert in deinen Regal und kann weiterreisen.", "The copy moves to your shelf and can travel on."),
+            ],
+          },
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Una entrega confirmada ya no se puede deshacer: si algo se tuerce antes, se cancela la solicitud y el ejemplar vuelve a estar disponible.",
+              "Eine bestätigte Übergabe lässt sich nicht mehr rückgängig machen: Geht vorher etwas schief, wird die Anfrage storniert und das Exemplar ist wieder verfügbar.",
+              "A confirmed handover cannot be undone: if something goes wrong before that, the request is cancelled and the copy becomes available again.",
+            ),
+          },
+        ],
+      },
+      {
+        id: "buscar",
+        heading: t(locale, "Buscar y descubrir", "Suchen und entdecken", "Search and discover"),
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "El catálogo se filtra por género, idioma, etiqueta, ciudad y distancia. El estado de cada ejemplar se muestra en su tarjeta. Los filtros se combinan con la búsqueda por título o autoría.",
+              "Der Katalog lässt sich nach Genre, Sprache, Tag, Stadt und Entfernung filtern. Der Zustand jedes Exemplars steht auf der Karte. Die Filter lassen sich mit der Suche nach Titel oder Autor:in kombinieren.",
+              "The catalogue can be filtered by genre, language, tag, city and distance. Each copy's condition is shown on its card. The filters combine with the title or author search.",
+            ),
+          },
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "La distancia se elige con un control deslizante, en pasos de 10, 25, 50 y 100 km alrededor de tu ciudad. Sin límite, se ve todo el catálogo.",
+              "Die Entfernung wählst du mit einem Schieberegler in Stufen von 10, 25, 50 und 100 km rund um deine Stadt. Ohne Begrenzung siehst du den ganzen Katalog.",
+              "Distance is chosen with a slider, in steps of 10, 25, 50 and 100 km around your city. With no limit you see the whole catalogue.",
+            ),
+          },
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Si una búsqueda no devuelve resultados, la página propone etiquetas, obras parecidas y filtros que puedes quitar para ampliarla.",
+              "Findet eine Suche nichts, schlägt die Seite Tags, ähnliche Werke und Filter zum Entfernen vor, damit die Suche weiter wird.",
+              "If a search returns nothing, the page suggests tags, similar works and filters you can remove to broaden it.",
+            ),
+          },
+        ],
+      },
+      {
+        id: "publicar",
+        heading: t(locale, "Publicar un ejemplar", "Ein Exemplar einstellen", "Listing a copy"),
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Con el ISBN, el título, la autoría y el idioma se rellenan con los datos de la Biblioteca Nacional Alemana (DNB) o de Open Library. Si el libro no tiene ISBN, se escribe a mano.",
+              "Mit der ISBN füllen sich Titel, Autor:in und Sprache aus den Daten der Deutschen Nationalbibliothek (DNB) oder von Open Library. Hat das Buch keine ISBN, trägst du alles von Hand ein.",
+              "With the ISBN, title, author and language fill in from the German National Library (DNB) or Open Library. If the book has no ISBN, you type it yourself.",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(locale, "Estado del ejemplar: como nuevo, muy buen estado, buen estado o con señales de uso.", "Zustand des Exemplars: wie neu, sehr gut, gut oder mit Gebrauchsspuren.", "Condition of the copy: like new, very good, good or with signs of use."),
+              t(locale, "Ciudad: es lo que usa la búsqueda por distancia. Se puede ocultar la dirección exacta y mostrar solo la ciudad.", "Stadt: danach sucht die Entfernungssuche. Die genaue Adresse lässt sich ausblenden, sodass nur die Stadt erscheint.", "City: this is what the distance search uses. You can hide the exact address and show only the city."),
+              t(locale, "Foto de la portada: es obligatoria. La sirve la propia plataforma, sin pasar por servicios externos.", "Ein Foto des Covers: verpflichtend. Es wird von der Plattform selbst ausgeliefert, ohne externe Dienste.", "A photo of the cover: required. It is served by the platform itself, without external services."),
+              t(locale, "Notas: opcionales, para avisar de un desperfecto o de una edición concreta.", "Notizen: optional, etwa für einen Mangel oder eine bestimmte Ausgabe.", "Notes: optional, to mention a flaw or a particular edition."),
+            ],
+          },
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Puedes pausar un ejemplar para que deje de aparecer en el catálogo, y retirarlo cuando ya no lo ofrezcas.",
+              "Du kannst ein Exemplar pausieren, damit es im Katalog nicht mehr erscheint, und es zurückziehen, wenn du es nicht mehr anbietest.",
+              "You can pause a copy so it stops appearing in the catalogue, and withdraw it once you no longer offer it.",
+            ),
+          },
+        ],
+      },
+      {
+        id: "mensajes",
+        heading: t(locale, "Mensajes", "Nachrichten", "Messages"),
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Puedes escribir a quien te sigue de vuelta y a quien ya ha intercambiado un libro contigo. No hay mensajes de desconocidos.",
+              "Du kannst allen schreiben, die dir zurückfolgen, und allen, mit denen du schon ein Buch getauscht hast. Nachrichten von Unbekannten gibt es nicht.",
+              "You can message people who follow you back and people you have already exchanged a book with. There are no messages from strangers.",
+            ),
+          },
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Las conversaciones se cifran en el navegador: el servidor guarda el texto cifrado y no acepta mensajes sin cifrar. Las claves viven en tus dispositivos, no en el servidor.",
+              "Unterhaltungen werden im Browser verschlüsselt: der Server speichert nur den Geheimtext und nimmt keine unverschlüsselten Nachrichten an. Die Schlüssel liegen auf deinen Geräten, nicht auf dem Server.",
+              "Conversations are encrypted in the browser: the server stores ciphertext and does not accept unencrypted messages. Keys live on your devices, not on the server.",
+            ),
           },
         ],
       },
@@ -39,25 +223,149 @@ export function helpDocument(locale: Locale): TechnicalDocument {
             kind: "p",
             text: t(
               locale,
-              "Puedes guardar una búsqueda desde tu cuenta y recibir un aviso cuando aparezca un ejemplar que encaje.",
-              "Du kannst eine Suche in deinem Konto speichern und einen Hinweis erhalten, wenn ein passendes Exemplar erscheint.",
-              "You can save a search from your account and get a notice when a matching copy appears.",
+              "Puedes guardar una búsqueda y recibir un aviso cuando aparezca un ejemplar que encaje con esos filtros.",
+              "Du kannst eine Suche speichern und einen Hinweis erhalten, wenn ein Exemplar erscheint, das zu diesen Filtern passt.",
+              "You can save a search and get a notice when a copy matching those filters appears.",
+            ),
+          },
+          {
+            kind: "links",
+            items: [
+              {
+                label: t(locale, "Búsquedas guardadas", "Gespeicherte Suchen", "Saved searches"),
+                href: "/cuenta/busquedas",
+                note: t(locale, "Están en tu cuenta, junto al menú de la persona.", "Sie liegen in deinem Konto, im Menü der Person.", "They live in your account, in the account menu."),
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "cuenta",
+        heading: t(locale, "Tu cuenta", "Dein Konto", "Your account"),
+        blocks: [
+          {
+            kind: "list",
+            items: [
+              t(locale, "Confirmar el correo es obligatorio para publicar, pedir y escribir.", "Die E-Mail-Bestätigung ist Pflicht, um einzustellen, anzufragen und zu schreiben.", "Confirming your email is required to list, request and write."),
+              t(locale, "Los avisos por correo se pueden desactivar en la cuenta; los de seguridad no.", "E-Mail-Hinweise lassen sich im Konto abschalten; Sicherheitsmeldungen nicht.", "Email notifications can be turned off in your account; security notices cannot."),
+              t(locale, "Puedes exportar todos tus datos en JSON y borrar la cuenta cuando quieras.", "Du kannst alle deine Daten als JSON exportieren und das Konto jederzeit löschen.", "You can export all your data as JSON and delete your account whenever you want."),
+              t(locale, "La verificación en dos pasos es opcional y recomendable si publicas mucho.", "Die Zwei-Faktor-Authentifizierung ist freiwillig und empfehlenswert, wenn du viel einstellst.", "Two-factor authentication is optional and worth it if you list a lot."),
+            ],
+          },
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Al borrar la cuenta, el perfil se anonimiza y desaparecen sesiones, avisos, listas y valoraciones. Las conversaciones directas se borran enteras; los mensajes de un intercambio se conservan con la autoría anonimizada porque forman parte del historial de la otra persona.",
+              "Beim Löschen des Kontos wird das Profil anonymisiert; Sitzungen, Hinweise, Listen und Bewertungen verschwinden. Direkte Unterhaltungen werden vollständig gelöscht; Nachrichten eines Tauschs bleiben mit anonymer Autor:innenschaft erhalten, weil sie zur Geschichte der anderen Person gehören.",
+              "When you delete your account the profile is anonymised and sessions, notifications, lists and reviews disappear. Direct conversations are deleted entirely; exchange messages are kept with an anonymised author because they are part of the other person's history.",
             ),
           },
         ],
       },
       {
-        id: "corregir",
-        heading: t(locale, "Corregir la ficha", "Angaben korrigieren", "Correct the record"),
+        id: "boletin",
+        heading: t(locale, "Boletín", "Newsletter", "Newsletter"),
         blocks: [
           {
             kind: "p",
             text: t(
               locale,
-              "Si ves un título, una autoría, una portada o un ISBN incorrecto, usa «Informar de un error en la ficha».",
-              "Wenn Titel, Autor, Cover oder ISBN nicht stimmen, nutze „Fehler in den Angaben melden“.",
-              "If the title, author, cover or ISBN is wrong, use “Report a metadata error”.",
+              "El boletín resume novedades del catálogo y de la comunidad. Usa doble confirmación: solo se envía a direcciones que han abierto el enlace del correo de confirmación, y cada envío lleva un enlace de baja.",
+              "Der Newsletter fasst Neuigkeiten aus Katalog und Gemeinschaft zusammen. Er nutzt Double-Opt-in: Er geht nur an Adressen, die den Link in der Bestätigungsmail geöffnet haben, und jede Ausgabe enthält einen Abmeldelink.",
+              "The newsletter summarises catalogue and community news. It uses double opt-in: it is only sent to addresses that opened the link in the confirmation email, and every issue carries an unsubscribe link.",
             ),
+          },
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "No hay seguimiento ni publicidad, y los correos son texto plano: sin píxeles ni enlaces de medición. La dirección solo se usa para enviarte el boletín; no se vende ni se cede para otros fines.",
+              "Es gibt kein Tracking und keine Werbung, und die Mails sind reiner Text: ohne Zählpixel oder Messlinks. Die Adresse wird nur für den Newsletter verwendet; sie wird nicht verkauft und nicht für andere Zwecke weitergegeben.",
+              "There is no tracking or advertising, and the emails are plain text: no pixels and no measurement links. The address is used only to send you the newsletter; it is not sold or handed over for other purposes.",
+            ),
+          },
+          {
+            kind: "links",
+            items: [
+              {
+                label: t(locale, "Suscripción y baja", "Anmeldung und Abmeldung", "Subscribe and unsubscribe"),
+                href: "/newsletter",
+                note: t(locale, "Alta con confirmación por correo y baja en un clic.", "Anmeldung mit E-Mail-Bestätigung und Abmeldung mit einem Klick.", "Sign-up with email confirmation and one-click unsubscribe."),
+              },
+              {
+                label: t(locale, "Privacidad", "Datenschutz", "Privacy"),
+                href: "/datenschutz",
+                note: t(locale, "Qué datos se tratan y durante cuánto tiempo.", "Welche Daten wie lange verarbeitet werden.", "Which data is processed and for how long."),
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "problemas",
+        heading: t(locale, "Si algo no va", "Wenn etwas nicht klappt", "If something goes wrong"),
+        blocks: [
+          {
+            kind: "terms",
+            items: [
+              {
+                label: t(locale, "No llega el correo de confirmación", "Die Bestätigungsmail kommt nicht an", "The confirmation email does not arrive"),
+                text: t(
+                  locale,
+                  "mira en la carpeta de correo no deseado y espera unos minutos: el envío depende de la cola, y el estado del servicio dice si va con retraso.",
+                  "schau im Spam-Ordner nach und warte einige Minuten: der Versand hängt an der Warteschlange, und der Dienststatus zeigt, ob sie verzögert ist.",
+                  "check the spam folder and wait a few minutes: delivery depends on the queue, and the service status shows whether it is delayed.",
+                ),
+              },
+              {
+                label: t(locale, "El enlace ha caducado", "Der Link ist abgelaufen", "The link has expired"),
+                text: t(
+                  locale,
+                  "los enlaces de confirmación y de restablecimiento duran 24 horas y 1 hora. Pide uno nuevo desde la página que te lo envió.",
+                  "Bestätigungs- und Zurücksetzen-Links gelten 24 Stunden bzw. 1 Stunde. Fordere auf der Seite, die ihn geschickt hat, einen neuen an.",
+                  "confirmation and reset links last 24 hours and 1 hour. Request a new one from the page that sent it.",
+                ),
+              },
+              {
+                label: t(locale, "No puedo escribir a alguien", "Ich kann niemandem schreiben", "I cannot message someone"),
+                text: t(
+                  locale,
+                  "solo se escribe a quien te sigue de vuelta o a quien ya ha intercambiado contigo. Si os habéis bloqueado, tampoco aparece.",
+                  "schreiben kannst du nur denen, die dir zurückfolgen oder schon mit dir getauscht haben. Wer euch blockiert hat, erscheint ebenfalls nicht.",
+                  "you can only message people who follow you back or who have already exchanged with you. If either of you has blocked the other, nothing appears.",
+                ),
+              },
+              {
+                label: t(locale, "Un dato de la ficha está mal", "Eine Angabe stimmt nicht", "A detail in the record is wrong"),
+                text: t(
+                  locale,
+                  "abre la ficha de la obra y usa «Informar de un error en la ficha». Hace falta una cuenta lectora; el aviso llega al equipo de revisión y no cambia la ficha por sí solo.",
+                  "öffne die Werkseite und nutze „Fehler in den Angaben melden“. Dafür ist ein Lesekonto nötig; die Meldung geht an die Prüfung und ändert die Angaben nicht automatisch.",
+                  "open the work page and use “Report a metadata error”. A reader account is required; the report goes to the review team and does not change the record by itself.",
+                ),
+              },
+              {
+                label: t(locale, "Mi ejemplar no aparece en el catálogo", "Mein Exemplar erscheint nicht im Katalog", "My copy does not show in the catalogue"),
+                text: t(
+                  locale,
+                  "puede estar pausado, reservado o entregado. Se cambia desde tu estantería.",
+                  "es ist vielleicht pausiert, reserviert oder vergeben. Das änderst du in deinem Regal.",
+                  "it may be paused, reserved or already given away. You change that from your shelf.",
+                ),
+              },
+            ],
+          },
+          {
+            kind: "links",
+            items: [
+              {
+                label: t(locale, "Estado del servicio", "Dienststatus", "Service status"),
+                href: "/status",
+                note: t(locale, "Si la base de datos y el correo responden ahora mismo.", "Ob Datenbank und E-Mail gerade antworten.", "Whether the database and email are responding right now."),
+              },
+            ],
           },
         ],
       },
@@ -69,10 +377,45 @@ export function helpDocument(locale: Locale): TechnicalDocument {
             kind: "p",
             text: t(
               locale,
-              "Las conversaciones van cifradas de extremo a extremo. No hay analítica de terceros. Puedes exportar tus datos o borrar la cuenta.",
-              "Unterhaltungen sind Ende-zu-Ende verschlüsselt. Es gibt keine Analyse durch Dritte. Du kannst deine Daten exportieren oder das Konto löschen.",
-              "Conversations are end-to-end encrypted. There is no third-party analytics. You can export your data or delete your account.",
+              "Las conversaciones van cifradas de extremo a extremo y el servidor no acepta mensajes sin cifrar. No hay analítica de terceros, ni fuentes externas, ni píxeles de seguimiento.",
+              "Unterhaltungen sind Ende-zu-Ende verschlüsselt, und der Server nimmt keine unverschlüsselten Nachrichten an. Es gibt keine Analyse durch Dritte, keine externen Schriften und keine Zählpixel.",
+              "Conversations are end-to-end encrypted and the server does not accept unencrypted messages. There is no third-party analytics, no external fonts and no tracking pixels.",
             ),
+          },
+          {
+            kind: "links",
+            items: [
+              {
+                label: t(locale, "Privacidad", "Datenschutz", "Privacy"),
+                href: "/datenschutz",
+                note: t(locale, "Qué datos se tratan, para qué y durante cuánto tiempo.", "Welche Daten wie lange und wofür verarbeitet werden.", "Which data is processed, what for and for how long."),
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "contacto",
+        heading: t(locale, "Contacto", "Kontakt", "Contact"),
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Para dudas sobre el proyecto, usa el correo del responsable que aparece en el aviso legal.",
+              "Für Fragen zum Projekt nutze die E-Mail der verantwortlichen Stelle im Impressum.",
+              "For questions about the project, use the controller's email in the legal notice.",
+            ),
+          },
+          {
+            kind: "links",
+            items: [
+              {
+                label: t(locale, "Aviso legal", "Impressum", "Legal notice"),
+                href: "/aviso-legal",
+                note: t(locale, "Responsable y datos de contacto.", "Verantwortliche Stelle und Kontaktdaten.", "Controller and contact details."),
+              },
+            ],
           },
         ],
       },
@@ -101,10 +444,45 @@ export function accessibilityDocument(locale: Locale): TechnicalDocument {
             kind: "p",
             text: t(
               locale,
-              "Contemplamos teclado, contraste, zoom, textos alternativos y estructura semántica. Las pruebas automáticas con axe forman parte de la integración continua; la revisión manual figura como pendiente en la guía de accesibilidad.",
-              "Wir berücksichtigen Tastaturbedienung, Kontrast, Zoom, Alternativtexte und semantische Struktur. Automatische axe-Tests laufen in der CI; die manuelle Prüfung ist im Barrierefreiheitsleitfaden als ausstehend dokumentiert.",
-              "We consider keyboard use, contrast, zoom, alternative text and semantic structure. Automated axe tests run in CI; manual review is documented as pending in the accessibility guide.",
+              "Las pruebas automáticas con axe forman parte de la integración continua y cubren portada, catálogo, ficha, ayuda, accesibilidad, novedades, estado, boletín y cuenta. Lo que ninguna herramienta demuestra sola —recorrido con teclado, lectores de pantalla, zoom al 200 % y contraste de estados— está en una lista de revisión manual que se actualiza en cada pasada.",
+              "Automatische axe-Tests laufen in der CI und decken Startseite, Katalog, Werkseite, Hilfe, Barrierefreiheit, Neues, Status, Newsletter und Konto ab. Was kein Werkzeug allein belegt – Tastaturweg, Screenreader, Zoom auf 200 % und Kontrast von Zuständen –, steht in einer Liste zur manuellen Prüfung, die bei jedem Durchgang aktualisiert wird.",
+              "Automated axe tests run in CI and cover the home page, catalogue, work page, help, accessibility, what's new, status, newsletter and account. What no tool can prove on its own — keyboard path, screen readers, 200 % zoom and state contrast — sits in a manual checklist that is updated on every pass.",
             ),
+          },
+        ],
+      },
+      {
+        id: "que-hacemos",
+        heading: t(locale, "Qué hacemos", "Was wir umsetzen", "What we implement"),
+        blocks: [
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "Enlace para saltar al contenido, estructura semántica y un solo `h1` por página.",
+                "Sprunglink zum Inhalt, semantische Struktur und genau ein `h1` pro Seite.",
+                "Skip link to the content, semantic structure and a single `h1` per page.",
+              ),
+              t(
+                locale,
+                "Foco visible, navegación completa con teclado y diálogos que se cierran con Escape.",
+                "Sichtbarer Fokus, vollständige Tastaturbedienung und Dialoge, die sich mit Escape schließen.",
+                "Visible focus, full keyboard navigation and dialogs that close with Escape.",
+              ),
+              t(
+                locale,
+                "Etiquetas visibles en los formularios, errores anunciados y contraste comprobado en los dos temas.",
+                "Sichtbare Formularbeschriftungen, angekündigte Fehler und geprüfter Kontrast in beiden Themes.",
+                "Visible form labels, announced errors and checked contrast in both themes.",
+              ),
+              t(
+                locale,
+                "Zoom sin pérdida de contenido, textos alternativos en las portadas y respeto a `prefers-reduced-motion`.",
+                "Zoom ohne Inhaltsverlust, Alternativtexte für Cover und Rücksicht auf `prefers-reduced-motion`.",
+                "Zoom without losing content, alternative text for covers and respect for `prefers-reduced-motion`.",
+              ),
+            ],
           },
         ],
       },
@@ -113,13 +491,27 @@ export function accessibilityDocument(locale: Locale): TechnicalDocument {
         heading: t(locale, "Limitaciones conocidas", "Bekannte Grenzen", "Known limitations"),
         blocks: [
           {
-            kind: "p",
-            text: t(
-              locale,
-              "Algunos contenidos de terceros y mensajes cifrados pueden no ser accesibles para lectores de pantalla. Si encuentras una barrera, escríbenos.",
-              "Einige Inhalte Dritter und verschlüsselte Nachrichten sind für Screenreader möglicherweise nicht zugänglich. Melde dich, wenn du auf eine Barriere stößt.",
-              "Some third-party content and encrypted messages may not be accessible to screen readers. Contact us if you hit a barrier.",
-            ),
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "La revisión manual con teclado, lectores de pantalla y personas usuarias reales sigue pendiente; las pruebas automáticas no detectan todas las barreras.",
+                "Die manuelle Prüfung mit Tastatur, Screenreadern und echten Nutzer:innen steht noch aus; automatische Tests finden nicht alle Barrieren.",
+                "Manual review with keyboard, screen readers and real users is still pending; automated tests do not catch every barrier.",
+              ),
+              t(
+                locale,
+                "Las portadas son fotos que sube la comunidad. Su texto alternativo es el título («Portada de …»), no una descripción de la imagen.",
+                "Die Cover sind Fotos aus der Gemeinschaft. Ihr Alternativtext ist der Titel („Cover von …“), keine Beschreibung des Bildes.",
+                "Covers are photos uploaded by the community. Their alternative text is the title (“Cover of …”), not a description of the image.",
+              ),
+              t(
+                locale,
+                "Una conversación cifrada solo se puede leer con la clave del dispositivo. Sin ella no hay texto que anunciar, tampoco con lector de pantalla.",
+                "Eine verschlüsselte Unterhaltung lässt sich nur mit dem Geräteschlüssel lesen. Ohne ihn gibt es keinen Text anzukündigen, auch nicht für Screenreader.",
+                "An encrypted conversation can only be read with the device key. Without it there is no text to announce, not even for a screen reader.",
+              ),
+            ],
           },
         ],
       },
@@ -136,6 +528,16 @@ export function accessibilityDocument(locale: Locale): TechnicalDocument {
               "Use the email of the controller in the legal notice or the project contact link.",
             ),
           },
+          {
+            kind: "links",
+            items: [
+              {
+                label: t(locale, "Aviso legal", "Impressum", "Legal notice"),
+                href: "/aviso-legal",
+                note: t(locale, "Responsable y datos de contacto.", "Verantwortliche Stelle und Kontaktdaten.", "Controller and contact details."),
+              },
+            ],
+          },
         ],
       },
     ],
@@ -149,34 +551,201 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
     intro: [
       t(
         locale,
-        "Cambios recientes que afectan a cómo se usa o se comparte Wanderbibliothek.",
-        "Neuere Änderungen, die die Nutzung oder das Teilen von Wanderbibliothek betreffen.",
-        "Recent changes that affect how Wanderbibliothek is used or shared.",
+        "Cambios recientes que afectan a cómo se usa o se comparte Wanderbibliothek. Cada entrada reúne lo acumulado desde la release mayor anterior.",
+        "Neuere Änderungen, die die Nutzung oder das Teilen von Wanderbibliothek betreffen. Jeder Eintrag fasst zusammen, was seit dem vorigen größeren Release zusammengekommen ist.",
+        "Recent changes that affect how Wanderbibliothek is used or shared. Each entry gathers what has accumulated since the previous major release.",
       ),
     ],
     sections: [
       {
-        id: "1-1-20",
-        heading: "1.1.20",
+        id: "1-2-0",
+        heading: "1.2.0",
         blocks: [
+          {
+            kind: "p",
+            text: t(locale, "Lo más destacado desde 1.1.0:", "Das Wichtigste seit 1.1.0:", "Highlights since 1.1.0:"),
+          },
           {
             kind: "list",
             items: [
-              t(locale, "Disponibilidad más clara en alemán y castellano.", "Klarere Verfügbarkeit auf Deutsch und Spanisch.", "Clearer availability wording in German and Spanish."),
-              t(locale, "La tarjeta del enlace canónico se queda en alemán.", "Die Karte des kanonischen Links bleibt auf Deutsch.", "The canonical link card stays in German."),
+              t(
+                locale,
+                "La mensajería cifrada de extremo a extremo funciona por dispositivo: puedes usar varios aparatos, comprobar su huella de seguridad y retirar los que ya no uses. Intercambios y mensajes directos van cifrados, y la bandeja privada de «Mensajes» permite cargar conversaciones anteriores.",
+                "Die Ende-zu-Ende-Verschlüsselung arbeitet pro Gerät: Du kannst mehrere Geräte nutzen, ihren Sicherheits-Fingerabdruck prüfen und nicht mehr verwendete entfernen. Tausch und Direktnachrichten sind verschlüsselt, und der private Posteingang «Nachrichten» lädt auch ältere Unterhaltungen.",
+                "End-to-end messaging works per device: you can use several devices, check their safety fingerprint and remove the ones you no longer use. Exchanges and direct messages are encrypted, and the private “Messages” inbox can load older conversations.",
+              ),
+              t(
+                locale,
+                "La cuenta es más segura: el cambio de correo se confirma desde el buzón nuevo, el segundo factor entrega códigos de recuperación y se exige 2FA para claves, dispositivos, exportación, cambio de contraseña y borrado.",
+                "Das Konto ist sicherer: Eine neue E-Mail-Adresse wird aus dem neuen Postfach bestätigt, der zweite Faktor liefert Wiederherstellungscodes, und 2FA ist für Schlüssel, Geräte, Export, Passwortänderung und Löschung Pflicht.",
+                "The account is safer: an email change is confirmed from the new mailbox, the second factor provides recovery codes, and 2FA is required for keys, devices, export, password change and deletion.",
+              ),
+              t(
+                locale,
+                "Los intercambios se separan en Activos, Historial y Archivados, con recuentos, estados vacíos y filtros etiquetados.",
+                "Tausche sind in Aktiv, Verlauf und Archiviert getrennt, mit Zählern, leeren Zuständen und beschrifteten Filtern.",
+                "Exchanges are split into Active, History and Archived, with counts, empty states and labelled filters.",
+              ),
+              t(
+                locale,
+                "Privacidad: la opción «Solo a quienes me siguen», la ciudad oculta ya no revela la distancia y los avisos a terceros no muestran la identidad de la otra persona.",
+                "Datenschutz: die Option «Nur für Personen, die mir folgen», eine versteckte Stadt verrät die Entfernung nicht mehr, und Hinweise an Dritte zeigen nicht die Identität der anderen Person.",
+                "Privacy: the “Only people who follow me” option, a hidden city no longer reveals distance, and notices to third parties do not show the other person's identity.",
+              ),
+              t(
+                locale,
+                "La búsqueda conserva alfabetos no latinos (CJK, árabe, cirílico y griego), y la administración puede corregir fichas y portadas ajenas.",
+                "Die Suche erhält nicht-lateinische Schriftsysteme (CJK, Arabisch, Kyrillisch und Griechisch), und die Verwaltung kann fremde Einträge und Cover korrigieren.",
+                "Search keeps non-Latin scripts (CJK, Arabic, Cyrillic and Greek), and admins can correct other people's records and covers.",
+              ),
+              t(
+                locale,
+                "Modo noche con paleta propia y contraste revisado, portadas con borde fino y llamadas a la acción coherentes en claro y oscuro.",
+                "Nachtmodus mit eigener Palette und geprüftem Kontrast, Cover mit feinem Rand und stimmigen Call-to-Action-Flächen in Hell und Dunkel.",
+                "Night mode with its own palette and reviewed contrast, covers with a fine border and coherent calls to action in light and dark.",
+              ),
             ],
           },
-        ],
-      },
-      {
-        id: "1-1-18",
-        heading: "1.1.18",
-        blocks: [
+          {
+            kind: "p",
+            text: t(locale, "Novedades de 1.2.0:", "Neu in 1.2.0:", "New in 1.2.0:"),
+          },
           {
             kind: "list",
             items: [
-              t(locale, "Espacios limpios en el título y la autoría de las tarjetas.", "Saubere Leerzeichen in Titel und Autor der Karten.", "Clean whitespace in card titles and authors."),
-              t(locale, "Tarjetas sociales regeneradas por versión.", "Soziale Karten werden je Version neu erzeugt.", "Social cards are regenerated per version."),
+              t(
+                locale,
+                "El catálogo se filtra por género, idioma, etiqueta, ciudad, estado y disponibilidad, con un control de distancia de 10, 25, 50 y 100 km. Cuando una búsqueda no encuentra nada, sugiere etiquetas, obras parecidas y filtros que ampliar.",
+                "Der Katalog lässt sich nach Genre, Sprache, Tag, Stadt, Zustand und Verfügbarkeit filtern, mit einem Entfernungsregler für 10, 25, 50 und 100 km. Findet eine Suche nichts, schlägt er Tags, ähnliche Werke und Filter zum Erweitern vor.",
+                "The catalogue can be filtered by genre, language, tag, city, condition and availability, with a distance control for 10, 25, 50 and 100 km. When a search finds nothing, it suggests tags, similar works and filters to broaden it.",
+              ),
+              t(
+                locale,
+                "Las cuentas lectoras pueden guardar búsquedas y recibir un aviso cuando aparezca un ejemplar que encaje, con un límite por cuenta.",
+                "Lesekonten können Suchen speichern und einen Hinweis erhalten, wenn ein passendes Exemplar erscheint – mit einem Limit pro Konto.",
+                "Reader accounts can save searches and get a notice when a matching copy appears, with a limit per account.",
+              ),
+              t(
+                locale,
+                "Las fichas muestran identificadores verificables (GND, Wikidata, ISBN…) y los datos de autoría con enlaces, y distinguen mejor entre obra y edición.",
+                "Die Werkseiten zeigen prüfbare Identifikatoren (GND, Wikidata, ISBN …) und Autor:innen mit Links und unterscheiden klarer zwischen Werk und Ausgabe.",
+                "Work pages show verifiable identifiers (GND, Wikidata, ISBN…) and author/contributor links, and distinguish more clearly between work and edition.",
+              ),
+              t(
+                locale,
+                "Cualquier cuenta lectora puede informar de un error en la ficha; la administración revisa el aviso y responde a quien lo envió.",
+                "Jedes Lesekonto kann einen Fehler im Eintrag melden; die Verwaltung prüft die Meldung und antwortet der meldenden Person.",
+                "Any reader account can report an error on a page; the admin team reviews the report and replies to the person who sent it.",
+              ),
+              t(
+                locale,
+                "Nuevo boletín con doble confirmación, baja en un clic mediante un enlace con token y sin seguimiento ni publicidad; no se escribe a direcciones sin confirmar.",
+                "Neuer Newsletter mit Double-Opt-in, Abmeldung mit einem Klick über einen Token-Link, ohne Tracking oder Werbung; unbestätigte Adressen erhalten keine Mail.",
+                "New newsletter with double opt-in, one-click unsubscribe through a token link, and no tracking or advertising; unconfirmed addresses are never mailed.",
+              ),
+              t(
+                locale,
+                "La API pública ofrece obras y detalle en solo lectura, exportación CSV/JSON paginada y OpenAPI, sin datos personales ni obras sin ejemplares.",
+                "Die öffentliche API bietet Werke und Details schreibgeschützt, paginierten CSV/JSON-Export und OpenAPI – ohne personenbezogene Daten und ohne Werke ohne Exemplare.",
+                "The public API offers read-only works and detail, paginated CSV/JSON export and OpenAPI, with no personal data and no works without copies.",
+              ),
+              t(
+                locale,
+                "Nueva declaración de accesibilidad, centro de ayuda y página de estado del servicio, con mejoras de teclado, foco y contraste.",
+                "Neue Erklärung zur Barrierefreiheit, Hilfecenter und Dienststatus-Seite, mit Verbesserungen bei Tastatur, Fokus und Kontrast.",
+                "New accessibility statement, help centre and service status page, with improvements to keyboard, focus and contrast.",
+              ),
+              t(
+                locale,
+                "Sugerencias deterministas de duplicados y etiquetas, con la confianza explicada y revisión humana: no se usa IA generativa ni se envían datos a terceros.",
+                "Deterministische Vorschläge für Duplikate und Tags, mit erklärter Sicherheit und menschlicher Prüfung: keine generative KI und keine Daten an Dritte.",
+                "Deterministic duplicate and tag suggestions, with explained confidence and human review: no generative AI and no data sent to third parties.",
+              ),
+              t(
+                locale,
+                "Las tarjetas sociales de los enlaces se generan por adelantado, con título y autoría limpios y disponibilidad más clara; anteponen «En circulación» al título, conservan la ciudad y la tarjeta del enlace canónico se queda en alemán.",
+                "Die sozialen Karten der Links werden vorab erzeugt, mit sauberem Titel und Autor:in und klarerer Verfügbarkeit; sie stellen «Im Umlauf» voran, behalten die Stadt bei, und die Karte des kanonischen Links bleibt auf Deutsch.",
+                "Social link cards are generated ahead of time, with clean titles and authorship and clearer availability; they prefix “In circulation”, keep the city, and the canonical link card stays in German.",
+              ),
+              t(
+                locale,
+                "Se retiran la exportación de citas RIS, BibTeX y CSL-JSON y el bloque «Cómo citar» de la ficha.",
+                "Der Export von RIS-, BibTeX- und CSL-JSON-Zitaten und der Block «So zitieren» auf der Werkseite entfallen.",
+                "The RIS, BibTeX and CSL-JSON citation export and the “How to cite” block are removed.",
+              ),
+            ],
+          },
+          {
+            kind: "p",
+            text: t(locale, "Páginas nuevas:", "Neue Seiten:", "New pages:"),
+          },
+          {
+            kind: "links",
+            items: [
+              {
+                label: t(locale, "Ayuda", "Hilfe", "Help"),
+                href: "/hilfe",
+                note: t(
+                  locale,
+                  "Cómo funciona un intercambio, qué hace falta para publicar y qué hacer si algo falla.",
+                  "Wie ein Tausch abläuft, was zum Einstellen nötig ist und was bei Problemen hilft.",
+                  "How an exchange works, what you need to list a copy and what to do when something fails.",
+                ),
+              },
+              {
+                label: t(locale, "Barrierefreiheit", "Barrierefreiheit", "Accessibility"),
+                href: "/barrierefreiheit",
+                note: t(
+                  locale,
+                  "Qué está cubierto, qué se revisa a mano y qué límites quedan.",
+                  "Was abgedeckt ist, was manuell geprüft wird und welche Grenzen bleiben.",
+                  "What is covered, what is reviewed by hand and which limits remain.",
+                ),
+              },
+              {
+                label: t(locale, "Estado del servicio", "Dienststatus", "Service status"),
+                href: "/status",
+                note: t(
+                  locale,
+                  "Si la base de datos y el envío de correo responden ahora mismo.",
+                  "Ob Datenbank und E-Mail-Versand gerade antworten.",
+                  "Whether the database and email delivery are responding right now.",
+                ),
+              },
+            ],
+          },
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Estas mejoras se inspiran en el Handbuch IT in Bibliotheken y en la auditoría final del proyecto. El detalle completo está en el PR:",
+              "Diese Verbesserungen orientieren sich am Handbuch IT in Bibliotheken und an der abschließenden Prüfung des Projekts. Alle Details stehen im PR:",
+              "These improvements are inspired by the Handbuch IT in Bibliotheken and the project's final audit. Full details are in the PR:",
+            ),
+          },
+          {
+            kind: "links",
+            items: [
+              {
+                label: t(locale, "PR #87 en GitHub", "PR #87 auf GitHub", "PR #87 on GitHub"),
+                href: `${REPOSITORY}/pull/87`,
+                note: t(
+                  locale,
+                  "Lista completa de mejoras y correcciones de esta versión.",
+                  "Vollständige Liste der Verbesserungen und Korrekturen dieser Version.",
+                  "Full list of improvements and fixes in this release.",
+                ),
+              },
+              {
+                label: "Handbuch IT in Bibliotheken",
+                href: "https://it-in-bibliotheken.de/",
+                note: t(
+                  locale,
+                  "Manual en el que se inspira esta versión (CC BY 4.0).",
+                  "Handbuch, an dem sich diese Version orientiert (CC BY 4.0).",
+                  "Handbook that inspired this release (CC BY 4.0).",
+                ),
+              },
             ],
           },
         ],

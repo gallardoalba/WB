@@ -272,6 +272,18 @@ test("la política refleja proveedores opcionales activos y los nuevos flujos de
   }
 });
 
+test("la política describe el boletín en los tres idiomas", () => {
+  // El PR añade un boletín que recoge direcciones de correo: art. 13 RGPD pide
+  // decir qué se guarda, con qué base jurídica y cuánto tiempo, y las tres
+  // versiones tienen que contarlo igual.
+  for (const locale of ["de", "es", "en"] as const) {
+    const body = texto(privacyDocument(locale, completo));
+    assert.match(body, /newsletter|boletín/i, `falta el boletín en ${locale}`);
+    assert.match(body, /consent|consentimiento|Einwilligung/i, `falta la base jurídica en ${locale}`);
+    assert.match(body, /90/, `falta el plazo de las altas sin confirmar en ${locale}`);
+  }
+});
+
 test("los textos legales contemplan Austria sin cambiar la jurisdicción del operador", () => {
   const privacidad = {
     de: texto(privacyDocument("de", completo)),

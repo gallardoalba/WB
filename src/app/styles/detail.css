@@ -146,6 +146,65 @@
   font-weight: 400;
 }
 
+/* Veredicto de /status: el mismo dato que el panel de administración, con el
+   vocabulario público. El punto repite el color de la etiqueta, así que el
+   estado también se distingue sin leer el texto. */
+.service-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 7px;
+  border-radius: 999px;
+  background: var(--status-accepted-bg);
+  color: var(--status-accepted-ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.service-verdict-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.service-verdict.is-warning {
+  background: var(--status-pending-bg);
+  color: var(--status-pending-ink);
+}
+
+.service-verdict.is-error {
+  background: var(--status-expired-bg);
+  color: var(--status-expired-ink);
+}
+
+/* Detalle en la misma línea del valor: cuánto lleva esperando el correo más
+   antiguo. Va apagado para separarlo de la cifra, pero comparte línea porque
+   es una aclaración de esa cifra, no otra medida. */
+.service-note {
+  color: var(--muted-2);
+  font-size: var(--text-sm);
+}
+
+/* /status usa el marco de la documentación (inicio, idioma, tema) en lugar del
+   panel lateral: es una página de consulta, no una sección de la aplicación.
+   La columna se limita para que la tabla no se estire en pantallas anchas. */
+/* Dos clases: `.tech-doc` fija `max-width: none` en docs.css, que se carga
+   después de este archivo. */
+.doc-shell .status-doc {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.status-doc .detail-facts {
+  margin: 22px 0 0;
+}
+
+.status-admin {
+  margin: 18px 0 0;
+  font-size: var(--text-sm);
+}
+
 .owner-badge {
   display: flex;
   align-items: center;

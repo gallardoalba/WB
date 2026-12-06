@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { BookOpen } from "lucide-react";
 
-import { SiteShell } from "@/components/site-shell";
+import { PageHeader, SiteShell } from "@/components/site-shell";
 import { MetadataReportForm } from "@/components/metadata-report-form";
 import { requirePageUser } from "@/lib/page-auth";
 import { translate } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n-server";
+import { localePath } from "@/lib/locale";
 import { getPublicWork } from "@/lib/repo";
 import { alternatesFor } from "@/lib/seo";
 
@@ -38,13 +40,21 @@ export default async function Page({ params }: PageProps) {
 
   return (
     <SiteShell user={user} section="obra" title={t("Informar de un error en la ficha")} rail={false}>
-      <div className="stack">
-        <h1>{t("Informar de un error en la ficha")}</h1>
-        <p className="muted">
-          <BookOpen size={16} aria-hidden="true" /> {work.title} — {work.author}
-        </p>
-        <MetadataReportForm bookId={work.id} />
-      </div>
+      <PageHeader
+        title={t("Informar de un error en la ficha")}
+        description={
+          <>
+            {t("Cuéntanos qué dato no es correcto y lo revisaremos.")}{" "}
+            <Link className="text-link" href={localePath(locale, `/werk/${work.id}`)}>
+              {t("Volver a la ficha")}
+            </Link>
+          </>
+        }
+      />
+      <p className="metadata-report-work">
+        <BookOpen size={16} aria-hidden="true" /> {work.title} — {work.author}
+      </p>
+      <MetadataReportForm bookId={work.id} />
     </SiteShell>
   );
 }

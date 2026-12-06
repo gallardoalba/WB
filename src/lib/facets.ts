@@ -38,6 +38,9 @@ function baseQuery(
   const tokens = normalizeText(params.q).split(" ").filter(Boolean);
   const distance = distanceParts(viewer);
   const radius = userId && distance.expression !== "NULL" ? params.radius : 0;
+  // Al contar la dimensión de ciudad se omite también el radio: su JOIN usa
+  // @fromCity y, si se saltaba la condición, quedaba un parámetro sin enlazar.
+  const useRadius = radius > 0 && omit !== "city";
   const binds: Record<string, unknown> = { userId: viewer };
   const clauses = [VISIBILITY, OWNER_ACTIVE, BLOCK_FILTER, "l.status = 'available'"];
 
@@ -63,7 +66,7 @@ function baseQuery(
     clauses.push("l.condition = @filterCondition");
     binds.filterCondition = params.condition;
   }
-  if (radius > 0 && omit !== "city") {
+  if (useRadius) {
     clauses.push(`(${distance.expression}) IS NOT NULL AND (${distance.expression}) <= @radius`);
     binds.radius = radius;
     binds.fromCity = distance.fromCity;
@@ -79,7 +82,7 @@ function baseQuery(
   const from = `FROM listings l
     JOIN books b ON b.id = l.book_id
     JOIN users u ON u.id = l.owner_id
-    ${radius > 0 ? distance.join : ""}`;
+    ${useRadius ? distance.join : ""}`;
   return { from, where: `WHERE ${clauses.join(" AND ")}`, binds };
 }
 

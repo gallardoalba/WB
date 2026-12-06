@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 import { api } from "@/lib/client-api";
+import { localePath } from "@/lib/locale";
 import { useI18n } from "./i18n-provider";
 
 export function NewsletterAction({
@@ -12,7 +14,7 @@ export function NewsletterAction({
   mode: "confirm" | "unsubscribe";
   token: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [state, setState] = useState<"idle" | "sending" | "ok" | "invalid">("idle");
 
   async function run() {
@@ -30,22 +32,38 @@ export function NewsletterAction({
 
   if (state === "ok") {
     return (
-      <p role="status">
-        {mode === "confirm" ? t("Suscripción confirmada.") : t("Baja completada.")}
-      </p>
+      <div className="form-card">
+        <p className="action-feedback" role="status">
+          {mode === "confirm" ? t("Suscripción confirmada.") : t("Baja completada.")}
+        </p>
+        <Link className="secondary-button small" href={localePath(locale, "/newsletter")}>
+          {t("Volver al boletín")}
+        </Link>
+      </div>
     );
   }
   if (state === "invalid") {
-    return <p role="alert">{t("El enlace no es válido o ha caducado.")}</p>;
+    return (
+      <div className="form-card">
+        <p className="form-error" role="alert">
+          {t("El enlace no es válido o ha caducado.")}
+        </p>
+        <Link className="secondary-button small" href={localePath(locale, "/newsletter")}>
+          {t("Volver al boletín")}
+        </Link>
+      </div>
+    );
   }
 
   return (
-    <button type="button" className="primary-button" onClick={() => void run()} disabled={state === "sending"}>
-      {state === "sending"
-        ? t("Enviando…")
-        : mode === "confirm"
-          ? t("Confirmar")
-          : t("Darme de baja")}
-    </button>
+    <div className="form-card">
+      <button type="button" className="primary-button" onClick={() => void run()} disabled={state === "sending"}>
+        {state === "sending"
+          ? t("Enviando…")
+          : mode === "confirm"
+            ? t("Confirmar")
+            : t("Darme de baja")}
+      </button>
+    </div>
   );
 }

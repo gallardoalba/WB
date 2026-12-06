@@ -56,6 +56,17 @@ test("las facetas de ciudad y estado filtran el resto de dimensiones", () => {
   assert.equal(result.condition[0]?.value, "Buen estado");
 });
 
+test("las facetas con radio no fallan al calcular la ciudad", () => {
+  const db = dbModule.getDb();
+  db.prepare(
+    `INSERT INTO users (id, name, email, password_hash, city, bio, created_at)
+     VALUES ('usr_radius', 'Radio', 'radio@example.test', 'x', 'Stuttgart', '', '2026-01-01T00:00:00.000Z')`,
+  ).run();
+  const params = validation.catalogParamsSchema.parse({ radius: 25 });
+  const result = facets.catalogFacets("usr_radius", params);
+  assert.ok(Array.isArray(result.city));
+});
+
 test("al filtrar por categoría, la faceta de categoría conserva todas las opciones", () => {
   const params = validation.catalogParamsSchema.parse({ category: "Ficción" });
   const result = facets.catalogFacets("usr_f", params);

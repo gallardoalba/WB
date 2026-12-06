@@ -5,6 +5,7 @@ import { translate } from "@/lib/i18n";
 import { localePath, pick } from "@/lib/locale";
 import type { DocBlock, TechnicalDocument } from "@/lib/technical";
 import { LocaleSwitcher } from "./locale-switcher";
+import { SiteFooterNav } from "./site-footer-nav";
 import { ThemeToggle } from "./theme-toggle";
 
 /**
@@ -29,7 +30,7 @@ function Inline({ text }: { text: string }) {
   );
 }
 
-function Block({ block }: { block: DocBlock }) {
+function Block({ block, locale }: { block: DocBlock; locale: Locale }) {
   if (block.kind === "p") {
     return (
       <p>
@@ -97,14 +98,20 @@ function Block({ block }: { block: DocBlock }) {
   }
   return (
     <ul className="doc-links">
-      {block.items.map((item) => (
-        <li key={item.href}>
-          <a href={item.href} target="_blank" rel="noreferrer">
-            {item.label}
-          </a>
-          <span>{item.note}</span>
-        </li>
-      ))}
+      {block.items.map((item) => {
+        const internal = item.href.startsWith("/");
+        return (
+          <li key={item.href}>
+            <a
+              href={internal ? localePath(locale, item.href) : item.href}
+              {...(internal ? {} : { target: "_blank", rel: "noreferrer" })}
+            >
+              {item.label}
+            </a>
+            <span>{item.note}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -122,7 +129,10 @@ export function TechnicalDoc({
 }) {
   const t = (text: string) => translate(locale, text);
   return (
-    <main className="page-shell doc-shell">
+    <main className="page-shell doc-shell" id="main-content" tabIndex={-1}>
+      <a className="skip-link" href="#main-content">
+        {t("Saltar al contenido")}
+      </a>
       <div className="page-topbar">
         <Link className="back-link" href={localePath(locale, "/")}>
           <ArrowLeft size={16} /> {t("Inicio")}
@@ -168,12 +178,19 @@ export function TechnicalDoc({
             <section key={section.id} id={section.id}>
               <h2>{section.heading}</h2>
               {section.blocks.map((block, index) => (
-                <Block key={`${section.id}-${index}`} block={block} />
+                <Block key={`${section.id}-${index}`} block={block} locale={locale} />
               ))}
             </section>
           ))}
         </article>
       </div>
+      {/* Un documento largo también necesita una salida: sin esto, desde Ayuda
+          solo se podía volver con el botón «Inicio». Sin sesión no se conoce el
+          estado de la cuenta, así que el pie va sin la sección de la comunidad
+          y solo con los enlaces informativos, los mismos que el resto. */}
+      <footer className="page-footer doc-footer">
+        <SiteFooterNav locale={locale} signedIn={false} />
+      </footer>
     </main>
   );
 }

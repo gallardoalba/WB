@@ -683,28 +683,114 @@
   color: var(--muted);
 }
 
-/* Facetas del catálogo: mismas fichas que los filtros, agrupadas por dimensión. */
-.catalog-facets {
+/* Formulario de incidencia de metadatos: misma tarjeta y mismos campos que el
+   resto de formularios de una sola columna (apelaciones, ajustes). */
+.form-card {
   display: grid;
-  gap: 12px;
-  margin: 4px 0 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  gap: 16px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
-.facet-group {
+.form-card > .listing-form {
+  margin-top: 0;
+}
+
+.metadata-report-work {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 auto 14px;
+  width: min(560px, 100%);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (max-width: 560px) {
+  .form-card {
+    padding: 18px;
+  }
+}
+
+/* Facetas del catálogo: botones con el mismo alto, borde y tipografía que el
+   selector de idioma. El menú flotante mide lo mismo que el botón y no empuja
+   el contenido de la página. */
+.catalog-facets {
+  position: relative;
+  z-index: 20;
+  container-type: inline-size;
   display: grid;
+  gap: 8px;
+  margin: 2px 0 14px;
+}
+
+/* La barra reparte el ancho real: 3 + 2 columnas mientras no caben las cinco
+   en una fila, y una sola fila en cuanto hay sitio. Así no quedan huecos ni
+   una última fila con un único control. */
+.facet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
-.facet-title {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
+.facet-bar > .select-control {
+  flex: 1 1 calc(33.333% - 4px);
+  min-width: 0;
 }
 
+/* Sin el estado quedan cuatro controles: caben en una fila y no dejan un
+   hueco de 3 + 1. Con etiquetas vuelven a ser cinco y se reparten 3 + 2. */
+@container (max-width: 899px) {
+  .facet-bar:has(> :nth-child(4):last-child) > .select-control {
+    flex-basis: calc(25% - 5px);
+  }
+}
+
+@container (max-width: 700px) {
+  /* Menos relleno, pero sin bajar la letra de 16 px: Safari en iOS hace zoom
+     al enfocar un campo más pequeño. */
+  .facet-bar .select-trigger {
+    gap: 2px;
+    padding: 0 4px;
+  }
+
+  .facet-bar .select-chevron {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+@container (max-width: 680px) {
+  .facet-bar:has(> :nth-child(4):last-child) > .select-control {
+    flex-basis: calc(50% - 3px);
+  }
+}
+
+@container (min-width: 900px) {
+  .facet-bar > .select-control {
+    flex: 1 1 auto;
+  }
+}
+
+@container (max-width: 380px) {
+  .facet-bar > .select-control {
+    flex-basis: calc(50% - 3px);
+  }
+
+  /* El último control impar ocupa la fila entera en vez de dejar un hueco. */
+  .facet-bar > .select-control:last-child:nth-child(odd) {
+    flex-basis: 100%;
+  }
+}
+
+/* Las fichas de las sugerencias sin resultados siguen usando esta fila. */
 .facet-values {
   display: flex;
   flex-wrap: wrap;

@@ -187,17 +187,39 @@ test("la cuenta de Mastodon se declara con rel=me en el encabezado", () => {
   );
 });
 
-test("los dos pies de página enlazan a la cuenta de Mastodon", () => {
-  // Hay dos pies: el del catálogo (`wanderbibliothek-app`) y el del resto de
-  // páginas (`site-shell`). El enlace se me quedó solo en uno y la portada no
-  // lo enseñaba; ahora los dos montan el mismo componente.
+test("los dos armazones montan el mismo pie de página", () => {
+  // Hay dos armazones: el del catálogo (`wanderbibliothek-app`) y el del resto
+  // de páginas (`site-shell`). Mientras cada uno tenía su copia del pie se
+  // separaron: el del catálogo se quedó sin Ayuda, Barrierefreiheit, Novedades,
+  // Boletín ni Estado del servicio, y sin el enlace a Mastodon. Ahora los dos
+  // montan `SiteFooterNav`, y el contenido se comprueba una sola vez.
   for (const file of [
     "src/components/wanderbibliothek-app.tsx",
     "src/components/site-shell.tsx",
   ]) {
     const source = readFileSync(path.join(process.cwd(), ...file.split("/")), "utf8");
-    assert.match(source, /<MastodonLink\s*\/>/, `${file} debe incluir <MastodonLink />`);
+    assert.match(source, /<SiteFooterNav[\s\S]*?\/>/, `${file} debe montar <SiteFooterNav />`);
+    assert.doesNotMatch(
+      source,
+      /<MastodonLink\s*\/>/,
+      `${file} no debe repetir los enlaces del pie: van en SiteFooterNav`,
+    );
   }
+
+  const footer = readFileSync(
+    path.join(process.cwd(), "src", "components", "site-footer-nav.tsx"),
+    "utf8",
+  );
+  assert.match(footer, /<MastodonLink\s*\/>/, "SiteFooterNav debe incluir <MastodonLink />");
+  // Las páginas nuevas del PR tienen que estar en el pie de los dos armazones.
+  for (const ruta of ["/hilfe", "/barrierefreiheit", "/was-ist-neu", "/newsletter", "/status"]) {
+    assert.ok(footer.includes(`"${ruta}"`), `el pie debe enlazar ${ruta}`);
+  }
+  // «Descubrir todos los libros» se retiró: duplicaba la entrada del catálogo.
+  assert.ok(
+    !footer.includes('"/descubrir"'),
+    "el pie no debe repetir la entrada al catálogo",
+  );
 });
 
 test("la documentación declara el rango de migraciones que hay de verdad", () => {

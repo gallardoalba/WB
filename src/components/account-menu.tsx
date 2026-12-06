@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  Bookmark,
   ChevronDown,
   LogIn,
   LogOut,
@@ -243,6 +244,14 @@ export function AccountMenu({
             onClick={() => setOpen(false)}
           >
             <Settings size={15} /> {t("Cuenta")}
+          </Link>
+          <Link
+            className="account-menu-item"
+            role="menuitem"
+            href={localePath(locale, "/cuenta/busquedas")}
+            onClick={() => setOpen(false)}
+          >
+            <Bookmark size={15} /> {t("Búsquedas guardadas")}
           </Link>
           <Link
             className="account-menu-item"

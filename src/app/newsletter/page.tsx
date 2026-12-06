@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { PageHeader, SiteShell } from "@/components/site-shell";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { getSessionUser } from "@/lib/auth";
 import { translate } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n-server";
+import { localePath } from "@/lib/locale";
 
 export const instant = false;
 
@@ -53,16 +55,21 @@ export default async function Page({ searchParams }: Props) {
           <ul className="newsletter-list">
             <li>{t("Un resumen de novedades del catálogo y de la comunidad.")}</li>
             <li>{t("Enlaces directos a las fichas y a las novedades del proyecto.")}</li>
-            <li>{t("Sin seguimiento, sin publicidad y sin cesión de datos.")}</li>
+            <li>{t("Sin seguimiento, sin publicidad y sin cesión para otros fines.")}</li>
           </ul>
           <p className="newsletter-note">
-            {t("Solo enviamos a direcciones que hayan confirmado la suscripción.")}
+            {t("Solo enviamos a direcciones que hayan confirmado la suscripción.")}{" "}
+            <Link className="text-link" href={localePath(locale, "/datenschutz")}>
+              {t("Privacidad")}
+            </Link>
           </p>
         </section>
 
         <section className="newsletter-card" aria-labelledby="newsletter-form-title">
           <h2 id="newsletter-form-title">{t("Suscríbete")}</h2>
-          <p className="muted">{t("Te enviaremos un correo para confirmar la suscripción.")}</p>
+          <p className="muted">
+            {t("Te enviaremos un correo para confirmar la suscripción. Hasta que no lo confirmes, no recibirás el boletín.")}
+          </p>
           <NewsletterForm />
         </section>
       </div>

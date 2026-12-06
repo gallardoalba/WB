@@ -4,7 +4,7 @@ La suite axe cubre barreras automáticas, pero WCAG 2.2 AA exige comprobaciones 
 
 ## Automatizado
 
-- [x] axe en portada, catálogo, ficha, lectoras, acceso, ayuda, barrierefreiheit, newsletter, informe de metadatos y búsquedas guardadas.
+- [x] axe en portada, catálogo, ficha, lectoras, acceso, ayuda, barrierefreiheit, novedades, estado, newsletter, informe de metadatos y búsquedas guardadas.
 - [x] Presupuesto de tipos y campos de texto de al menos 16 px.
 - [x] `prefers-reduced-motion` en la suite axe.
 

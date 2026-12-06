@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { CATEGORIES, CONDITIONS } from "@/lib/domain";
+import {
+  CATALOG_LANGUAGES,
+  CATEGORIES,
+  CONDITIONS,
+  RADIUS_OPTIONS,
+} from "@/lib/domain";
 import { api } from "@/lib/client-api";
 import { useI18n } from "./i18n-provider";
 
@@ -104,10 +109,11 @@ export function SavedSearchesPanel({ searches }: { searches: Search[] }) {
           <label className="saved-search-field">
             <span>{t("Idioma")}</span>
             <select value={language} onChange={(event) => setLanguage(event.target.value)}>
-              <option value="Todos">{t("Todos")}</option>
-              <option value="Alemán">{t("Alemán")}</option>
-              <option value="Español">{t("Español")}</option>
-              <option value="Inglés">{t("Inglés")}</option>
+              {CATALOG_LANGUAGES.map((value) => (
+                <option key={value} value={value}>
+                  {value === "Todos" ? t("Todos") : t(value)}
+                </option>
+              ))}
             </select>
           </label>
           <label className="saved-search-field">
@@ -132,7 +138,7 @@ export function SavedSearchesPanel({ searches }: { searches: Search[] }) {
           <label className="saved-search-field">
             <span>{t("Distancia (km)")}</span>
             <select value={radius} onChange={(event) => setRadius(Number(event.target.value))}>
-              {[0, 5, 10, 25, 50, 100].map((value) => (
+              {RADIUS_OPTIONS.map((value) => (
                 <option key={value} value={value}>
                   {value === 0 ? t("Sin límite") : `${value} km`}
                 </option>
@@ -186,6 +192,7 @@ export function SavedSearchesPanel({ searches }: { searches: Search[] }) {
                 <button
                   type="button"
                   className="inline-link saved-search-delete"
+                  aria-label={t("Eliminar la búsqueda {name}", { name: search.name })}
                   onClick={() => void remove(search.id)}
                 >
                   {t("Eliminar búsqueda")}

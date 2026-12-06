@@ -236,6 +236,12 @@
   font-size: var(--text-sm);
 }
 
+/* Pie de la documentación: solo los enlaces informativos, alineados con la
+   columna de lectura y separados del último párrafo. */
+.doc-shell .doc-footer {
+  margin-top: var(--space-6);
+}
+
 /* Con sitio, el índice se queda a la izquierda y acompaña al desplazar. */
 @media (min-width: 1120px) {
   .doc-layout {

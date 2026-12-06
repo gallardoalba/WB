@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { AdminMetadataReports } from "@/components/admin-metadata-reports";
 import { PageHeader, SiteShell } from "@/components/site-shell";
@@ -51,24 +52,38 @@ export default async function Page({ searchParams }: PageProps) {
     <SiteShell user={user} section="admin" title={t("Informes de metadatos")}>
       <PageHeader
         title={t("Informes de metadatos")}
-        description={t("Corrige títulos, autorías, portadas o ISBN desde la cola de revisión.")}
+        description={t(
+          "Abre la ficha para comprobar el dato y después resuelve o descarta el informe.",
+        )}
         aside={<span className="shelf-count">{t("{n} pendientes", { n: total })}</span>}
       />
       <AdminMetadataReports reports={reports} />
       {lastPage > 1 && (
-        <nav className="pagination" aria-label={t("Paginación")}>
-          {page > 1 && (
-            <Link className="secondary-button" href={`${localePath(locale, "/admin/metadatos")}?page=${page - 1}`}>
-              {t("Anterior")}
+        <nav className="pager" aria-label={t("Paginación")}>
+          {page > 1 ? (
+            <Link
+              className="secondary-button small"
+              href={`${localePath(locale, "/admin/metadatos")}?page=${page - 1}`}
+            >
+              <ChevronLeft size={15} /> {t("Anterior")}
             </Link>
+          ) : (
+            <span className="secondary-button small is-disabled" aria-disabled="true">
+              <ChevronLeft size={15} /> {t("Anterior")}
+            </span>
           )}
-          <span>
-            {t("Página {page} de {total}", { page, total: lastPage })}
-          </span>
-          {page < lastPage && (
-            <Link className="secondary-button" href={`${localePath(locale, "/admin/metadatos")}?page=${page + 1}`}>
-              {t("Siguiente")}
+          <span>{t("Página {page} de {total}", { page, total: lastPage })}</span>
+          {page < lastPage ? (
+            <Link
+              className="secondary-button small"
+              href={`${localePath(locale, "/admin/metadatos")}?page=${page + 1}`}
+            >
+              {t("Siguiente")} <ChevronRight size={15} />
             </Link>
+          ) : (
+            <span className="secondary-button small is-disabled" aria-disabled="true">
+              {t("Siguiente")} <ChevronRight size={15} />
+            </span>
           )}
         </nav>
       )}

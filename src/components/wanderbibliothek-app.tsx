@@ -26,7 +26,6 @@ import {
   ChevronRight,
   Compass,
   Heart,
-  MapPin,
   MessageCircle,
   Plus,
   Search,
@@ -36,6 +35,8 @@ import {
   X,
 } from "lucide-react";
 import { CatalogFacets } from "./catalog-facets";
+import { RadiusSlider } from "./radius-slider";
+import { SelectControl } from "./select-control";
 import { ZeroResultsSuggestions } from "./zero-results";
 import { ListingCard } from "./listing-card";
 import { OnboardingChecklist } from "./onboarding-checklist";
@@ -48,8 +49,7 @@ import { ReaderCard } from "./reader-card";
 import { LocaleSwitcher } from "./locale-switcher";
 import { RepositoryLink } from "./repository-link";
 import { VerifyEmailBanner } from "./verify-email-banner";
-import { MastodonLink } from "./mastodon-link";
-import { FooterSeparator } from "./footer-sep";
+import { SiteFooterNav } from "./site-footer-nav";
 import { BRAND, BRAND_FIRST, BRAND_SECOND } from "@/lib/brand";
 import { SiteSearch } from "./site-search";
 import { LinkHint } from "./link-hint";
@@ -138,8 +138,6 @@ const SORT_LABELS: Record<SortMode, MessageKey> = {
   recent: "Más recientes",
   title: "Título A–Z",
 };
-
-const RADIUS_OPTIONS = [0, 10, 25, 50, 100] as const;
 
 const VIEW_LABELS = {
   home: "Inicio",
@@ -887,6 +885,33 @@ export default function WanderbibliothekApp({
     }
   }
 
+  // Orden e idioma comparten fila con las facetas en «Descubrir». En el resto
+  // de vistas siguen en la barra del buscador, que es la única fila de filtros.
+  const sortAndLanguage = (
+    <>
+      <SelectControl
+        id="catalog-sort"
+        label={t("Ordenar libros")}
+        value={sortValue}
+        options={visibleSorts.map((sort) => ({
+          value: sort,
+          label: t(SORT_LABELS[sort]),
+        }))}
+        onChange={(value) => navigate({ sort: value, page: 1 })}
+      />
+      <SelectControl
+        id="catalog-language"
+        label={t("Idioma del libro")}
+        value={filters.language}
+        options={CATALOG_LANGUAGES.map((language) => ({
+          value: language,
+          label: language === "Todos" ? t("Todos los idiomas") : t(language),
+        }))}
+        onChange={(value) => navigate({ language: value, page: 1 })}
+      />
+    </>
+  );
+
   return (
     <main className="app-shell" aria-busy={isPending}>
       {isPending && <div className="nav-progress" role="progressbar" aria-label={t("Cargando")} />}
@@ -1378,21 +1403,25 @@ export default function WanderbibliothekApp({
                 </div>
               )}
               <div className="discovery-tools" hidden={view === "home"}>
-                <div className="category-tabs" role="group" aria-label={t("Filtrar por género")}>
-                  {["Todos", ...CATEGORIES].map((category) => (
-                    <button
-                      key={category}
-                      type="button"
-                      aria-pressed={filters.category === category}
-                      className={
-                        filters.category === category ? "category-tab selected" : "category-tab"
-                      }
-                      onClick={() => navigate({ category, page: 1 })}
-                    >
-                      {t(category)}
-                    </button>
-                  ))}
-                </div>
+                {/* En «Descubrir» el género ya está en la barra de facetas:
+                    los tabs duplicaban el mismo filtro y ocupaban una fila. */}
+                {view !== "discover" && (
+                  <div className="category-tabs" role="group" aria-label={t("Filtrar por género")}>
+                    {["Todos", ...CATEGORIES].map((category) => (
+                      <button
+                        key={category}
+                        type="button"
+                        aria-pressed={filters.category === category}
+                        className={
+                          filters.category === category ? "category-tab selected" : "category-tab"
+                        }
+                        onClick={() => navigate({ category, page: 1 })}
+                      >
+                        {t(category)}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="filter-toolbar">
                   <div className="search-field">
                     <Search size={15} aria-hidden="true" />
@@ -1422,42 +1451,7 @@ export default function WanderbibliothekApp({
                   <span className="result-count" role="status" aria-live="polite">
                     {total} {total === 1 ? t("libro") : t("libros")}
                   </span>
-                  <div className="sort-select">
-                    <label className="sr-only" htmlFor="catalog-sort">
-                      {t("Ordenar libros")}
-                    </label>
-                    <select
-                      id="catalog-sort"
-                      value={sortValue}
-                      onChange={(event) => navigate({ sort: event.target.value, page: 1 })}
-                    >
-                      {visibleSorts.map((sort) => (
-                        <option key={sort} value={sort}>
-                          {t(SORT_LABELS[sort])}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </div>
-                  {/* El idioma va aquí, a la derecha del orden: se usa tanto
-                      como el orden y antes estaba escondido tras «Filtros». */}
-                  <div className="language-filter">
-                    <label className="sr-only" htmlFor="catalog-language">
-                      {t("Idioma del libro")}
-                    </label>
-                    <select
-                      id="catalog-language"
-                      value={filters.language}
-                      onChange={(event) => navigate({ language: event.target.value, page: 1 })}
-                    >
-                      {CATALOG_LANGUAGES.map((language) => (
-                        <option key={language} value={language}>
-                          {language === "Todos" ? t("Todos los idiomas") : t(language)}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </div>
+                  {view !== "discover" && sortAndLanguage}
                 </div>
                 {/* El panel plegable solo existe si hay algo dentro (la
                     distancia pide ciudad): si no, «Filtros» abría un hueco
@@ -1481,25 +1475,10 @@ export default function WanderbibliothekApp({
                   id="catalog-secondary-filters"
                 >
                   {user && user.city && (
-                    <div className="radius-filter" role="group" aria-label={t("Distancia desde tu ciudad")}>
-                      <MapPin size={14} aria-hidden="true" />
-                      <span>{t("Distancia")}</span>
-                      {RADIUS_OPTIONS.map((radius) => (
-                        <button
-                          key={radius}
-                          type="button"
-                          aria-pressed={filters.radius === radius}
-                          className={
-                            filters.radius === radius ? "filter-chip selected" : "filter-chip"
-                          }
-                          onClick={() => navigate({ radius, page: 1 })}
-                        >
-                          {radius === 0
-                            ? t("Sin límite")
-                            : t("Hasta {n} km", { n: radius })}
-                        </button>
-                      ))}
-                    </div>
+                    <RadiusSlider
+                      value={filters.radius}
+                      onChange={(radius) => navigate({ radius, page: 1 })}
+                    />
                   )}
                 </div>
                   </>
@@ -1516,6 +1495,7 @@ export default function WanderbibliothekApp({
                       condition: filters.condition,
                     }}
                     onSelect={(patch) => navigate({ ...patch, page: 1 })}
+                    leadingControls={sortAndLanguage}
                   />
                 )}
                 {(filters.q || filters.tag || filters.city || filters.condition) && (
@@ -1716,7 +1696,6 @@ export default function WanderbibliothekApp({
                       condition: filters.condition,
                     }}
                     onSelect={(patch) => navigate({ ...patch, page: 1 })}
-                    onClear={clearFilters}
                   />
                 )}
                 </div>
@@ -1833,47 +1812,7 @@ export default function WanderbibliothekApp({
 
           <footer className="page-footer">
             <span>{t("Hecho para que las historias sigan viajando.")}{" "}</span>
-            {user && (
-              <>
-                <nav className="footer-links" aria-label={t("Secciones de la comunidad")}>
-                  <Link href={href("/lectores")} className="link-pending">
-                    {t("Lectores")}
-                    <LinkHint />
-                  </Link>
-                  <FooterSeparator />
-                  <Link href={href("/listas")} className="link-pending">
-                    {t("Listas")}
-                    <LinkHint />
-                  </Link>
-                </nav>
-                <FooterSeparator />
-              </>
-            )}
-            {/* Sin sesión también: la política de privacidad hay que poder
-                leerla antes de crear la cuenta, y la documentación técnica
-                antes de desplegar la instancia. */}
-            <nav
-              className="footer-links legal-links"
-              aria-label={t("Información y documentación")}
-            >
-              <Link href={href("/descubrir")} className="link-pending">
-                {t("Descubrir todos los libros")}
-                <LinkHint />
-              </Link>
-              <FooterSeparator />
-              <Link href={href("/datenschutz")}>{t("Privacidad")}</Link>
-              <FooterSeparator />
-              <Link href={href("/aviso-legal")}>{t("Aviso legal")}</Link>
-              <FooterSeparator />
-              <Link href={href("/projekt")}>{t("El proyecto")}</Link>
-              <FooterSeparator />
-              <Link href={href("/normas")}>{t("Normas")}</Link>
-              <FooterSeparator />
-              <Link href={href("/techdoc")}>{t("Documentación")}</Link>
-              <FooterSeparator />
-              <MastodonLink />
-            </nav>
-            <FooterSeparator />
+            <SiteFooterNav locale={locale} signedIn={Boolean(user)} />
             {buildCommit && buildCommitUrl ? (
               <span className="footer-build">
                 {t("Código desplegado")}{" "}

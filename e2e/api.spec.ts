@@ -165,6 +165,26 @@ test("las páginas de servicio y security.txt responden sin sesión", async ({ r
   const accessibility = await request.get("/barrierefreiheit");
   expect(accessibility.status()).toBe(200);
 
+  const status = await request.get("/status");
+  expect(status.status()).toBe(200);
+  const statusHtml = await status.text();
+  // El veredicto se calcula con la base y la cola de correo, no es texto fijo.
+  expect(statusHtml).toMatch(/service-verdict is-(ok|warning|error)/);
+  // La tabla cuenta lo que se comprueba de verdad, no la versión del esquema.
+  expect(statusHtml).toMatch(/<dt>Envío de correo<\/dt>/);
+  expect(statusHtml).toMatch(/<dt>Correos en cola<\/dt>/);
+  expect(statusHtml).toMatch(/<dt>Comprobado<\/dt>/);
+  expect(statusHtml).not.toMatch(/<dt>Commit<\/dt>/);
+  // Es una página de consulta: marco mínimo (inicio, idioma, tema), sin el
+  // panel lateral ni el pie de la aplicación.
+  expect(statusHtml).toContain("doc-shell");
+  expect(statusHtml).not.toContain('class="sidebar"');
+  expect(statusHtml).not.toContain("page-footer");
+
+  const whatsNew = await request.get("/was-ist-neu");
+  expect(whatsNew.status()).toBe(200);
+  expect(await whatsNew.text()).toContain("doc-links");
+
   const security = await request.get("/.well-known/security.txt");
   expect(security.status()).toBe(200);
   expect(await security.text()).toContain("Contact:");
@@ -172,6 +192,18 @@ test("las páginas de servicio y security.txt responden sin sesión", async ({ r
   const newsletter = await request.get("/newsletter");
   expect(newsletter.status()).toBe(200);
   expect(await newsletter.text()).toContain("Boletín");
+});
+
+test("el estado enlaza las estadísticas solo para administración", async ({ request }) => {
+  expect(await (await request.get("/status")).text()).not.toContain("/admin/estadisticas");
+
+  await request.post("/api/auth/login", { data: DEMO });
+  expect(await (await request.get("/status")).text()).not.toContain("/admin/estadisticas");
+
+  await request.post("/api/auth/login", {
+    data: { email: "admin@wanderbibliothek.test", password: "demo1234" },
+  });
+  expect(await (await request.get("/status")).text()).toContain("/admin/estadisticas");
 });
 
 test("la API pública responde sin sesión y no filtra cuentas", async ({ request }) => {

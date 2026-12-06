@@ -30,6 +30,9 @@ export type BookLanguage = (typeof BOOK_LANGUAGES)[number];
 /** Opciones del filtro: «Todos» significa no filtrar. */
 export const CATALOG_LANGUAGES = ["Todos", ...BOOK_LANGUAGES] as const;
 
+/** Distancias ofrecidas por el filtro del catálogo y las búsquedas guardadas. */
+export const RADIUS_OPTIONS = [0, 10, 25, 50, 100] as const;
+
 /**
  * Idioma de los libros que toca enseñar en cada idioma de la interfaz.
  *
