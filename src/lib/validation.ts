@@ -806,3 +806,17 @@ export const publishDeviceSchema = z.object({
   code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
 });
 
+
+/**
+ * Parámetros de la API pública del catálogo. Se validan con Zod para que un
+ * `limit`/`offset` malformado devuelva 422 en vez de una página vacía.
+ */
+export const publicWorksQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
+});
+
+export const publicExportQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(5_000).optional(),
+  offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
+});

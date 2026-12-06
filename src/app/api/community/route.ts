@@ -30,7 +30,7 @@ export const GET = route(
     const viewer = { id: user.id, isAdmin: user.isAdmin };
 
     return json({
-      activity: listActivity(12, scopeCity),
+      activity: listActivity(12, scopeCity, user.id),
       conversations: listRecentComments(8, viewer, scopeCity),
       readers: listReaders({
         viewerId: user.id,

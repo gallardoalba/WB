@@ -1,9 +1,9 @@
 import { getDb } from "../db";
 import type { PublicProfile, PublicUser } from "../domain";
 import {
+  areBlocked,
   blockPair,
   distanceParts,
-  isBlocked,
   listingSelect,
   toListingView,
   type ListingRow,
@@ -100,9 +100,15 @@ export function getPublicProfile(
   // «solo yo» no se enseña a nadie más. El nombre siempre se muestra: es lo que
   // permite pedir seguimiento o reconocer a quién se está valorando.
   const visibility = user.profileVisibility;
+  // Un bloqueo, en cualquiera de los dos sentidos, reserva también la cabecera
+  // del perfil: quien bloquea deja de exponer ciudad y biografía a la persona
+  // bloqueada (el nombre se mantiene para poder identificarla).
+  const blockedByEither = viewerId ? areBlocked(viewerId, userId) : false;
   const restricted =
     viewerId !== userId &&
-    (visibility === "private" || (visibility === "followers" && !follow.isFollowing));
+    (blockedByEither ||
+      visibility === "private" ||
+      (visibility === "followers" && !follow.isFollowing));
 
   // Solo datos públicos: nunca correo ni rol.
   const publicUser: PublicUser = {
@@ -129,7 +135,7 @@ export function getPublicProfile(
     followers: restricted ? 0 : follow.followers,
     following: restricted ? 0 : follow.following,
     isFollowing: follow.isFollowing,
-    isBlocked: viewerId ? isBlocked(viewerId, userId) : false,
+    isBlocked: blockedByEither,
     isMe: viewerId === userId,
     restricted,
     memberSince,

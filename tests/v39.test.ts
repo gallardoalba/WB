@@ -141,6 +141,10 @@ test("el enlace opaco solo lleva a rutas internas y conserva el idioma", async (
   insert.run("ntf_test_ok", "/intercambios?t=req_seed_2");
   insert.run("ntf_test_slash", "//evil.example/x");
   insert.run("ntf_test_backslash", "/\\evil.example/x");
+  insert.run("ntf_test_secret", "/cuenta");
+  db.prepare(
+    "UPDATE notifications SET title = 'Título privado', body = 'contenido-secreto' WHERE id = 'ntf_test_secret'",
+  ).run();
 
   const { GET } = await import("../src/app/api/notifications/[notificationId]/go/route.ts");
   const call = async (notificationId: string) => {
@@ -164,6 +168,18 @@ test("el enlace opaco solo lleva a rutas internas y conserva el idioma", async (
     assert.equal(result.url.pathname, "/cuenta", `${id} debe caer en /cuenta`);
     assert.equal(result.url.host, new URL(ok.url.origin).host, `${id} no debe salir del sitio`);
   }
+
+  // El testigo opaco no filtra el texto del aviso: solo redirige, y lo hace sin
+  // cachear ni mandar el `ntf_…` como Referer.
+  const privateResponse = await GET(
+    new Request("http://localhost/api/notifications/ntf_test_secret/go"),
+    { params: Promise.resolve({ notificationId: "ntf_test_secret" }) },
+  );
+  const privateText = await privateResponse.text();
+  assert.equal(privateResponse.headers.get("cache-control"), "no-store");
+  assert.equal(privateResponse.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(privateText.includes("contenido-secreto"), false);
+  assert.equal(privateText.includes("Título privado"), false);
 });
 
 test("una huella que no es la tuya no se acepta", () => {

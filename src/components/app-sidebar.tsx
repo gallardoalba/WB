@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import type { SessionUser, View } from "@/lib/domain";
+import type { ShellUser, View } from "@/lib/domain";
 import { BRAND_FIRST, BRAND_SECOND } from "@/lib/brand";
 import { localePath } from "@/lib/locale";
 import { AccountMenu } from "./account-menu";
@@ -32,7 +32,7 @@ export function AppSidebar({
   onOffer,
   onPrefetch,
 }: {
-  user: SessionUser | null;
+  user: ShellUser | null;
   view: View;
   unreadMessages: number;
   unreadNotifications: number;

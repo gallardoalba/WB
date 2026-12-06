@@ -1,8 +1,10 @@
+"use client";
+
 import Link from "next/link";
 
-import { translate } from "@/lib/i18n";
 import { localePath, type Locale } from "@/lib/locale";
 import { FooterSeparator } from "./footer-sep";
+import { useI18n } from "./i18n-provider";
 import { MastodonLink } from "./mastodon-link";
 
 /**
@@ -42,7 +44,7 @@ export function SiteFooterNav({
   locale: Locale;
   signedIn: boolean;
 }) {
-  const t = (text: string) => translate(locale, text);
+  const { t } = useI18n();
   const href = (path: string) => localePath(locale, path);
   // El punto va dentro del enlace al que sigue: así no puede quedarse solo al
   // principio de una línea cuando el pie envuelve en pantallas estrechas.

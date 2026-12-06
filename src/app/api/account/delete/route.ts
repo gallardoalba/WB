@@ -1,7 +1,7 @@
 import { invalidatePublicData } from "@/lib/revalidate";
 import { cookies } from "next/headers";
 import { json, readJson } from "@/lib/api";
-import { SESSION_COOKIE } from "@/lib/auth";
+import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 import { ApiError } from "@/lib/errors";
 import {
   deleteAccount,
@@ -37,7 +37,7 @@ export const POST = route(
     } catch (error) {
       console.error("No se pudo firmar la instantánea tras borrar la cuenta:", error);
     }
-    (await cookies()).delete(SESSION_COOKIE);
+    (await cookies()).set(SESSION_COOKIE, "", { ...sessionCookieOptions(), maxAge: 0 });
     invalidatePublicData();
     return json({ ok: true });
   },

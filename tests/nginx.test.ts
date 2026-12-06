@@ -172,3 +172,10 @@ test("cada respuesta lleva el id de petición exactamente una vez", () => {
     );
   }
 });
+
+test("el WASM del cifrado viaja comprimido", () => {
+  // libolm se sirve como `.wasm` (153 KB). Sin `application/wasm` en
+  // `gzip_types`, nginx lo manda sin comprimir aunque el resto sí lo esté.
+  const tipos = /gzip_types([\s\S]*?);/.exec(source)?.[1] ?? "";
+  assert.match(tipos, /application\/wasm/, "gzip_types debe incluir application/wasm");
+});

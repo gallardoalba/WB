@@ -147,6 +147,62 @@ export function remindStaleAcceptedRequests(days = 7): number {
 
   return stale.length;
 }
+/** Retención por defecto del historial cifrado: un año. `0` = conservar siempre. */
+const DEFAULT_MESSAGE_RETENTION_DAYS = 365;
+
+function messageRetentionDays(): number {
+  const raw = process.env.MESSAGE_RETENTION_DAYS?.trim();
+  // Sin la variable se aplica el año por defecto; `0` explícito desactiva la poda.
+  if (!raw) return DEFAULT_MESSAGE_RETENTION_DAYS;
+  const days = Number(raw);
+  if (!Number.isFinite(days) || days <= 0) return 0;
+  // Tope de diez años: por encima, el operador debe revisar la política.
+  return Math.min(Math.floor(days), 3650);
+}
+
+/**
+ * Poda el historial de mensajes y las claves de un solo uso ya gastadas.
+ *
+ * Los sobres cuelgan de `messages`/`dm_messages` con `ON DELETE CASCADE`, así
+ * que borrar el mensaje borra su sobre. Por defecto se conserva un año
+ * (`DEFAULT_MESSAGE_RETENTION_DAYS`); `MESSAGE_RETENTION_DAYS=0` desactiva la
+ * poda y un valor mayor ajusta la ventana.
+ */
+export function purgeOldMessages(retentionDays = messageRetentionDays()): {
+  messages: number;
+  directMessages: number;
+  orphanEnvelopes: number;
+  usedOneTimeKeys: number;
+} {
+  if (retentionDays <= 0) {
+    return { messages: 0, directMessages: 0, orphanEnvelopes: 0, usedOneTimeKeys: 0 };
+  }
+  const db = getDb();
+  const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
+  return db.transaction(() => {
+    const messages = db.prepare("DELETE FROM messages WHERE created_at < ?").run(cutoff).changes;
+    const directMessages = db
+      .prepare("DELETE FROM dm_messages WHERE created_at < ?")
+      .run(cutoff).changes;
+    // Higiene para bases antiguas: un sobre sin mensaje ya no sirve para nada.
+    const orphanEnvelopes =
+      db
+        .prepare(
+          "DELETE FROM message_envelopes WHERE NOT EXISTS (SELECT 1 FROM messages m WHERE m.id = message_envelopes.message_id)",
+        )
+        .run().changes +
+      db
+        .prepare(
+          "DELETE FROM dm_message_envelopes WHERE NOT EXISTS (SELECT 1 FROM dm_messages m WHERE m.id = dm_message_envelopes.message_id)",
+        )
+        .run().changes;
+    const usedOneTimeKeys = db
+      .prepare("DELETE FROM device_one_time_keys_used WHERE claimed_at < ?")
+      .run(cutoff).changes;
+    return { messages, directMessages, orphanEnvelopes, usedOneTimeKeys };
+  })();
+}
+
 export type MaintenanceReport = {
   expiredRequests: number;
   sessions: number;
@@ -168,6 +224,14 @@ export type MaintenanceReport = {
   legacyV1Messages: number;
   /** Suscripciones al boletín borradas por antigüedad. */
   newsletterSubscriptions: number;
+  /** Mensajes de intercambio borrados por `MESSAGE_RETENTION_DAYS`. */
+  messages: number;
+  /** Mensajes directos borrados por `MESSAGE_RETENTION_DAYS`. */
+  directMessages: number;
+  /** Sobres huérfanos retirados junto con la poda. */
+  orphanEnvelopes: number;
+  /** Claves de un solo uso ya gastadas y caducadas. */
+  usedOneTimeKeys: number;
   /** Tamaño de la base y del WAL, ya después del checkpoint. */
   db: DbMetrics;
 };
@@ -270,6 +334,8 @@ export function runMaintenance(): MaintenanceReport {
   // no tiene sentido conservar correos indefinidamente sin consentimiento.
   const newsletter = purgeNewsletterSubscriptions();
   const newsletterSubscriptions = newsletter.unsubscribed + newsletter.pending;
+  // Opt-in: sin `MESSAGE_RETENTION_DAYS` devuelve ceros y no toca el historial.
+  const purgedMessages = purgeOldMessages();
 
   // Las portadas cacheadas se acumulan con cada ISBN visitado: se olvidan las
   // que nadie ha pedido en medio año.
@@ -302,6 +368,10 @@ export function runMaintenance(): MaintenanceReport {
     acceptedReminders,
     covers,
     newsletterSubscriptions,
+    messages: purgedMessages.messages,
+    directMessages: purgedMessages.directMessages,
+    orphanEnvelopes: purgedMessages.orphanEnvelopes,
+    usedOneTimeKeys: purgedMessages.usedOneTimeKeys,
     legacyV1Messages,
     // Se mide **después** del checkpoint: es el tamaño que ocupa de verdad.
     db: dbMetrics(),

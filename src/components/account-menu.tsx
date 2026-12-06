@@ -15,14 +15,14 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
-import type { SessionUser } from "@/lib/domain";
+import type { ShellUser } from "@/lib/domain";
 import { api } from "@/lib/client-api";
 import { initialsOf, toneForId } from "@/lib/text";
 import { authPath, localePath } from "@/lib/locale";
 import { useI18n } from "./i18n-provider";
 
 type Props = {
-  user: SessionUser | null;
+  user: ShellUser | null;
   unreadNotifications?: number;
   onOpenNotifications?: () => void;
   onOpenAuth?: () => void;

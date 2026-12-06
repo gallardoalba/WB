@@ -188,3 +188,79 @@ test("el administrador inicial sale del entorno y no se duplica", async () => {
   delete process.env.ADMIN_EMAIL;
   delete process.env.ADMIN_PASSWORD;
 });
+
+test("la poda de mensajes es opt-in y arrastra sus sobres", async () => {
+  const { getDb } = await import("../src/lib/db/index.ts");
+  const db = getDb();
+  const insertMessage = db.prepare(
+    `INSERT INTO messages
+       (id, request_id, sender_id, body, created_at, ciphertext, iv, encrypted, key_id)
+     VALUES (?, 'req_seed_1', 'usr_ana', '', ?, 'cifrado', 'iv', 1, 'k1')`,
+  );
+  insertMessage.run("msg_viejo_poda", "2020-01-01T00:00:00.000Z");
+  insertMessage.run("msg_nuevo_poda", new Date().toISOString());
+  const insertEnvelope = db.prepare(
+    "INSERT INTO message_envelopes (message_id, key_id, ciphertext, iv) VALUES (?, 'k1', 'c', 'i')",
+  );
+  insertEnvelope.run("msg_viejo_poda");
+  insertEnvelope.run("msg_nuevo_poda");
+
+  const antes = process.env.MESSAGE_RETENTION_DAYS;
+  process.env.MESSAGE_RETENTION_DAYS = "30";
+  try {
+    const informe = repo.runMaintenance();
+    assert.ok(informe.messages >= 1, "el mensaje antiguo debe entrar en la poda");
+  } finally {
+    if (antes === undefined) delete process.env.MESSAGE_RETENTION_DAYS;
+    else process.env.MESSAGE_RETENTION_DAYS = antes;
+  }
+
+  const quedan = db
+    .prepare("SELECT id FROM messages WHERE id IN ('msg_viejo_poda','msg_nuevo_poda') ORDER BY id")
+    .all() as { id: string }[];
+  assert.deepEqual(
+    quedan.map((row) => row.id),
+    ["msg_nuevo_poda"],
+    "solo se borra el mensaje fuera de la retención",
+  );
+  const sobres = db
+    .prepare(
+      "SELECT message_id FROM message_envelopes WHERE message_id IN ('msg_viejo_poda','msg_nuevo_poda')",
+    )
+    .all() as { message_id: string }[];
+  assert.deepEqual(
+    sobres.map((row) => row.message_id),
+    ["msg_nuevo_poda"],
+    "el sobre cae con su mensaje (ON DELETE CASCADE)",
+  );
+});
+
+test("sin variable, la retención por defecto es de un año", async () => {
+  const { getDb } = await import("../src/lib/db/index.ts");
+  const db = getDb();
+  const insert = db.prepare(
+    `INSERT INTO messages
+       (id, request_id, sender_id, body, created_at, ciphertext, iv, encrypted, key_id)
+     VALUES (?, 'req_seed_1', 'usr_ana', '', ?, 'cifrado', 'iv', 1, 'k1')`,
+  );
+  const now = Date.now();
+  insert.run("msg_retencion_400", new Date(now - 400 * 24 * 60 * 60 * 1000).toISOString());
+  insert.run("msg_retencion_300", new Date(now - 300 * 24 * 60 * 60 * 1000).toISOString());
+  const previous = process.env.MESSAGE_RETENTION_DAYS;
+  delete process.env.MESSAGE_RETENTION_DAYS;
+  try {
+    repo.runMaintenance();
+  } finally {
+    if (previous !== undefined) process.env.MESSAGE_RETENTION_DAYS = previous;
+  }
+  const quedan = db
+    .prepare(
+      "SELECT id FROM messages WHERE id IN ('msg_retencion_400','msg_retencion_300') ORDER BY id",
+    )
+    .all() as { id: string }[];
+  assert.deepEqual(
+    quedan.map((row) => row.id),
+    ["msg_retencion_300"],
+    "el año por defecto borra lo de 400 días y conserva lo de 300",
+  );
+});

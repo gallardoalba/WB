@@ -32,3 +32,30 @@ test("el registro rechaza un reto instantáneo o manipulado", async () => {
     /Vuelve a enviar/,
   );
 });
+
+test("Turnstile no recibe la IP del cliente", async () => {
+  const previousSecret = process.env.TURNSTILE_SECRET;
+  const previousUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  process.env.TURNSTILE_SECRET = "secreto-de-prueba";
+  process.env.NEXT_PUBLIC_SITE_URL = "https://wanderbibliothek.test";
+  const originalFetch = globalThis.fetch;
+  let body = "";
+  globalThis.fetch = (async (_input, init) => {
+    body = init?.body ? String(init.body) : "";
+    return new Response(JSON.stringify({ success: true, hostname: "wanderbibliothek.test" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  try {
+    await assertHuman({ token: "token-de-turnstile" });
+    assert.equal(body.includes("remoteip"), false, "no se envía la IP a Cloudflare");
+    assert.match(body, /response=token-de-turnstile/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousSecret === undefined) delete process.env.TURNSTILE_SECRET;
+    else process.env.TURNSTILE_SECRET = previousSecret;
+    if (previousUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = previousUrl;
+  }
+});

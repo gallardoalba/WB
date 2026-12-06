@@ -806,3 +806,26 @@ test("el informe de metadatos solo se ofrece a cuentas lectoras", async ({ page 
   await waitForHydration(page);
   await expect(report).toBeVisible();
 });
+
+test("el diálogo de avisos pide la lista al abrirse, no la trae el RSC", async ({ page }) => {
+  // El aviso de valoración de la semilla no debe viajar en el HTML/RSC
+  // inicial: se pide a `/api/notifications` al abrir el diálogo.
+  await login(page, "lucia@wanderbibliothek.test");
+  const before = await page.content();
+  expect(before).not.toContain("Nueva valoración");
+  // La cuenta verificada viaja recortada: el correo solo se necesita para el
+  // banner de verificación y no debe estar en el RSC del armazón.
+  expect(before).not.toContain("lucia@wanderbibliothek.test");
+
+  const responsePromise = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/notifications") && response.request().method() === "GET",
+  );
+  await page.locator(".notification-button").click();
+  const response = await responsePromise;
+  expect(response.ok()).toBeTruthy();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Nueva valoración")).toBeVisible({ timeout: 10_000 });
+});

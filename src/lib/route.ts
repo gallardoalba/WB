@@ -39,9 +39,9 @@ type Cuota = {
   /** Cuenta por usuario (por defecto) o por IP. */
   by?: "user" | "ip";
   /**
-   * `guard` (por defecto) exige mismo origen en las mutaciones, **haya o no**
-   * cuota; `hit` solo cuenta (lecturas y pruebas). La comprobación de origen se
-   * aplica igualmente a cualquier método que no sea de lectura.
+   * Vestigial: se acepta por compatibilidad con llamadas antiguas, pero la
+   * guardia de origen se aplica **siempre** a las mutaciones y las lecturas
+   * nunca la necesitan. El valor no cambia el comportamiento.
    */
   mode?: "guard" | "hit";
 };

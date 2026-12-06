@@ -1,7 +1,17 @@
 import { getDb } from "../db";
 import type { ActivityView, CommunityMetrics, StatsView } from "../domain";
+import { blockPair } from "./shared";
 
-export function listActivity(limit = 8, city: string | null = null): ActivityView[] {
+/**
+ * Muro de actividad. Con `viewerId` se oculta lo de las cuentas bloqueadas
+ * (en cualquiera de los dos sentidos); sin él —la portada anónima cacheada— no
+ * hay a quién filtrar.
+ */
+export function listActivity(
+  limit = 8,
+  city: string | null = null,
+  viewerId: string | null = null,
+): ActivityView[] {
   const rows = getDb()
     .prepare(
       `SELECT e.id, e.type, e.created_at, e.listing_id, u.name AS actor, u.sign_as AS actor_sign_as, b.title
@@ -12,10 +22,12 @@ export function listActivity(limit = 8, city: string | null = null): ActivityVie
        JOIN books b ON b.id = l.book_id
        WHERE l.status <> 'removed' AND u.is_suspended = 0 AND owner.is_suspended = 0
          AND (@city IS NULL OR (l.city = @city AND owner.city_precision <> 'hidden'))
+         AND ${blockPair("@viewerId", "e.actor_id")}
+         AND ${blockPair("@viewerId", "l.owner_id")}
        ORDER BY e.created_at DESC, e.rowid DESC
        LIMIT @take`,
     )
-    .all({ city, take: limit }) as {
+    .all({ city, viewerId, take: limit }) as {
     id: string;
     type: ActivityView["type"];
     created_at: string;

@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import type { SessionUser } from "@/lib/domain";
+import type { ShellUser } from "@/lib/domain";
 import { BRAND_FIRST, BRAND_SECOND } from "@/lib/brand";
 import { translate } from "@/lib/i18n";
 import { localePath, type Locale } from "@/lib/locale";
@@ -31,7 +31,7 @@ export function SiteRail({
   activeRequests = 0,
   unreadNotifications = 0,
 }: {
-  user: SessionUser | null;
+  user: ShellUser | null;
   section: RailSection;
   locale: Locale;
   unreadMessages?: number;

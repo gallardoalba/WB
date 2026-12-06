@@ -1179,3 +1179,22 @@ test("el historial se pagina por cursor sin repetir ni saltarse filas", () => {
   assert.deepEqual([...vistos].sort(), [...todos].sort(), "no falta ninguna");
   assert.equal(repo.countRequests("usr_clara"), todos.length, "el total coincide");
 });
+
+test("listar intercambios prepara un número constante de consultas", () => {
+  // La lista ya no lleva cuatro subconsultas correlacionadas por fila: la
+  // página se enriquece con cuatro consultas agrupadas. Si alguien vuelve al
+  // patrón anterior, el recuento se dispara con el tamaño de la página.
+  const db = dbModule.getDb() as unknown as { prepare: (sql: string) => unknown };
+  const original = db.prepare;
+  let count = 0;
+  db.prepare = function (this: unknown, sql: string) {
+    count += 1;
+    return original.call(this, sql);
+  };
+  try {
+    repo.listRequests("usr_clara");
+  } finally {
+    db.prepare = original;
+  }
+  assert.ok(count <= 6, `la página de intercambios prepara ${count} consultas`);
+});

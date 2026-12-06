@@ -332,3 +332,20 @@ test("las páginas con token de un solo uso no filtran la URL por Referer", () =
     );
   }
 });
+
+test("el limitador de comentarios usa pseudónimo y las cookies de sesión se borran con atributos", () => {
+  const comments = source("src/app/api/books/[bookId]/comments/route.ts");
+  assert.match(comments, /clientKey\(request\)/, "la lectura de comentarios debe pseudonimizar la IP");
+  assert.equal(comments.includes("clientIp(request)"), false, "no se guarda la IP en claro");
+
+  for (const route of ["src/app/api/auth/logout/route.ts", "src/app/api/account/delete/route.ts"]) {
+    const file = source(route);
+    assert.match(file, /sessionCookieOptions\(\)/, `${route}: debe reutilizar los atributos de la cookie`);
+    assert.match(file, /maxAge: 0/, `${route}: debe caducar la cookie`);
+    assert.equal(
+      file.includes(".delete(SESSION_COOKIE)"),
+      false,
+      `${route}: delete() no repite Secure y el navegador rechaza borrar __Host-`,
+    );
+  }
+});

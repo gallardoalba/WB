@@ -22,15 +22,15 @@ src/
     styles/            tokens, typography, structure, cards, dialogs, detail pages
   components/          server shell and interactive islands
   lib/
-    db/                connection, base schema (v2), migrations (v3–v84), seed
+    db/                connection, base schema (v2), migrations (v3–v85), seed
     repo/              SQL queries per domain; `repo.ts` only re-exports
     validation.ts      Zod schemas with translated messages
     secret-box.ts      reversible encryption with a key ring (TOTP)
     e2e.ts             end-to-end encryption (ECDH + HKDF + AES-GCM)
     e2e-v2*.ts         device identity, ratchet, key directory and safety numbers
     route.ts           route wrapper: session, body, quota, errors
-tests/                 1171 unit and integration tests (160 files)
-e2e/                   14 spec files; 91 browser tests in Chromium with Playwright (+ WebCrypto smoke in Firefox and WebKit)
+tests/                 1183 unit and integration tests (160 files)
+e2e/                   14 spec files; 93 browser tests in Chromium with Playwright (+ WebCrypto smoke in Firefox and WebKit)
 deploy/                systemd, nginx, environment template and guide
 ```
 
@@ -104,7 +104,7 @@ The API has 98 route files under `src/app/api`. `route()` (`src/lib/route.ts`) a
 - `appeals` keeps a snapshot of the sanction (reason, date and sanctioner), the appeal text and its review, including whether it was reviewed by the team or by an external reviewer and that person's name; a partial unique index allows only one open appeal per sanction.
 - Provenance: every copy created by closing an exchange keeps `from_listing_id` (where it came from) and `from_request_id` (which exchange; unique, so a retry cannot duplicate the copy). `getCopyJourney()` walks that chain and returns an **aggregate** journey — ordered cities, month and year, and accumulated kilometres — with no names or identifiers; a stop whose owner hides their city (v48) carries no city and does not add kilometres. `users.show_journey` (v56, on by default) lets the current owner hide the whole journey: it then returns nothing for everyone else and stays visible to them, marked as hidden.
 
-Migrations are versioned with `PRAGMA user_version` (currently v84). A new installation starts from `SCHEMA_V2` and its indexes and runs the 82 steps up to v84; existing ones climb the ladder in `src/lib/db/migrations.ts`, which preserves the data still in use; migrations that retire a feature delete its own schema and data (v61, v65, v67). The most relevant for reading today's code are:
+Migrations are versioned with `PRAGMA user_version` (currently v85). A new installation starts from `SCHEMA_V2` and its indexes and runs the 83 steps up to v85; existing ones climb the ladder in `src/lib/db/migrations.ts`, which preserves the data still in use; migrations that retire a feature delete its own schema and data (v61, v65, v67). The most relevant for reading today's code are:
 
 - **v40** — One key slot per platform (the browser uses `web`) and one encrypted envelope per key.
 - **v44** — When an exchange closes, the receiver gets a copy of their own.
@@ -140,6 +140,7 @@ Migrations are versioned with `PRAGMA user_version` (currently v84). A new insta
 - **v82** — Identifier uniqueness moves from scheme/value to book/scheme/value, so two editions can share a Wikidata or GND authority.
 - **v83** — Saved-search alerts store a composite cursor `(created_at, listing_id)`, so a batch boundary cannot skip listings published in the same millisecond, and category/language/condition indexes support the facets.
 - **v84** — Duplicate `want` notifications are removed and a partial unique index on `(user_id, listing_id)` prevents two maintenance passes from notifying the same listing twice.
+- **v85** — Indexes for activity walls (`events.actor_id`), request ordering (`requests.updated_at`), notifications, reviews, blocks, direct-message reads, comment likes, newsletter tokens and book recency, avoiding full scans on hot paths.
 
 The detail of every step lives in that file and in its git history.
 
@@ -265,6 +266,7 @@ Outside production, `WANDERBIBLIOTHEK_ALLOW_PLAINTEXT=1` permits cleartext secre
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET` | unset | Enable Cloudflare Turnstile on registration. Read at request time (not baked into the bundle); the secret without the public key refuses to start, because every sign-up would be rejected. |
 | `REQUIRE_EMAIL_VERIFICATION` | production: required | In production a confirmed address is required to publish, request, comment and write; `0` disables it and `1` forces it outside production. |
 | `AUDIT_RETENTION_DAYS` | `730` | Days `admin_audit` is kept (0 = forever). |
+| `MESSAGE_RETENTION_DAYS` | `365` | Days of exchange and direct messages (and their envelopes) kept. `0` keeps them forever; otherwise the cron deletes older messages and spent one-time keys. |
 | `LEGAL_*` | unset | Controller, address, contact and optional details for `/datenschutz` and `/aviso-legal`. |
 | `TRANSPARENCY_SIGNING_KEY` | unset | Ed25519 private key (PKCS#8 in base64, or PEM) used to sign the daily catalogue snapshots. Without it, catalogue snapshots are published unsigned and v2 device activation/proof answers `503`. |
 | `E2E_V1_SUNSET` | unset | ISO date from which v1 envelopes are rejected with `410`. |
@@ -275,7 +277,7 @@ The canonical template is `deploy/env.example`: it holds the variables an operat
 
 ## Tests and continuous integration
 
-`npm test` runs 1171 unit and integration tests in 160 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 91 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
+`npm test` runs 1183 unit and integration tests in 160 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 93 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
 
 `npm run test:coverage` enforces minimum thresholds of 92 % lines, 80 % branches and 88 % functions. Two of the browser tests are guards rather than features: `e2e/accesibilidad.spec.ts` runs **axe** (WCAG 2.0/2.1 A and AA) on the home page, the catalogue, a copy page and the sign-in dialog and fails on `serious` or `critical` findings, and `e2e/rendimiento.spec.ts` checks that a catalogue visit stays under a **byte budget** and that no single image goes over 250 KB — the guard against covers going back to the 1.3 MB originals. The budget is measured against the production build, so it only runs in CI. Continuous integration (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, `test`, `test:coverage`, `build`, `npm audit --omit=dev`, the browser tests and a build of the Docker image, which is then scanned with Trivy. The image scan only fails on **critical vulnerabilities that have a fix**; `npm audit --omit=dev` follows npm's rule and can also fail on high or unfixed advisories.
 
@@ -296,7 +298,7 @@ npx playwright install chromium && npm run test:e2e
 - `npm run simulacro:restauracion` copies a database, restores it in an empty directory, starts the production build against it and checks health, version, catalogue and export. It writes a JSON report with the measured RTO under `.data/reports/`.
 - `npm run carga:publica` runs a read-only load test against public and health routes, with configurable concurrency, duration and p95/error thresholds. Use staging or a local copy, not production without coordination.
 - `npm run db:verify` is the restore rehearsal: it decrypts the newest backup (or the one given as an argument), opens it read-only like the app would, runs `integrity_check` and `foreign_key_check`, checks the schema version and counts the main tables. It exits non-zero when the backup cannot be restored. The `wanderbibliothek-verify.timer` runs it every Sunday against the latest backup, so a copy that no longer restores shows up in the journal instead of on the day it is needed.
-- `POST /api/cron/maintenance` with `Authorization: Bearer $MAINTENANCE_TOKEN` expires requests, purges sessions, notifications and quotas, deletes old activity (`events`, 180 days), resolved reports (1 year), resolved appeals (2 years) and the moderation audit according to `AUDIT_RETENTION_DAYS`.
+- `POST /api/cron/maintenance` with `Authorization: Bearer $MAINTENANCE_TOKEN` expires requests, purges sessions, notifications and quotas, deletes old activity (`events`, 180 days), resolved reports (1 year), resolved appeals (2 years) and the moderation audit according to `AUDIT_RETENTION_DAYS`; it also prunes messages, their envelopes and spent one-time keys according to `MESSAGE_RETENTION_DAYS` (one year by default; `0` keeps them forever).
 - `npm run user:verify -- <address>` and `npm run admin:2fa-off -- <address>` are the emergency exits when mail or the second factor locks someone out.
 - `npm run moderator:create -- <address> 'password'` creates a moderation-only account (no suspensions); `npm run admin:create` keeps creating administrators.
 - `npm run informe:moderacion -- [--days 30] [--json]` prints aggregate moderation figures — reports, measures, suspensions and appeals — without names or individual cases.

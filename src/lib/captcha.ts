@@ -7,7 +7,6 @@ export type HumanCheck = {
   startedAt?: number | null;
   /** Reto firmado emitido por `/api/auth/challenge` (sustituye al reloj del cliente). */
   challenge?: string | null;
-  ip?: string | null;
 };
 
 const MIN_FILL_MS = 1_200;
@@ -74,8 +73,9 @@ export async function assertHuman(input: HumanCheck): Promise<void> {
 
   if (secret) {
     if (!input.token) throw new ApiError(400, "Completa la verificación humana.");
+    // No se envía `remoteip`: Cloudflare no necesita la IP del lector para
+    // validar el token y así se evita una transferencia de dato personal.
     const body = new URLSearchParams({ secret, response: input.token });
-    if (input.ip && input.ip !== "direct") body.set("remoteip", input.ip);
 
     let success = false;
     try {

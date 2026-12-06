@@ -9,7 +9,7 @@ import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth"
 import { getLocale } from "@/lib/i18n-server";
 import { hashPassword } from "@/lib/password";
 import { createUser } from "@/lib/repo";
-import { clientIp, clientKey, guard, hasClientIp, hit, pseudonymizeEmail } from "@/lib/throttle";
+import { clientKey, guard, hasClientIp, hit, pseudonymizeEmail } from "@/lib/throttle";
 import { registerSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
 
@@ -30,7 +30,6 @@ export const POST = route<undefined, "none">(
       honeypot: input.website,
       startedAt: input.startedAt,
       challenge: input.challenge,
-      ip: clientIp(request),
     });
     // Cuota por correo: evita crear cuentas en cadena con la misma dirección.
     const emailKey = pseudonymizeEmail(input.email);

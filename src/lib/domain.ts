@@ -216,6 +216,36 @@ export type SessionUser = {
   onboardingChecklistDismissed: boolean;
 };
 
+/**
+ * Lo mínimo de la cuenta que necesita el armazón cliente.
+ *
+ * El RSC no debe serializar `bio`, preferencias ni el correo de una cuenta ya
+ * verificada: esos datos solo los usa `/cuenta`, que los pide por su cuenta.
+ */
+export type ShellUser = {
+  id: string;
+  name: string;
+  city: string;
+  /** Vacío cuando la cuenta ya está verificada: el banner no lo necesita. */
+  email: string;
+  emailVerified: boolean;
+  isAdmin: boolean;
+  isModerator: boolean;
+};
+
+export function toShellUser(user: SessionUser | null): ShellUser | null {
+  if (!user) return null;
+  return {
+    id: user.id,
+    name: user.name,
+    city: user.city,
+    email: user.emailVerified ? "" : user.email,
+    emailVerified: user.emailVerified,
+    isAdmin: user.isAdmin,
+    isModerator: user.isModerator,
+  };
+}
+
 /** Visibilidad del perfil (v48). */
 export type ProfileVisibility = "members" | "followers" | "private";
 /** Si la ciudad se enseña o se queda en «una ciudad» (v48). */
@@ -502,7 +532,7 @@ export type ConversationView = {
 };
 
 export type AppSnapshot = {
-  user: SessionUser | null;
+  user: ShellUser | null;
   view: View;
   filters: {
     q: string;
@@ -543,12 +573,8 @@ export type AppSnapshot = {
   readersTotal: number;
   publicLists: ReadingListView[];
   stats: StatsView;
-  notifications: NotificationView[];
   unreadNotifications: number;
   unreadMessages: number;
-  myPublished: number;
-  /** Ciudades para las que esta cuenta quiere recibir novedades. */
-  availabilityAlerts: string[];
   /**
    * Qué le falta a la cuenta para completar el arranque. Solo se calcula en la
    * portada de una sesión iniciada; fuera de ahí llega todo en `false`.

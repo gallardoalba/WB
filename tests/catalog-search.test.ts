@@ -107,6 +107,27 @@ test("el catálogo va de quince en quince y el scroll pide una fila", async () =
   assert.equal(fuera.items.length, 7);
 });
 
+test("el catálogo resuelve total y página en una sola pasada", () => {
+  const user = nuevaCuenta("Pasada", "pasada-sola-consulta@example.test");
+  publicar(user.id, "Consulta Única Del Catálogo", "Autora", null);
+  const db = dbModule.getDb() as unknown as { prepare: (sql: string) => unknown };
+  const original = db.prepare;
+  let count = 0;
+  db.prepare = function (this: unknown, sql: string) {
+    count += 1;
+    return original.call(this, sql);
+  };
+  let page: ReturnType<typeof repo.catalogPage>;
+  try {
+    page = repo.catalogPage(null, catalogParams({ q: "consulta única del catálogo" }));
+  } finally {
+    db.prepare = original;
+  }
+  assert.equal(page.items.length, 1);
+  assert.equal(page.total, 1);
+  assert.ok(count <= 1, `el catálogo prepara ${count} consultas para una página con resultados`);
+});
+
 test("el buscador ignora términos demasiado cortos y los comodines de SQL", () => {
   assert.deepEqual(repo.searchBooks(""), []);
   assert.deepEqual(repo.searchBooks(" a "), []);

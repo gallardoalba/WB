@@ -2654,6 +2654,40 @@ function migrateToV84(db: Db) {
   db.pragma("user_version = 84");
 }
 
+function migrateToV85(db: Db) {
+  // Índices para consultas calientes y para el borrado/exportación de cuenta.
+  // Todos son idempotentes y cubren filtros que hoy recorrían la tabla entera.
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS events_actor_created
+      ON events(actor_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS requests_updated
+      ON requests(updated_at DESC);
+    CREATE INDEX IF NOT EXISTS notifications_user_created
+      ON notifications(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS reviews_author
+      ON reviews(author_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS blocks_blocked
+      ON blocks(blocked_id);
+    CREATE INDEX IF NOT EXISTS dm_reads_user
+      ON dm_reads(user_id);
+    CREATE INDEX IF NOT EXISTS book_comment_likes_user
+      ON book_comment_likes(user_id);
+    CREATE INDEX IF NOT EXISTS newsletter_token_hash
+      ON newsletter_subscriptions(token_hash);
+    CREATE INDEX IF NOT EXISTS newsletter_unsubscribe_token_hash
+      ON newsletter_subscriptions(unsubscribe_token_hash);
+    CREATE INDEX IF NOT EXISTS books_created
+      ON books(created_at DESC);
+    CREATE INDEX IF NOT EXISTS listings_owner_book
+      ON listings(owner_id, book_id);
+    CREATE INDEX IF NOT EXISTS follows_follower_created
+      ON follows(follower_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS book_comments_status_root
+      ON book_comments(status, parent_id, created_at DESC);
+  `);
+  db.pragma("user_version = 85");
+}
+
 export function migrate(db: Db) {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
@@ -2826,6 +2860,7 @@ export function migrate(db: Db) {
   if (userVersion(db) < 82) db.transaction(() => migrateToV82(db))();
   if (userVersion(db) < 83) db.transaction(() => migrateToV83(db))();
   if (userVersion(db) < 84) db.transaction(() => migrateToV84(db))();
+  if (userVersion(db) < 85) db.transaction(() => migrateToV85(db))();
 
   backfillSearchKeys(db);
 }

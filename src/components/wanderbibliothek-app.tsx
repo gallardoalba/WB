@@ -98,7 +98,8 @@ import {
   type AppSnapshot,
   type CommunityTab,
   type ListingView,
-  type SessionUser,
+  type NotificationView,
+  type ShellUser,
   type SortMode,
   type View,
 } from "@/lib/domain";
@@ -165,6 +166,9 @@ const COMMUNITY_TAB_LABELS: Record<CommunityTab, MessageKey> = {
 
 const COMMUNITY_TABS_ORDER = Object.keys(COMMUNITY_TAB_LABELS) as CommunityTab[];
 
+/** Lista vacía estable: los avisos se cargan al abrir el diálogo. */
+const EMPTY_NOTIFICATIONS: NotificationView[] = [];
+
 /**
  * Monta el diálogo la primera vez que se abre y lo deja montado a partir de
  * ahí. Así su código no se carga al arrancar (era lo que retrasaba la
@@ -208,14 +212,14 @@ export default function WanderbibliothekApp({
    */
   turnstileSiteKey?: string | null;
 }) {
-  const { user: sessionUser, view, filters, listings, total, page, pageSize, hasMore, requests, requestsTotal, archivedRequests, archivedRequestsTotal, activeRequests, activity, conversations, readers, readersTotal, publicLists, stats, unreadNotifications, unreadMessages, notifications, onboarding } = snapshot;
+  const { user: sessionUser, view, filters, listings, total, page, pageSize, hasMore, requests, requestsTotal, archivedRequests, archivedRequestsTotal, activeRequests, activity, conversations, readers, readersTotal, publicLists, stats, unreadNotifications, unreadMessages, onboarding } = snapshot;
   /**
    * Entrada optimista: al iniciar sesión la cabecera pasa a «dentro» con la
    * respuesta del propio `POST /api/auth/login`, sin esperar a que termine el
    * `router.refresh()`. Cuando el refresco llega, el valor del servidor vuelve
    * a mandar (y si falla, la sesión optimista se descarta sola).
    */
-  const [user, addOptimisticUser] = useOptimistic<SessionUser | null, SessionUser>(
+  const [user, addOptimisticUser] = useOptimistic<ShellUser | null, ShellUser>(
     sessionUser,
     (_actual, next) => next,
   );
@@ -823,7 +827,7 @@ export default function WanderbibliothekApp({
   // Entra la cuenta `nextUser` en la transición para que la cabecera cambie en
   // el mismo fotograma en que se pide la instantánea nueva al servidor.
   const refresh = useCallback(
-    (nextUser?: SessionUser) => {
+    (nextUser?: ShellUser) => {
       startTransition(() => {
         if (nextUser) addOptimisticUser(nextUser);
         router.refresh();
@@ -2001,8 +2005,9 @@ export default function WanderbibliothekApp({
           setNotificationsOpen(false);
           clearQueryParams("notifications");
         }}
-        notifications={notifications}
+        notifications={EMPTY_NOTIFICATIONS}
         unread={unreadNotifications}
+        autoLoad
         onMarkRead={markNotificationsRead}
         onRefresh={refresh}
       />

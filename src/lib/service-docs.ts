@@ -558,6 +558,56 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
     ],
     sections: [
       {
+        id: "1-2-1",
+        heading: "1.2.1",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Correcciones de privacidad, seguridad y rendimiento desde 1.2.0:",
+              "Korrekturen zu Datenschutz, Sicherheit und Leistung seit 1.2.0:",
+              "Privacy, security and performance fixes since 1.2.0:",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "Privacidad: el hilo directo respeta «solo yo» y «solo a quienes me siguen»; el bloqueo también reserva el perfil y la actividad; la ciudad oculta no se filtra por APIs ni cachés.",
+                "Datenschutz: Der Direktchat respektiert «Nur ich» und «Nur für Personen, die mir folgen»; eine Blockierung verbirgt auch Profil und Aktivität; eine versteckte Stadt wird nicht über APIs oder Caches preisgegeben.",
+                "Privacy: direct threads respect “only me” and “only people who follow me”; blocking also hides the profile and activity; a hidden city no longer leaks through APIs or caches.",
+              ),
+              t(
+                locale,
+                "Seguridad: la cookie de sesión `__Host-` se borra de verdad al salir o eliminar la cuenta; los comentarios pseudonimizan la IP; Turnstile ya no recibe la IP del lector.",
+                "Sicherheit: Das Sitzungs-Cookie `__Host-` wird beim Abmelden oder Löschen des Kontos wirklich entfernt; Kommentare pseudonymisieren die IP; Turnstile erhält nicht mehr die IP der lesenden Person.",
+                "Security: the `__Host-` session cookie is really removed on logout or account deletion; comments pseudonymise the IP; Turnstile no longer receives the reader's IP.",
+              ),
+              t(
+                locale,
+                "Mensajería: el historial cifrado se conserva un año por defecto (`MESSAGE_RETENTION_DAYS`; 0 = conservar siempre) y los sobres E2E se podan con sus mensajes.",
+                "Nachrichten: Der verschlüsselte Verlauf wird standardmäßig ein Jahr aufbewahrt (`MESSAGE_RETENTION_DAYS`; 0 = immer behalten), und E2E-Umschläge werden mit ihren Nachrichten gelöscht.",
+                "Messaging: encrypted history is kept for one year by default (`MESSAGE_RETENTION_DAYS`; 0 = keep forever), and E2E envelopes are pruned with their messages.",
+              ),
+              t(
+                locale,
+                "Rendimiento: menos consultas en intercambios, catálogo y directorio; nuevos índices (esquema v85); pruebas Merkle cacheadas; avisos bajo demanda; el diccionario completo ya no viaja al cliente; miniaturas optimizadas y WASM comprimido.",
+                "Leistung: weniger Abfragen für Tausch, Katalog und Verzeichnis; neue Indizes (Schema v85); zwischengespeicherte Merkle-Nachweise; Hinweise auf Abruf; das vollständige Wörterbuch wird nicht mehr an den Client gesendet; optimierte Vorschaubilder und komprimiertes WASM.",
+                "Performance: fewer queries for exchanges, catalogue and directory; new indexes (schema v85); cached Merkle proofs; on-demand notifications; the full dictionary no longer ships to the client; optimised thumbnails and compressed WASM.",
+              ),
+              t(
+                locale,
+                "Se corrige responder a un comentario de otra edición de la misma obra y la validación de `limit`/`offset` de la API pública.",
+                "Das Antworten auf einen Kommentar einer anderen Ausgabe desselben Werks und die Validierung von `limit`/`offset` der öffentlichen API wurden korrigiert.",
+                "Responding to a comment on another edition of the same work and the public API's `limit`/`offset` validation are fixed.",
+              ),
+            ],
+          },
+        ],
+      },
+      {
         id: "1-2-0",
         heading: "1.2.0",
         blocks: [
