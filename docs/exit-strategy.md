@@ -1,10 +1,10 @@
-# Estrategia de salida
+# Exit strategy
 
-- **Datos**: exportación CSV/JSON y backup SQLite cifrado.
-- **Código**: AGPL, imágenes firmadas y build reproducible.
-- **Correo**: proveedor sustituible por webhook.
-- **Hosting**: contenedor y volumen de datos portables.
-- **Metadatos**: ISBN y CSV/JSON; no se depende de un catálogo propietario.
-- **Comunicación**: RSS y exportación de seguidores cuando la plataforma lo permita.
+- **Data**: CSV/JSON export and encrypted SQLite backup.
+- **Code**: AGPL, signed images and reproducible build.
+- **Email**: provider replaceable by webhook.
+- **Hosting**: portable container and data volume.
+- **Metadata**: ISBN and CSV/JSON; no dependency on a proprietary catalogue.
+- **Communication**: RSS and follower export when the platform allows it.
 
-Probar una salida completa al menos una vez al año.
+Test a complete exit at least once a year.

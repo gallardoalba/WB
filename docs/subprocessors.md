@@ -1,11 +1,11 @@
-# Subencargados y proveedores
+# Subprocessors and providers
 
-| Proveedor | Función | Datos | Contrato | Alternativa |
+| Provider | Function | Data | Contract | Alternative |
 |---|---|---|---|---|
-| Hosting/VPS | ejecución | base y tráfico | según operador | contenedor + volumen |
-| Brevo o webhook de correo | entrega de correo | dirección, asunto y texto | DPA del proveedor | webhook propio |
-| Open Library / DNB | metadatos ISBN | ISBN y consulta | API pública | alta manual |
-| GitHub | código y releases | código y artefactos | términos del servicio | autoalojado |
-| Mastodon | comunicación | contenido público | términos de la instancia | RSS propio |
+| Hosting/VPS | execution | database and traffic | per operator | container + volume |
+| Brevo or email webhook | email delivery | address, subject and text | provider DPA | own webhook |
+| Open Library / DNB | ISBN metadata | ISBN and query | public API | manual entry |
+| GitHub | code and releases | code and artefacts | terms of service | self-hosted |
+| Mastodon | communication | public content | instance terms | own RSS |
 
-No se envían mensajes E2E ni datos de la bandeja a ningún proveedor. Revisar este registro en cada cambio de proveedor.
+No E2E messages or inbox data are sent to any provider. Review this register on every provider change.

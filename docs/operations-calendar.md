@@ -1,7 +1,7 @@
-# Calendario operativo
+# Operations calendar
 
-- **Diario**: salud, cola de correo, errores.
-- **Semanal**: backups, espacio en disco, dependencias críticas.
-- **Mensual**: revisión de logs, métricas y reportes de calidad.
-- **Trimestral**: accesos, dependencias, restauración y revisión legal.
-- **Anual**: salida/restauración completa, renovación de claves y informe de transparencia.
+- **Daily**: health, mail queue, errors.
+- **Weekly**: backups, disk space, critical dependencies.
+- **Monthly**: review logs, metrics and quality reports.
+- **Quarterly**: access, dependencies, restore and legal review.
+- **Yearly**: full exit/restore, key rotation and transparency report.

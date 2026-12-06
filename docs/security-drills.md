@@ -1,34 +1,34 @@
-# Simulacros de seguridad
+# Security drills
 
-## Trimestral
-- Restauración de backup.
-- Revisión de accesos y 2FA.
-- Comprobación de `security.txt`.
-- Revisión de dependencias y CVEs.
+## Quarterly
+- Backup restore.
+- Access and 2FA review.
+- `security.txt` check.
+- Dependency and CVE review.
 
-## Anual
-- Sustitución de un servicio no crítico.
-- Ejercicio de comunicación de incidente.
-- Revisión del modelo de amenazas.
-- Revisión de retención y contratos.
+## Yearly
+- Replacement of a non-critical service.
+- Incident communication exercise.
+- Threat model review.
+- Retention and contract review.
 
-Registrar fecha, participantes, resultado y acciones.
+Record date, participants, result and actions.
 
-## Estado de evidencias
+## Evidence status
 
-| Procedimiento | Estado |
+| Procedure | Status |
 | --- | --- |
-| Restauración de backup | Ejecutada el 2026-12-05 con el esquema v84 mediante `npm run simulacro:restauracion`; RTO 628 ms (589 ms de arranque + 34 ms de copia/restauración), 5/5 comprobaciones |
-| Revisión de accesos y 2FA | Pendiente de la próxima revisión trimestral |
-| `security.txt` | Comprobado en CI; revisar caducidad cada trimestre |
-| Dependencias y CVEs | Revisión automatizada; informe trimestral pendiente |
-| Simulación de incidente | Pendiente |
-| Rotación de secretos | Script disponible (`npm run rotate:secrets`); ejecución real pendiente |
-| Revocación de accesos administrativos | Pendiente de la próxima revisión |
-| Rollback de versión | Procedimiento documentado; ensayo pendiente |
-| Sustitución de servicio no crítico | Pendiente |
+| Backup restore | Run on 2026-12-05 with schema v84 using `npm run simulacro:restauracion`; RTO 628 ms (589 ms startup + 34 ms copy/restore), 5/5 checks |
+| Access and 2FA review | Pending the next quarterly review |
+| `security.txt` | Checked in CI; review expiry every quarter |
+| Dependencies and CVEs | Automated review; quarterly report pending |
+| Incident simulation | Pending |
+| Secret rotation | Script available (`npm run rotate:secrets`); real execution pending |
+| Revocation of administrative access | Pending the next review |
+| Version rollback | Documented procedure; drill pending |
+| Replacement of a non-critical service | Pending |
 
-## Registro
+## Log
 
-- **2026-12-05 — Simulacro local con v84.** `npm run simulacro:restauracion -- --source /tmp/opencode/e2e-audit7/wb.db`: copia consistente, restauración en directorio vacío, migración v84, arranque de `next start`, `/api/health` en 589 ms y simulacro completo en 628 ms, con 5/5 comprobaciones (salud, versión, catálogo, exportación y portada). Informe en `.data/reports/restauracion-2026-12-05T16-42-36-941Z.json`.
-- **2026-12-05 — Restauración real (local).** Copia cifrada de 2,1 MB generada con `db:backup`; restaurada con `db:restore-drill` en un directorio limpio. Resultado: integridad `ok`, 66 tablas, esquema v81 (histórico; la base actual está en v84), 1 libro de prueba, restauración aceptada por el código actual. Aviso sin impacto: la base de prueba no tenía carpeta de portadas.
+- **2026-12-05 — Local drill with v84.** `npm run simulacro:restauracion -- --source /tmp/opencode/e2e-audit7/wb.db`: consistent copy, restore into an empty directory, v84 migration, `next start` startup, `/api/health` in 589 ms and the full drill in 628 ms, with 5/5 checks (health, version, catalogue, export and home page). Report at `.data/reports/restauracion-2026-12-05T16-42-36-941Z.json`.
+- **2026-12-05 — Real restore (local).** Encrypted 2.1 MB copy generated with `db:backup`; restored with `db:restore-drill` into a clean directory. Result: integrity `ok`, 66 tables, schema v81 (historical; the current database is at v84), 1 test book, restore accepted by the current code. Non-impacting warning: the test database had no covers directory.

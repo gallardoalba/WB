@@ -1,16 +1,16 @@
-# Radar tecnológico
+# Technology radar
 
-| Tecnología | Estado | Nota |
+| Technology | Status | Note |
 |---|---|---|
-| Next.js 16 | adoptar | framework principal |
-| SQLite + FTS5 | adoptar | suficiente para el catálogo |
-| better-sqlite3 | adoptar | una conexión, un proceso |
-| Node.js 24 | adoptar | LTS de producción |
-| Playwright | adoptar | e2e y accesibilidad |
-| Mastodon/ActivityPub | adoptar con cautela | comunicación y federación |
-| Solr/Elasticsearch | no adoptar | complejidad innecesaria |
-| BMS/ILS, MARC/PICA | no adoptar | fuera de alcance |
-| IA generativa | descartar | fuera de alcance; solo sugerencias deterministas |
-| Sugerencias deterministas | adoptar | duplicados y etiquetas por reglas |
+| Next.js 16 | adopt | main framework |
+| SQLite + FTS5 | adopt | sufficient for the catalogue |
+| better-sqlite3 | adopt | one connection, one process |
+| Node.js 24 | adopt | production LTS |
+| Playwright | adopt | e2e and accessibility |
+| Mastodon/ActivityPub | adopt with caution | communication and federation |
+| Solr/Elasticsearch | do not adopt | unnecessary complexity |
+| BMS/ILS, MARC/PICA | do not adopt | out of scope |
+| Generative AI | discard | out of scope; deterministic suggestions only |
+| Deterministic suggestions | adopt | duplicates and tags by rules |
 
-Revisar versiones y fin de soporte en cada release.
+Review versions and end-of-support dates on every release.

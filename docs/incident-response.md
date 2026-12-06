@@ -1,10 +1,10 @@
-# Runbook de incidentes
+# Incident runbook
 
-1. **Detectar y confirmar.** Salud, errores, backups o aviso externo. Abrir un canal privado.
-2. **Contener.** Revocar tokens, cerrar sesiones, pausar cron, aislar el servicio si hay indicios de acceso.
-3. **Preservar.** Copiar logs y base antes de cambios destructivos. No borrar evidencia.
-4. **Comunicar.** Aviso interno y, si hay datos personales afectados, evaluar obligaciones GDPR.
-5. **Recuperar.** Restaurar backup verificado, desplegar imagen firmada y comprobar salud.
-6. **Aprender.** Postmortem sin culpables, acciones con responsable y fecha.
+1. **Detect and confirm.** Health, errors, backups or an external report. Open a private channel.
+2. **Contain.** Revoke tokens, close sessions, pause cron, isolate the service if there are signs of access.
+3. **Preserve.** Copy logs and the database before destructive changes. Do not delete evidence.
+4. **Communicate.** Internal notice and, if personal data is affected, assess GDPR obligations.
+5. **Recover.** Restore a verified backup, deploy the signed image and check health.
+6. **Learn.** Blameless postmortem, actions with owner and date.
 
-Contacto: security@wanderbibliothek.org. No usar canales públicos para detalles explotables.
+Contact: security@wanderbibliothek.org. Do not use public channels for exploitable details.

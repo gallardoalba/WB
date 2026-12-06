@@ -1,4 +1,4 @@
-# API pública
+# Public API
 
 Base: `https://wanderbibliothek.org`
 
@@ -7,8 +7,16 @@ Base: `https://wanderbibliothek.org`
 - `GET /api/public/export?format=csv|json&limit=1000&offset=0`
 - `GET /api/public/openapi.json`
 
-La exportación devuelve una página acotada del catálogo, no el catálogo entero en memoria: por defecto **1000 obras** y como máximo **5000** por respuesta. Acepta `limit` y `offset` y devuelve `X-Total-Count`, `X-Limit` y `X-Offset` para recorrer el catálogo por páginas.
+The export returns a bounded page of the catalogue, not the entire catalogue in
+memory: **1000 works** by default and at most **5000** per response. It accepts
+`limit` and `offset` and returns `X-Total-Count`, `X-Limit` and `X-Offset` to
+page through the catalogue.
 
-Las respuestas de la API pública usan **`Cache-Control: no-store`**: un cambio de visibilidad, ciudad o ejemplares no se queda en cachés intermedias. El índice en proceso se invalida al mutar y, además, comprueba `PRAGMA data_version` para detectar escrituras de otras conexiones; la copia en memoria nunca sirve datos de una revisión anterior.
+Public API responses use **`Cache-Control: no-store`**: a change of visibility,
+city or copies does not remain in intermediate caches. The in-process index is
+invalidated on mutation and also checks `PRAGMA data_version` to detect writes
+from other connections; the in-memory copy never serves data from a previous
+revision.
 
-Solo lectura, sin datos personales, con cuotas por IP. Los cambios de contrato se anuncian en «Novedades».
+Read-only, without personal data, with per-IP quotas. Contract changes are
+announced in “What's new”.

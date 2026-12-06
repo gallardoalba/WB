@@ -1,13 +1,13 @@
-# Mapa de datos
+# Data map
 
-| Dominio | Tablas | Finalidad | Acceso |
+| Domain | Tables | Purpose | Access |
 |---|---|---|---|
-| Cuentas | users, sessions, auth_attempts | identidad y acceso | mínimo, admin acotado |
-| Catálogo | works, books, listings, listing_tags | catálogo y disponibilidad | público sin datos personales |
-| Intercambios | requests, messages, message_envelopes | coordinación E2E | participantes |
-| Social | comments, reviews, follows, lists | comunidad | según visibilidad |
-| Moderación | reports, appeals, admin_audit | seguridad y convivencia | moderación |
-| Operación | jobs, throttle, metrics_samples | entrega y salud | operación |
-| Nuevos | book_identifiers, entities, book_contributors, saved_searches, metadata_reports, newsletter_subscriptions, search_misses, notifications | metadatos, alertas, boletín y calidad | según función |
+| Accounts | users, sessions, auth_attempts | identity and access | minimal, scoped admin |
+| Catalogue | works, books, listings, listing_tags | catalogue and availability | public, without personal data |
+| Exchanges | requests, messages, message_envelopes | E2E coordination | participants |
+| Social | comments, reviews, follows, lists | community | according to visibility |
+| Moderation | reports, appeals, admin_audit | safety and coexistence | moderation |
+| Operations | jobs, throttle, metrics_samples | delivery and health | operations |
+| New | book_identifiers, entities, book_contributors, saved_searches, metadata_reports, newsletter_subscriptions, search_misses, notifications | metadata, alerts, newsletter and quality | according to function |
 
-Regla: ningún dato personal en la API pública ni en JSON-LD.
+Rule: no personal data in the public API or in JSON-LD.

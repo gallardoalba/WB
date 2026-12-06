@@ -1,10 +1,10 @@
-# Formación básica de seguridad
+# Basic security training
 
-Para administración y moderación:
+For administration and moderation:
 
-- Contraseñas largas, gestor de contraseñas y 2FA.
-- Phishing y verificación por un segundo canal.
-- Manejo de enlaces y tokens de un solo uso.
-- Qué no pegar en issues, chats o correos.
-- Cómo reportar un incidente y a quién.
-- Límites del E2E y qué se puede prometer.
+- Long passwords, a password manager and 2FA.
+- Phishing and verification through a second channel.
+- Handling links and one-time tokens.
+- What not to paste into issues, chats or emails.
+- How to report an incident and to whom.
+- E2E limits and what can be promised.

@@ -1,16 +1,16 @@
-# Retención de datos
+# Data retention
 
-| Dato | Retención | Notas |
+| Data | Retention | Notes |
 |---|---|---|
-| Sesiones | hasta expiración | se purgan en mantenimiento |
-| Notificaciones leídas | 90 días | las no leídas, 180 |
-| Eventos de actividad | 180 días | agregados para métricas |
-| Reportes resueltos | 1 año | auditoría de moderación aparte |
-| Apelaciones resueltas | 2 años | texto libre |
-| Auditoría de moderación | 730 días | configurable |
-| Búsquedas sin resultados | 180 días | texto normalizado máximo 60 caracteres, día y contador; se descartan correo, teléfono y URL; puede contener nombres propios; sin usuario ni IP; `purgeSearchMisses(180)` |
-| Suscripciones al boletín | bajas: 1 año; pendientes con token caducado hace más de 90 días; confirmadas: hasta la baja | `purgeNewsletterSubscriptions()` en el cron de mantenimiento |
-| Correos pendientes | según cola | se purgan al entregar o fallar |
-| Backups | según política del host | cifrados y fuera del servidor |
+| Sessions | until expiry | purged during maintenance |
+| Read notifications | 90 days | unread, 180 |
+| Activity events | 180 days | aggregated for metrics |
+| Resolved reports | 1 year | moderation audit stored separately |
+| Resolved appeals | 2 years | free text |
+| Moderation audit | 730 days | configurable |
+| Searches with no results | 180 days | normalised text up to 60 characters, day and counter; email, phone and URL are discarded; may contain proper names; no user or IP; `purgeSearchMisses(180)` |
+| Newsletter subscriptions | unsubscribed: 1 year; pending with a token expired more than 90 days ago; confirmed: until unsubscribe | `purgeNewsletterSubscriptions()` in the maintenance cron |
+| Pending emails | according to the queue | purged on delivery or failure |
+| Backups | according to host policy | encrypted and off-server |
 
-Cualquier cambio debe reflejarse en `/datenschutz` y en el código.
+Any change must be reflected in `/datenschutz` and in the code.

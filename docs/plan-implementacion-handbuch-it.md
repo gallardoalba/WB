@@ -1,136 +1,136 @@
-# Plan de implementación: mejoras inspiradas en el *Handbuch IT in Bibliotheken*
+# Implementation plan: improvements inspired by the *Handbuch IT in Bibliotheken*
 
-- **Estado:** implementado en la rama `feature/plan-handbuch-it`; en revisión
-- **Ámbito:** repositorio principal de Wanderbibliothek
-- **Base:** evaluación del [Handbuch IT in Bibliotheken](https://it-in-bibliotheken.de/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de))
-- **Principio rector:** adoptar prácticas de biblioteca que mejoren el catálogo y la comunidad sin convertir Wanderbibliothek en un BMS institucional.
-
----
-
-## 1. Resumen ejecutivo
-
-Wanderbibliothek ya tiene una base sólida: catálogo con ISBN, búsqueda FTS5, listas, intercambios, mensajería E2E, moderación, backups, SBOM/SLSA, imágenes firmadas, tarjetas sociales y bot de Mastodon. El manual aporta sobre todo **disciplina en metadatos, descubrimiento, accesibilidad, privacidad operativa y comunicación**.
-
-Este plan se organiza en trece paquetes de trabajo pequeños y reversibles. Los principales son:
-
-1. Identificadores y datos de autoridad.
-3. Facetas y recuperación de búsquedas sin resultados.
-4. Búsquedas guardadas y alertas.
-5. Calidad de datos y reporte de errores.
-6. UX, personas y accesibilidad.
-7. Seguridad y privacidad operativa.
-8. Comunicación, API pública e interoperabilidad.
-9. Experiencia móvil, offline y centro de ayuda.
-10. Ciclo de vida tecnológico, dependencias y continuidad.
-
-La segunda revisión del manual añade los paquetes 12 y 13 y refuerza el descubrimiento geográfico, la gobernanza del cambio, el mapa de datos, el registro legal y el kit para bibliotecas aliadas.
-
-La IA generativa se descarta explícitamente: solo se conservan sugerencias deterministas de duplicados y etiquetas. **No se adopta** BMS/ILS, MARC21/PICA, Z39.50/SRU, SIP2/NCIP/PAIA, Solr/Elasticsearch, repositorios digitales, METS/MODS ni IIIF.
+- **Status:** implemented on branch `feature/plan-handbuch-it`; under review
+- **Scope:** main Wanderbibliothek repository
+- **Basis:** evaluation of the [Handbuch IT in Bibliotheken](https://it-in-bibliotheken.de/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de))
+- **Guiding principle:** adopt library practices that improve the catalogue and the community without turning Wanderbibliothek into an institutional BMS.
 
 ---
 
-## 1.1. Estado de implementación en esta rama
+## 1. Executive summary
 
-| Área | Estado |
+Wanderbibliothek already has a solid base: an ISBN catalogue, FTS5 search, lists, exchanges, E2E messaging, moderation, backups, SBOM/SLSA, signed images, social cards and a Mastodon bot. The manual mainly contributes **discipline in metadata, discovery, accessibility, operational privacy and communication**.
+
+This plan is organised into thirteen small, reversible work packages. The main ones are:
+
+1. Identifiers and authority data.
+3. Facets and recovery of searches with no results.
+4. Saved searches and alerts.
+5. Data quality and error reporting.
+6. UX, personas and accessibility.
+7. Security and operational privacy.
+8. Communication, public API and interoperability.
+9. Mobile experience, offline and help centre.
+10. Technology lifecycle, dependencies and continuity.
+
+The second review of the manual adds packages 12 and 13 and strengthens geographic discovery, change governance, the data map, the legal register and the partner library kit.
+
+Generative AI is explicitly discarded: only deterministic duplicate and tag suggestions are kept. **Not adopted:** BMS/ILS, MARC21/PICA, Z39.50/SRU, SIP2/NCIP/PAIA, Solr/Elasticsearch, digital repositories, METS/MODS or IIIF.
+
+---
+
+## 1.1. Implementation status on this branch
+
+| Area | Status |
 | --- | --- |
-| Catálogo, identificadores, citas, facetas, alertas, API y newsletter web | Implementado y cubierto por pruebas automatizadas |
-| Administración de metadatos y reportes | Implementado; el tiempo de resolución se mide con el informe de calidad |
-| Accesibilidad | Comprobación automatizada con axe; revisión manual pendiente según `docs/accesibilidad-manual.md` |
-| Restauración | Simulacro local reproducible con `npm run simulacro:restauracion` y evidencia registrada |
-| Seguridad operativa | Runbooks y tabla de evidencias en `docs/security-drills.md`; simulacro de incidente y rotación real pendientes |
-| App Android, push y caché offline | Fuera de este repositorio; no se presenta como implementado hasta verificarlo en la app real |
-| Licencia del manual | CC BY 4.0 según el apartado 1.5; el pie de la edición aún muestra 3.0 DE, confirmar con la publicación antes de reutilizar textos |
+| Catalogue, identifiers, citations, facets, alerts, API and web newsletter | Implemented and covered by automated tests |
+| Metadata administration and reports | Implemented; resolution time is measured with the quality report |
+| Accessibility | Automated axe check; manual review pending per `docs/accesibilidad-manual.md` |
+| Restore | Reproducible local drill with `npm run simulacro:restauracion` and recorded evidence |
+| Operational security | Runbooks and evidence table in `docs/security-drills.md`; incident drill and real rotation pending |
+| Android app, push and offline cache | Outside this repository; not presented as implemented until verified in the real app |
+| Manual licence | CC BY 4.0 per section 1.5; the edition footer still shows 3.0 DE, confirm with the publication before reusing texts |
 
-La documentación distingue explícitamente entre código implementado, prueba automatizada y procedimiento operativo pendiente. No se considera “terminado” un paquete solo por tener una página o un runbook.
-
----
-
-## 2. Objetivos y no-objetivos
-
-### Objetivos
-
-- Mejorar la calidad y la interoperabilidad del catálogo.
-- Hacer el descubrimiento más útil sin añadir infraestructura pesada.
-- Reducir el riesgo operativo y documentar las garantías de privacidad.
-- Mejorar la accesibilidad y la experiencia de las tareas clave.
-- Dar a la comunidad canales de comunicación y participación sostenibles.
-- Medir el impacto con datos propios, agregados y sin analítica de terceros.
-
-### No-objetivos
-
-- Sustituir SQLite/FTS5 por un motor de búsqueda externo.
-- Implantar un sistema de gestión bibliotecaria institucional.
-- Gestionar préstamo, adquisiciones, licencias o presupuesto de biblioteca.
-- Digitalizar fondos, alojar repositorios o servir IIIF.
-- Incorporar IA generativa ni enviar datos a modelos o proveedores externos.
-- Copiar el manual sin adaptarlo al contexto de intercambio entre particulares.
+The documentation explicitly distinguishes between implemented code, automated test and pending operational procedure. A package is not considered “done” just because it has a page or a runbook.
 
 ---
 
-## 3. Principios de diseño
+## 2. Objectives and non-objectives
 
-1. **Cambios pequeños y reversibles.** Migraciones aditivas, feature flags cuando haga falta y rollback documentado.
-2. **SQLite primero.** FTS5 y consultas de agregación antes que nuevas bases de datos.
-3. **Datos abiertos, personas protegidas.** JSON-LD, citas y API pública de solo lectura; nunca datos personales en catálogo público.
-4. **Privacidad por diseño.** Sin analítica de terceros, retención definida, minimización y consentimiento explícito.
-5. **Accesibilidad como requisito.** WCAG 2.2 AA como objetivo, con pruebas automatizadas y revisión manual.
-6. **Interoperabilidad sin dependencia.** Formatos estándar y APIs documentadas; nada de lock-in.
-7. **Documentación y atribución.** ADRs, guías operativas y crédito al manual cuando se reutilicen ideas.
+### Objectives
 
----
+- Improve the quality and interoperability of the catalogue.
+- Make discovery more useful without adding heavy infrastructure.
+- Reduce operational risk and document privacy guarantees.
+- Improve accessibility and the experience of key tasks.
+- Give the community sustainable communication and participation channels.
+- Measure impact with first-party, aggregated data and no third-party analytics.
 
-## 4. Línea base
+### Non-objectives
 
-Ya existe y se reutiliza:
-
-- `works`, `books` y `listings` como aproximación a obra/edición/ejemplar.
-- Búsqueda y filtros con SQLite FTS5.
-- Importación de metadatos por ISBN (DNB/Open Library).
-- Categorías, etiquetas, portadas, listas de lectura y libros similares.
-- Mensajería E2E v1/v2, notificaciones y correo transaccional.
-- Moderación, 2FA, exportación y borrado de cuenta.
-- Backups cifrados, restauración, SBOM, SLSA, imágenes firmadas y health checks.
-- Pruebas unitarias/integración, Playwright, axe y presupuesto de bytes.
-- Bot y analítica de Mastodon en el repositorio `@wanderbibliothek/mastodon`.
-
-Lo que falta o está incompleto:
-
-- Identificadores persistentes y datos de autoridad.
-- Exportación de citas.
-- Facetas y búsquedas guardadas.
-- Flujo de reporte de errores de metadatos.
-- Declaración de accesibilidad y programa de usabilidad.
-- Runbook de incidentes, `security.txt` y página de estado.
-- API pública documentada.
-- Newsletter/digest con doble opt-in.
+- Replace SQLite/FTS5 with an external search engine.
+- Implement an institutional library management system.
+- Manage lending, acquisitions, licences or library budgets.
+- Digitise collections, host repositories or serve IIIF.
+- Introduce generative AI or send data to external models or providers.
+- Copy the manual without adapting it to the context of exchange between individuals.
 
 ---
 
-## 5. Paquetes de trabajo
+## 3. Design principles
 
-Cada paquete incluye objetivo, alcance, diseño técnico, pruebas, criterios de aceptación y esfuerzo orientativo.
+1. **Small, reversible changes.** Additive migrations, feature flags when needed and documented rollback.
+2. **SQLite first.** FTS5 and aggregation queries before new databases.
+3. **Open data, protected people.** JSON-LD, citations and a read-only public API; never personal data in the public catalogue.
+4. **Privacy by design.** No third-party analytics, defined retention, minimisation and explicit consent.
+5. **Accessibility as a requirement.** WCAG 2.2 AA as the target, with automated tests and manual review.
+6. **Interoperability without dependency.** Standard formats and documented APIs; no lock-in.
+7. **Documentation and attribution.** ADRs, operational guides and credit to the manual when ideas are reused.
 
-### WP1. Identificadores y datos de autoridad
+---
 
-**Objetivo:** que cada obra y cada autoría tengan identificadores estables y verificables.
+## 4. Baseline
 
-**Alcance**
+Already exists and is reused:
 
-- Tabla `book_identifiers` para ISBN, Wikidata, GND, ORCID, ISNI, OCLC, DOI y URLs de referencia.
-- Tabla `entities` y `book_contributors` para autores, traductores, editoriales y otros roles, con `authority_id` opcional.
-- Normalización de identificadores y validación de ISBN.
-- Reconciliación asistida con Wikidata/GND; revisión humana antes de guardar.
-- `sameAs` en JSON-LD.
+- `works`, `books` and `listings` as an approximation of work/edition/copy.
+- Search and filters with SQLite FTS5.
+- ISBN metadata import (DNB/Open Library).
+- Categories, tags, covers, reading lists and similar books.
+- E2E v1/v2 messaging, notifications and transactional email.
+- Moderation, 2FA, export and account deletion.
+- Encrypted backups, restore, SBOM, SLSA, signed images and health checks.
+- Unit/integration tests, Playwright, axe and byte budget.
+- Mastodon bot and analytics in the `@wanderbibliothek/mastodon` repository.
 
-**Diseño técnico**
+What is missing or incomplete:
 
-- Migraciones aditivas en `src/lib/db/migrations.ts` (`v80`–`v84`), actualizando `SCHEMA_VERSION`.
-- Repositorio `src/lib/repo/identifiers.ts`; las entidades y contribuyentes viven en el mismo módulo.
-- Endpoints internos de administración para proponer y aprobar identificadores.
-- Vista de ficha con identificadores y enlaces externos.
-- Script de importación/reconciliación en `scripts/`.
+- Persistent identifiers and authority data.
+- Citation export.
+- Facets and saved searches.
+- Metadata error reporting flow.
+- Accessibility statement and usability programme.
+- Incident runbook, `security.txt` and status page.
+- Documented public API.
+- Newsletter/digest with double opt-in.
 
-**Esquema propuesto**
+---
+
+## 5. Work packages
+
+Each package includes objective, scope, technical design, tests, acceptance criteria and an indicative effort.
+
+### WP1. Identifiers and authority data
+
+**Objective:** every work and every authorship should have stable, verifiable identifiers.
+
+**Scope**
+
+- `book_identifiers` table for ISBN, Wikidata, GND, ORCID, ISNI, OCLC, DOI and reference URLs.
+- `entities` and `book_contributors` tables for authors, translators, publishers and other roles, with an optional `authority_id`.
+- Identifier normalisation and ISBN validation.
+- Assisted reconciliation with Wikidata/GND; human review before saving.
+- `sameAs` in JSON-LD.
+
+**Technical design**
+
+- Additive migrations in `src/lib/db/migrations.ts` (`v80`–`v84`), updating `SCHEMA_VERSION`.
+- `src/lib/repo/identifiers.ts` repository; entities and contributors live in the same module.
+- Internal administration endpoints to propose and approve identifiers.
+- Work page view with identifiers and external links.
+- Import/reconciliation script in `scripts/`.
+
+**Proposed schema**
 
 ```sql
 CREATE TABLE book_identifiers (
@@ -165,86 +165,86 @@ CREATE TABLE book_contributors (
 );
 ```
 
-**Pruebas**
+**Tests**
 
-- Validación de ISBN y normalización de esquemas.
-- Reconciliación con datos simulados de Wikidata/GND.
-- JSON-LD válido y con `sameAs`.
-- Migración idempotente y compatible con datos existentes.
+- ISBN validation and scheme normalisation.
+- Reconciliation with simulated Wikidata/GND data.
+- Valid JSON-LD with `sameAs`.
+- Idempotent migration compatible with existing data.
 
-**Criterios de aceptación**
+**Acceptance criteria**
 
-- Una obra puede tener varios identificadores y varios contribuyentes.
-- La ficha muestra enlaces verificables.
-- El JSON-LD valida con el validador de schema.org.
-- No se rompen `books`, `works` ni `listings` existentes.
+- A work can have several identifiers and several contributors.
+- The work page shows verifiable links.
+- The JSON-LD validates with the schema.org validator.
+- Existing `books`, `works` and `listings` are not broken.
 
-**Esfuerzo:** M/L (4-6 semanas). **Depende de:** WP2 para citas y WP9 para API pública.
-
----
-
-### WP2. Exportación de citas — descartado
-
-Se retiró de esta entrega: no encaja en el uso previsto de la plataforma y añadía una superficie de interoperabilidad bibliográfica que el proyecto no quiere mantener ahora.
-
-### WP3. Facetas y recuperación de búsquedas sin resultados
-
-**Objetivo:** mejorar el descubrimiento sin cambiar de motor de búsqueda.
-
-**Alcance**
-
-- Facetas por categoría, etiqueta, idioma, ciudad, estado del ejemplar y disponibilidad.
-- Conteos coherentes con la búsqueda actual.
-- Chips de filtros activos y limpieza de filtros.
-- Sugerencias cuando no hay resultados: sinónimos, etiquetas cercanas, obras similares y ampliación de ciudad.
-- Registro agregado de búsquedas sin resultados para mejorar el catálogo.
-- Vista de mapa/lista por ciudad y proximidad, con agregación y sin direcciones exactas.
-
-**Diseño técnico**
-
-- Endpoint `GET /api/catalog/facets` con consultas `GROUP BY` sobre las tablas existentes.
-- Índices SQLite para las columnas usadas en facetas.
-- Componente de facetas en `/descubrir` y en la vista móvil.
-- Cache corto en proceso si el catálogo crece.
-- Agregación por ciudad o barrio; nunca coordenadas de personas ni direcciones exactas.
-
-**Pruebas**
-
-- Conteos de facetas iguales a los resultados filtrados.
-- Combinaciones de facetas y orden.
-- Búsquedas sin resultados con sugerencias.
-- E2E de filtros y accesibilidad con axe.
-
-**Criterios de aceptación**
-
-- Añadir o quitar una faceta no pierde el resto de filtros.
-- La URL es compartible y el estado se puede reconstruir.
-- La tasa de búsquedas sin resultados se puede medir.
-- El mapa no permite inferir direcciones ni identificar personas.
-
-**Esfuerzo:** M (2-3 semanas).
+**Effort:** M/L (4-6 weeks). **Depends on:** WP2 for citations and WP9 for the public API.
 
 ---
 
-### WP4. Búsquedas guardadas y alertas
+### WP2. Citation export — discarded
 
-**Objetivo:** que quien busca un libro pueda recibir avisos cuando aparezca.
+Removed from this delivery: it does not fit the intended use of the platform and added a bibliographic interoperability surface that the project does not want to maintain now.
 
-**Alcance**
+### WP3. Facets and recovery of searches with no results
 
-- Guardar una búsqueda con nombre.
-- Alertas por nuevos ejemplares que cumplan los filtros.
-- Frecuencia configurable y baja fácil.
-- Reutilización de notificaciones y correo existentes.
+**Objective:** improve discovery without changing the search engine.
 
-**Diseño técnico**
+**Scope**
 
-- Tabla `saved_searches` con consulta serializada en JSON validado.
-- Tarea de mantenimiento que evalúa búsquedas y crea notificaciones.
-- Límite por cuenta y por día para evitar abusos.
-- Enlace de baja en cada aviso.
+- Facets by category, tag, language, city, copy condition and availability.
+- Counts consistent with the current search.
+- Active filter chips and filter clearing.
+- Suggestions when there are no results: synonyms, nearby tags, similar works and city broadening.
+- Aggregated logging of searches with no results to improve the catalogue.
+- Map/list view by city and proximity, with aggregation and without exact addresses.
 
-**Esquema propuesto**
+**Technical design**
+
+- `GET /api/catalog/facets` endpoint with `GROUP BY` queries over the existing tables.
+- SQLite indexes for the columns used in facets.
+- Facet component on `/descubrir` and in the mobile view.
+- Short in-process cache if the catalogue grows.
+- Aggregation by city or district; never people's coordinates or exact addresses.
+
+**Tests**
+
+- Facet counts equal to the filtered results.
+- Facet combinations and order.
+- Searches with no results with suggestions.
+- E2E for filters and accessibility with axe.
+
+**Acceptance criteria**
+
+- Adding or removing a facet does not lose the other filters.
+- The URL is shareable and the state can be reconstructed.
+- The rate of searches with no results can be measured.
+- The map does not allow inferring addresses or identifying people.
+
+**Effort:** M (2-3 weeks).
+
+---
+
+### WP4. Saved searches and alerts
+
+**Objective:** people searching for a book can receive notices when it appears.
+
+**Scope**
+
+- Save a search with a name.
+- Alerts for new copies that match the filters.
+- Configurable frequency and easy unsubscribe.
+- Reuse of existing notifications and email.
+
+**Technical design**
+
+- `saved_searches` table with a serialised query in validated JSON.
+- Maintenance task that evaluates searches and creates notifications.
+- Per-account and per-day limit to prevent abuse.
+- Unsubscribe link in every notice.
+
+**Proposed schema**
 
 ```sql
 CREATE TABLE saved_searches (
@@ -257,442 +257,442 @@ CREATE TABLE saved_searches (
 );
 ```
 
-**Pruebas**
+**Tests**
 
-- Serialización y validación de filtros.
-- No duplicar avisos para el mismo ejemplar.
-- Límites por cuenta.
-- E2E de alta y baja.
+- Serialisation and validation of filters.
+- Do not duplicate notices for the same copy.
+- Per-account limits.
+- E2E for sign-up and unsubscribe.
 
-**Criterios de aceptación**
+**Acceptance criteria**
 
-- Una búsqueda guardada genera como máximo un aviso por ejemplar nuevo.
-- La baja funciona desde el correo y desde la cuenta.
-- No se envían correos sin consentimiento.
+- A saved search generates at most one notice per new copy.
+- Unsubscribe works from email and from the account.
+- No email is sent without consent.
 
-**Esfuerzo:** M (1-2 semanas).
-
----
-
-### WP5. Calidad de datos y reporte de errores
-
-**Objetivo:** convertir la corrección de fichas en un proceso visible y medible.
-
-**Alcance**
-
-- Botón «informar de un error en esta ficha».
-- Cola de revisión en administración.
-- Informe periódico de calidad: campos vacíos, ISBN inválidos, duplicados probables, autores sin autoridad.
-- Normalización de espacios, mayúsculas y títulos.
-
-**Diseño técnico**
-
-- Tabla `metadata_reports` o reutilización de `reports` con un tipo específico.
-- Repositorio y endpoints con cuota y moderación.
-- Script `scripts/calidad-catalogo.ts` para informes.
-- Panel de administración con filtros y estados.
-
-**Pruebas**
-
-- Alta, resolución y descarte de reportes.
-- Cálculo de métricas de calidad.
-- Permisos y cuotas.
-- E2E del formulario.
-
-**Criterios de aceptación**
-
-- Cualquier persona puede reportar sin exponer datos personales.
-- La administración ve una cola priorizada.
-- El informe de calidad se puede ejecutar sin tocar producción.
-
-**Esfuerzo:** S/M (1-2 semanas).
+**Effort:** M (1-2 weeks).
 
 ---
 
-### WP6. UX, personas y accesibilidad
+### WP5. Data quality and error reporting
 
-**Objetivo:** mejorar las tareas clave con evidencia, no con intuiciones.
+**Objective:** turn record correction into a visible, measurable process.
 
-**Alcance**
+**Scope**
 
-- 4-5 personas documentadas.
-- 5 pruebas de usabilidad con método *think aloud*.
-- Métricas de éxito de tareas: publicar, buscar, pedir, cancelar, reportar.
-- Declaración de accesibilidad pública (WCAG 2.2 AA / BITV como referencia).
-- Checklist de los 13 puntos del *Servicestandard* (DIN SPEC 66336).
+- “Report an error on this record” button.
+- Review queue in administration.
+- Periodic quality report: empty fields, invalid ISBNs, probable duplicates, authors without an authority.
+- Normalisation of spaces, capitalisation and titles.
 
-**Diseño técnico**
+**Technical design**
 
-- `docs/personas.md` y `docs/usabilidad.md`.
-- Página `/barrierefreiheit` con compromiso, limitaciones conocidas y contacto.
-- Plantilla de issue para hallazgos de usabilidad.
-- Revisión con axe y pruebas manuales de teclado y lector de pantalla.
+- `metadata_reports` table or reuse of `reports` with a specific type.
+- Repository and endpoints with quota and moderation.
+- `scripts/calidad-catalogo.ts` script for reports.
+- Administration panel with filters and states.
 
-**Pruebas**
+**Tests**
 
-- axe en las páginas clave.
-- Navegación completa con teclado.
-- Contraste y zoom al 200 %.
-- Guion de prueba con 5 personas.
+- Create, resolve and discard reports.
+- Calculation of quality metrics.
+- Permissions and quotas.
+- E2E for the form.
 
-**Criterios de aceptación**
+**Acceptance criteria**
 
-- La declaración de accesibilidad está publicada y es honesta.
-- Los hallazgos críticos tienen issue y prioridad.
-- Las tareas clave tienen una métrica base.
+- Anyone can report without exposing personal data.
+- Administration sees a prioritised queue.
+- The quality report can be run without touching production.
 
-**Esfuerzo:** S/M (1-2 semanas de preparación y ejecución).
+**Effort:** S/M (1-2 weeks).
 
 ---
 
-### WP7. Seguridad y privacidad operativa
+### WP6. UX, personas and accessibility
 
-**Objetivo:** documentar y probar lo que ya se hace bien, y cerrar huecos operativos.
+**Objective:** improve key tasks with evidence, not intuition.
 
-**Alcance**
+**Scope**
+
+- 4-5 documented personas.
+- 5 usability tests with the *think aloud* method.
+- Task success metrics: publish, search, request, cancel, report.
+- Public accessibility statement (WCAG 2.2 AA / BITV as reference).
+- Checklist of the 13 points of the *Servicestandard* (DIN SPEC 66336).
+
+**Technical design**
+
+- `docs/personas.md` and `docs/usabilidad.md`.
+- `/barrierefreiheit` page with commitment, known limitations and contact.
+- Issue template for usability findings.
+- Review with axe and manual keyboard and screen-reader tests.
+
+**Tests**
+
+- axe on the key pages.
+- Full keyboard navigation.
+- Contrast and 200 % zoom.
+- Test script with 5 people.
+
+**Acceptance criteria**
+
+- The accessibility statement is published and honest.
+- Critical findings have an issue and priority.
+- Key tasks have a baseline metric.
+
+**Effort:** S/M (1-2 weeks of preparation and execution).
+
+---
+
+### WP7. Security and operational privacy
+
+**Objective:** document and test what is already done well, and close operational gaps.
+
+**Scope**
 
 - `/.well-known/security.txt`.
-- Runbook de incidentes y contactos.
-- Simulacro de restauración de backup.
-- Página de estado o monitorización externa.
-- Registro de subencargados, retención y modelo de amenazas.
-- Política de actualización de dependencias y revisión de CVEs.
-- Mapa de datos: qué dato vive dónde, finalidad, base legal, retención y acceso.
-- Registro legal: RGPD, BITV, términos, responsabilidad y contratos.
-- Revisión trimestral de accesos y permisos.
-- Formación básica de seguridad para administración y moderación.
-- Límites y documentación de las garantías E2E.
+- Incident runbook and contacts.
+- Backup restore drill.
+- Status page or external monitoring.
+- Register of subprocessors, retention and threat model.
+- Dependency update policy and CVE review.
+- Data map: which data lives where, purpose, legal basis, retention and access.
+- Legal register: GDPR, BITV, terms, liability and contracts.
+- Quarterly access and permission review.
+- Basic security training for administration and moderation.
+- Limits and documentation of E2E guarantees.
 
-**Diseño técnico**
+**Technical design**
 
 - `public/.well-known/security.txt`.
 - `docs/incident-response.md`, `docs/data-retention.md`, `docs/threat-model.md`.
 - `docs/data-map.md`, `docs/legal-register.md`, `docs/access-review.md`, `docs/security-training.md`.
-- `src/app/status/page.tsx` con estado de base, jobs y versión (sin secretos).
-- Scripts de verificación de backups y restauración ya existentes, documentados.
-- Registro de decisiones de seguridad en `docs/adr/`.
+- `src/app/status/page.tsx` with database, job and version status (no secrets).
+- Existing backup verification and restore scripts, documented.
+- Record of security decisions in `docs/adr/`.
 
-**Pruebas**
+**Tests**
 
-- Restauración completa en entorno de prueba.
-- Comprobación de `security.txt`.
-- Revisión de logs sin datos personales.
-- Checklist de incidente simulada.
+- Full restore in a test environment.
+- `security.txt` check.
+- Log review without personal data.
+- Simulated incident checklist.
 
-**Criterios de aceptación**
+**Acceptance criteria**
 
-- Cualquier persona puede reportar una vulnerabilidad.
-- El equipo sabe qué hacer en la primera hora de un incidente.
-- La restauración se ha probado en los últimos 90 días.
-- La política de retención coincide con el código.
-- Existe un mapa de datos y un registro legal revisados.
-- Los accesos se revisan al menos cada trimestre.
+- Anyone can report a vulnerability.
+- The team knows what to do in the first hour of an incident.
+- Restore has been tested in the last 90 days.
+- The retention policy matches the code.
+- A reviewed data map and legal register exist.
+- Access is reviewed at least every quarter.
 
-**Esfuerzo:** S/M (1-2 semanas).
-
----
-
-### WP8. Comunicación, comunidad y newsletter
-
-**Objetivo:** sostener la comunicación sin depender de plataformas opacas.
-
-**Alcance**
-
-- Calendario editorial y plantillas de contenido.
-- Newsletter o digest con doble opt-in.
-- Texto alternativo obligatorio en imágenes sociales.
-- RSS/Atom y evaluación de ActivityPub.
-- Presencia activa en `openbiblio.social`.
-- Guía de estilo y tono.
-- Gestión del cambio: anuncio previo, notas de release, periodo de comentarios y migración de hábitos.
-- Sección «Novedades» en web/app y resumen mensual.
-- Ayuda contextual enlazada al centro de ayuda.
-
-**Diseño técnico**
-
-- Reutilizar la cola de correo y las notificaciones existentes.
-- Tabla de suscripciones con token de confirmación y baja.
-- Plantillas de correo sin seguimiento.
-- `docs/comunicacion.md` con pilares, frecuencia y ejemplos.
-- `docs/change-management.md` con el proceso de anuncio, prueba y adopción.
-- Reutilizar las tarjetas sociales y los textos del bot de Mastodon.
-
-**Pruebas**
-
-- Alta, confirmación y baja.
-- No enviar a direcciones no confirmadas.
-- Enlaces de baja válidos y de un solo uso.
-- Texto alternativo en las tarjetas.
-
-**Criterios de aceptación**
-
-- Ningún correo se envía sin consentimiento verificable.
-- La baja es inmediata y visible.
-- El calendario editorial cubre al menos un trimestre.
-- Cada cambio relevante tiene anuncio, notas y canal de comentarios.
-
-**Esfuerzo:** M (1-2 semanas).
+**Effort:** S/M (1-2 weeks).
 
 ---
 
-### WP9. API pública e interoperabilidad
+### WP8. Communication, community and newsletter
 
-**Objetivo:** permitir que otras personas y proyectos reutilicen el catálogo sin exponer datos personales.
+**Objective:** sustain communication without depending on opaque platforms.
 
-**Alcance**
+**Scope**
 
-- API de solo lectura: obras, ediciones, disponibilidad agregada y metadatos.
-- Especificación OpenAPI publicada.
-- Exportación CSV/JSON del catálogo.
-- Evaluar Atom/OAI-PMH para bibliotecas aliadas.
-- Kit para bibliotecas aliadas: CSV/JSON, widget de búsqueda embebible y guía de integración.
-- Límites de uso, cache y documentación.
+- Editorial calendar and content templates.
+- Newsletter or digest with double opt-in.
+- Mandatory alternative text on social images.
+- RSS/Atom and evaluation of ActivityPub.
+- Active presence on `openbiblio.social`.
+- Style and tone guide.
+- Change management: advance announcement, release notes, comment period and habit migration.
+- “What's new” section on web/app and monthly summary.
+- Contextual help linked to the help centre.
 
-**Diseño técnico**
+**Technical design**
 
-- Rutas `src/app/api/public/works/route.ts` y `.../[id]/route.ts`.
-- Serializador que excluya usuarios, ciudades exactas si se considera, y datos de contacto.
-- `src/app/api/public/openapi.json/route.ts` o archivo estático generado.
-- `src/app/api/public/export/route.ts` para CSV/JSON.
-- Rate limit por IP y por token si se añade.
-- Documentación en `docs/api-publica.md` y `docs/partners.md`.
+- Reuse the existing mail queue and notifications.
+- Subscription table with confirmation and unsubscribe token.
+- Email templates without tracking.
+- `docs/comunicacion.md` with pillars, frequency and examples.
+- `docs/change-management.md` with the announcement, testing and adoption process.
+- Reuse the social cards and Mastodon bot texts.
 
-**Pruebas**
+**Tests**
 
-- Contratos JSON estables.
-- Ausencia de datos personales.
-- Límites y errores.
-- Validación de OpenAPI.
+- Sign-up, confirmation and unsubscribe.
+- Do not send to unconfirmed addresses.
+- Valid, one-time unsubscribe links.
+- Alternative text on the cards.
 
-**Criterios de aceptación**
+**Acceptance criteria**
 
-- La API responde sin sesión y no revela personas.
-- La documentación permite integrarse en una tarde.
-- Los cambios de contrato se anuncian y versionan.
-- Una biblioteca aliada puede importar el catálogo y enlazar las fichas sin hablar con el equipo.
+- No email is sent without verifiable consent.
+- Unsubscribe is immediate and visible.
+- The editorial calendar covers at least one quarter.
+- Every relevant change has an announcement, notes and a comment channel.
 
-**Esfuerzo:** M (1-2 semanas).
-
----
-
-### WP10. Sugerencias deterministas (sin IA generativa)
-
-**Objetivo:** ayudar a revisar el catálogo con reglas explícitas y datos propios.
-
-**Alcance**
-
-- Detección de duplicados por título, autoría, ISBN y palabras compartidas.
-- Sugerencia de etiquetas a partir del género y de otras obras de la misma categoría.
-- Ninguna generación de texto, resumen, normalización automática ni proveedor externo.
-- IA generativa descartada explícitamente; no se enviarán datos a modelos.
-
-**Diseño técnico**
-
-- Funciones puras y consultas SQLite; sin llamadas de red.
-- Resultados como sugerencia, nunca aplicación automática.
-- Revisión humana en administración.
-
-**Pruebas**
-
-- Casos de duplicado y no duplicado.
-- Etiquetas sugeridas sin repetir las existentes.
-- Sin dependencias externas ni datos personales.
-
-**Criterios de aceptación**
-
-- Todo el comportamiento se explica por reglas y datos del catálogo.
-- No hay modelos generativos ni proveedores externos.
-- Las sugerencias se revisan antes de aplicar.
-
-**Esfuerzo:** S (ya implementado en la API de administración). **IA generativa: descartada.**
+**Effort:** M (1-2 weeks).
 
 ---
 
-### WP11. Operación, observabilidad y documentación
+### WP9. Public API and interoperability
 
-**Objetivo:** que el proyecto siga siendo mantenible por una persona.
+**Objective:** allow other people and projects to reuse the catalogue without exposing personal data.
 
-**Alcance**
+**Scope**
 
-- ADRs para decisiones importantes.
-- Runbooks de despliegue, rollback, backup y mantenimiento.
-- Panel de métricas técnicas sin datos personales.
-- Revisión periódica de dependencias y CVEs.
-- Actualización de `DOCUMENTATION.md`, `docs/architecture-map.md` y contadores de pruebas.
+- Read-only API: works, editions, aggregated availability and metadata.
+- Published OpenAPI specification.
+- CSV/JSON export of the catalogue.
+- Evaluate Atom/OAI-PMH for partner libraries.
+- Kit for partner libraries: CSV/JSON, embeddable search widget and integration guide.
+- Usage limits, cache and documentation.
 
-**Pruebas**
+**Technical design**
 
-- `npm run check` en cada release.
-- Simulacro de rollback.
-- Revisión de documentación contra el código.
+- Routes `src/app/api/public/works/route.ts` and `.../[id]/route.ts`.
+- Serialiser that excludes users, exact cities if considered appropriate, and contact data.
+- `src/app/api/public/openapi.json/route.ts` or a generated static file.
+- `src/app/api/public/export/route.ts` for CSV/JSON.
+- Rate limit per IP and per token if added.
+- Documentation in `docs/api-publica.md` and `docs/partners.md`.
 
-**Criterios de aceptación**
+**Tests**
 
-- Una persona nueva puede desplegar siguiendo la guía.
-- Cada release tiene notas y rollback probado.
-- La documentación no contradice el código.
+- Stable JSON contracts.
+- Absence of personal data.
+- Limits and errors.
+- OpenAPI validation.
 
-**Esfuerzo:** continuo.
+**Acceptance criteria**
 
----
+- The API responds without a session and does not reveal people.
+- The documentation allows integration in an afternoon.
+- Contract changes are announced and versioned.
+- A partner library can import the catalogue and link to work pages without talking to the team.
 
-### WP12. Experiencia móvil, offline y centro de ayuda
-
-**Objetivo:** que la app y la web cubran las tareas reales también con mala conexión, y que cualquier persona encuentre ayuda sin depender de soporte manual.
-
-**Alcance**
-
-- Revisar la app Android: navegación, accesibilidad, deep links, notificaciones push y cache offline de estantería/listas.
-- Centro de ayuda con FAQ, guías paso a paso, vídeos cortos y textos en los tres idiomas.
-- Estado vacío y onboarding consistentes entre web y app.
-- Enlaces de ayuda contextuales en las tareas clave.
-
-**Diseño técnico**
-
-- `src/app/hilfe/page.tsx` (o ruta localizada equivalente) con contenido estático y componentes compartidos.
-- Reutilizar el sistema de i18n y la documentación existente.
-- Deep links documentados (`/werk/...`, `/obra/...`, `/estanteria`).
-- Cache offline en la app con almacenamiento local y sincronización explícita.
-- Medición de uso de ayuda sin datos personales.
-
-**Pruebas**
-
-- Navegación con teclado y lector de pantalla en web.
-- Pruebas manuales en Android con red lenta y sin conexión.
-- Enlaces profundos desde Mastodon y correo.
-- axe en el centro de ayuda.
-
-**Criterios de aceptación**
-
-- Las tareas clave tienen ayuda contextual y FAQ.
-- La app permite consultar estantería y listas guardadas sin conexión.
-- La documentación de deep links y push está publicada.
-- El centro de ayuda es accesible y está traducido.
-
-**Esfuerzo:** M (2-3 semanas). **Depende de:** WP6.
+**Effort:** M (1-2 weeks).
 
 ---
 
-### WP13. Ciclo de vida tecnológico, dependencias y continuidad
+### WP10. Deterministic suggestions (no generative AI)
 
-**Objetivo:** reducir el riesgo de que el proyecto dependa de una sola persona, de una librería sin mantenimiento o de un servicio que pueda desaparecer.
+**Objective:** help review the catalogue with explicit rules and first-party data.
 
-**Alcance**
+**Scope**
 
-- Inventario de dependencias, servicios externos y responsables.
-- Radar tecnológico: versiones soportadas, fechas de fin de soporte y plan de actualización.
-- Plan de salida para servicios críticos (correo, hosting, analítica, Mastodon, proveedores ISBN).
-- Factor bus: documentación de decisiones, accesos y runbooks; revisión de accesos.
-- Calendario operativo: backups, restauración, certificados, dependencias y revisión de permisos.
-- Sostenibilidad: tamaño de imágenes, cache, energía del hosting y longevidad del dispositivo.
+- Duplicate detection by title, authorship, ISBN and shared words.
+- Tag suggestions based on genre and other works in the same category.
+- No text generation, summary, automatic normalisation or external provider.
+- Generative AI explicitly discarded; no data will be sent to models.
 
-**Diseño técnico**
+**Technical design**
+
+- Pure functions and SQLite queries; no network calls.
+- Results as suggestions, never automatic application.
+- Human review in administration.
+
+**Tests**
+
+- Duplicate and non-duplicate cases.
+- Suggested tags without repeating existing ones.
+- No external dependencies or personal data.
+
+**Acceptance criteria**
+
+- All behaviour is explained by rules and catalogue data.
+- There are no generative models or external providers.
+- Suggestions are reviewed before applying.
+
+**Effort:** S (already implemented in the administration API). **Generative AI: discarded.**
+
+---
+
+### WP11. Operations, observability and documentation
+
+**Objective:** keep the project maintainable by one person.
+
+**Scope**
+
+- ADRs for important decisions.
+- Deployment, rollback, backup and maintenance runbooks.
+- Technical metrics dashboard without personal data.
+- Periodic review of dependencies and CVEs.
+- Update of `DOCUMENTATION.md`, `docs/architecture-map.md` and test counters.
+
+**Tests**
+
+- `npm run check` on every release.
+- Rollback drill.
+- Documentation review against the code.
+
+**Acceptance criteria**
+
+- A new person can deploy by following the guide.
+- Every release has notes and a tested rollback.
+- The documentation does not contradict the code.
+
+**Effort:** continuous.
+
+---
+
+### WP12. Mobile experience, offline and help centre
+
+**Objective:** the app and the web cover real tasks even with a poor connection, and anyone can find help without relying on manual support.
+
+**Scope**
+
+- Review the Android app: navigation, accessibility, deep links, push notifications and offline cache for shelf/lists.
+- Help centre with FAQ, step-by-step guides, short videos and texts in the three languages.
+- Empty states and onboarding consistent between web and app.
+- Contextual help links in key tasks.
+
+**Technical design**
+
+- `src/app/hilfe/page.tsx` (or equivalent localised route) with static content and shared components.
+- Reuse the i18n system and existing documentation.
+- Documented deep links (`/werk/...`, `/obra/...`, `/estanteria`).
+- Offline cache in the app with local storage and explicit synchronisation.
+- Measurement of help usage without personal data.
+
+**Tests**
+
+- Keyboard and screen-reader navigation on the web.
+- Manual tests on Android with a slow network and no connection.
+- Deep links from Mastodon and email.
+- axe in the help centre.
+
+**Acceptance criteria**
+
+- Key tasks have contextual help and FAQ.
+- The app allows viewing the shelf and saved lists offline.
+- The deep link and push documentation is published.
+- The help centre is accessible and translated.
+
+**Effort:** M (2-3 weeks). **Depends on:** WP6.
+
+---
+
+### WP13. Technology lifecycle, dependencies and continuity
+
+**Objective:** reduce the risk of the project depending on a single person, an unmaintained library or a service that may disappear.
+
+**Scope**
+
+- Inventory of dependencies, external services and owners.
+- Technology radar: supported versions, end-of-support dates and update plan.
+- Exit plan for critical services (email, hosting, analytics, Mastodon, ISBN providers).
+- Bus factor: documentation of decisions, access and runbooks; access review.
+- Operations calendar: backups, restore, certificates, dependencies and permission review.
+- Sustainability: image sizes, cache, hosting energy and device longevity.
+
+**Technical design**
 
 - `docs/technology-radar.md`, `docs/service-inventory.md`, `docs/exit-strategy.md`, `docs/operations-calendar.md`, `docs/access-review.md`.
-- Reutilizar SBOM y `npm audit`/Trivy; añadir un informe trimestral.
-- Revisión de dependencias en cada release y ventana de actualización.
-- Registro de decisiones en ADRs.
+- Reuse SBOM and `npm audit`/Trivy; add a quarterly report.
+- Dependency review on every release and an update window.
+- Record decisions in ADRs.
 
-**Pruebas**
+**Tests**
 
-- Simulacro de sustitución de un servicio no crítico.
-- Restauración completa y rollback.
-- Revisión trimestral de accesos y dependencias.
+- Drill for replacing a non-critical service.
+- Full restore and rollback.
+- Quarterly review of access and dependencies.
 
-**Criterios de aceptación**
+**Acceptance criteria**
 
-- Cada servicio crítico tiene responsable, plan de salida y documentación.
-- Las dependencias sin soporte tienen plan de actualización o sustitución.
-- El calendario operativo se cumple y se revisa.
-- El proyecto puede sobrevivir a la ausencia temporal de una persona clave.
+- Every critical service has an owner, an exit plan and documentation.
+- Unsupported dependencies have an update or replacement plan.
+- The operations calendar is followed and reviewed.
+- The project can survive the temporary absence of a key person.
 
-**Esfuerzo:** S/M continuo. **Depende de:** WP7.
-
----
-
-## 6. Hoja de ruta
-
-### 0-30 días
-
-- `security.txt`, declaración de accesibilidad y página de estado.
-- Personas y plan de usabilidad.
-- Auditoría de JSON-LD y exportación de citas.
-- Botón de reporte de errores y primer informe de calidad.
-- Centro de ayuda mínimo y FAQ.
-- Mapa de datos y registro legal inicial.
-- Inventario de dependencias y servicios.
-- Revisión de accesos.
-- ADR inicial y actualización de documentación.
-
-### 30-90 días
-
-- Facetas y recuperación de búsquedas sin resultados.
-- Búsquedas guardadas y alertas.
-- Tabla de identificadores y reconciliación con Wikidata/GND.
-- API pública de lectura y OpenAPI.
-- Newsletter/digest con doble opt-in.
-- Runbook de incidentes y simulacro de restauración.
-- Móvil/offline: estantería y listas guardadas.
-- Gestión del cambio y «Novedades».
-- Kit para bibliotecas aliadas.
-- Radar tecnológico y plan de salida.
-
-### 90-180 días
-
-- Modelo de entidades y contribuyentes.
-- Enlaces a copias digitales y páginas de autor.
-- Sugerencias deterministas de duplicados y etiquetas (sin IA generativa).
-- Interoperabilidad con bibliotecas aliadas.
-- Trust & safety: reputación, incidencias y logística.
-- Push y deep links de la app.
-- Simulacro de sustitución de servicio.
-- Revisión de sostenibilidad y ciclo de vida.
-- Segunda ronda de usabilidad y accesibilidad.
+**Effort:** S/M continuous. **Depends on:** WP7.
 
 ---
 
-## 7. Métricas de éxito
+## 6. Roadmap
 
-- **Catálogo:** porcentaje de obras con ISBN, con identificador de autoridad y sin duplicados.
-- **Descubrimiento:** tasa de búsquedas sin resultados, uso de facetas y conversión búsqueda → solicitud.
-- **Calidad:** tiempo medio de resolución de reportes de metadatos.
-- **UX:** éxito de tareas clave y hallazgos críticos de accesibilidad.
-- **Operación:** backups verificados, tiempo de restauración, CVEs críticas corregidas.
-- **Comunicación:** altas confirmadas en newsletter, bajas y engagement en Mastodon.
-- **Interoperabilidad:** integraciones documentadas y uso de la API pública.
-- **Ayuda y móvil:** uso del centro de ayuda, tareas resueltas sin soporte y uso offline.
-- **Continuidad:** dependencias sin soporte, revisiones de acceso y simulacros completados.
+### 0-30 days
+
+- `security.txt`, accessibility statement and status page.
+- Personas and usability plan.
+- JSON-LD audit and citation export.
+- Error report button and first quality report.
+- Minimum help centre and FAQ.
+- Data map and initial legal register.
+- Dependency and service inventory.
+- Access review.
+- Initial ADR and documentation update.
+
+### 30-90 days
+
+- Facets and recovery of searches with no results.
+- Saved searches and alerts.
+- Identifier table and reconciliation with Wikidata/GND.
+- Read-only public API and OpenAPI.
+- Newsletter/digest with double opt-in.
+- Incident runbook and restore drill.
+- Mobile/offline: shelf and saved lists.
+- Change management and “What's new”.
+- Kit for partner libraries.
+- Technology radar and exit plan.
+
+### 90-180 days
+
+- Entity and contributor model.
+- Links to digital copies and author pages.
+- Deterministic duplicate and tag suggestions (no generative AI).
+- Interoperability with partner libraries.
+- Trust & safety: reputation, incidents and logistics.
+- App push and deep links.
+- Service replacement drill.
+- Sustainability and lifecycle review.
+- Second usability and accessibility round.
 
 ---
 
-## 8. Riesgos y mitigaciones
+## 7. Success metrics
 
-| Riesgo | Mitigación |
+- **Catalogue:** percentage of works with an ISBN, with an authority identifier and without duplicates.
+- **Discovery:** rate of searches with no results, use of facets and search → request conversion.
+- **Quality:** average resolution time for metadata reports.
+- **UX:** success of key tasks and critical accessibility findings.
+- **Operations:** verified backups, restore time, critical CVEs fixed.
+- **Communication:** confirmed newsletter sign-ups, unsubscribes and Mastodon engagement.
+- **Interoperability:** documented integrations and public API usage.
+- **Help and mobile:** help centre usage, tasks resolved without support and offline usage.
+- **Continuity:** unsupported dependencies, access reviews and completed drills.
+
+---
+
+## 8. Risks and mitigations
+
+| Risk | Mitigation |
 |---|---|
-| Convertir el proyecto en un BMS | No-objetivos explícitos y revisión de alcance |
-| Migraciones rompen datos | Migraciones aditivas, backup previo y rollback probado |
-| Datos de autoridad erróneos | Revisión humana y fuentes citadas |
-| API pública abusada | Solo lectura, cuotas, cache y sin datos personales |
-| Automatización opaca | Solo reglas deterministas, revisión humana y datos del catálogo |
-| Newsletter se percibe como spam | Doble opt-in, baja clara y frecuencia moderada |
-| Mantenimiento insostenible | Cambios pequeños, feature flags y documentación |
-| Deuda de accesibilidad | axe en CI, revisión manual y declaración pública |
+| Turning the project into a BMS | Explicit non-objectives and scope review |
+| Migrations break data | Additive migrations, prior backup and tested rollback |
+| Incorrect authority data | Human review and cited sources |
+| Public API abused | Read-only, quotas, cache and no personal data |
+| Opaque automation | Deterministic rules only, human review and catalogue data |
+| Newsletter perceived as spam | Double opt-in, clear unsubscribe and moderate frequency |
+| Unsustainable maintenance | Small changes, feature flags and documentation |
+| Accessibility debt | axe in CI, manual review and public statement |
 
 ---
 
-## 9. Gobernanza y documentación
+## 9. Governance and documentation
 
-- **ADRs** en `docs/adr/` para decisiones de arquitectura y datos.
-- **Issues** con plantilla de problema, propuesta y criterios de aceptación.
-- **Release notes** con cambios, migraciones y rollback.
-- **Atribución:** citar el *Handbuch IT in Bibliotheken* ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de)) cuando se reutilicen ideas o textos.
-- **Revisión comunitaria:** publicar el roadmap y abrir periodos de comentarios antes de cambios grandes.
+- **ADRs** in `docs/adr/` for architecture and data decisions.
+- **Issues** with a problem, proposal and acceptance criteria template.
+- **Release notes** with changes, migrations and rollback.
+- **Attribution:** cite the *Handbuch IT in Bibliotheken* ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de)) when ideas or texts are reused.
+- **Community review:** publish the roadmap and open comment periods before major changes.
 
 ---
 
-## 10. Anexos
+## 10. Annexes
 
-### A. Endpoints propuestos
+### A. Proposed endpoints
 
 ```text
 GET  /api/catalog/facets
@@ -711,7 +711,7 @@ GET  /was-ist-neu
 GET  /api/public/export?format=csv|json
 ```
 
-### B. Archivos previstos
+### B. Planned files
 
 ```text
 src/lib/repo/identifiers.ts
@@ -751,17 +751,17 @@ scripts/calidad-catalogo.ts
 
 ### C. Definition of Done
 
-Cada paquete se considera terminado cuando:
+Each package is considered done when:
 
-- Tiene migración probada y reversible.
-- Tiene pruebas unitarias/integración y, si aplica, E2E.
-- Respeta accesibilidad y privacidad.
-- Está documentado y con notas de release.
-- Pasa `typecheck`, `lint`, tests, cobertura y build.
-- Se ha desplegado en staging o se ha validado con el build de producción.
+- It has a tested, reversible migration.
+- It has unit/integration tests and, if applicable, E2E.
+- It respects accessibility and privacy.
+- It is documented and has release notes.
+- It passes `typecheck`, `lint`, tests, coverage and build.
+- It has been deployed to staging or validated with the production build.
 
 ---
 
-## 11. Fuente
+## 11. Source
 
-Este plan se inspira en el [Handbuch IT in Bibliotheken](https://it-in-bibliotheken.de/), en especial los capítulos 2 (infraestructura), 3 (IT-Management), 4 (proyecto), 5 (análisis de requisitos), 6 (privacidad y seguridad), 7 (datos y metadatos), 9 (descubrimiento), 10 (digitalización), 12 (IA, descartada en su parte generativa), 13 (comunicación) y 14 (competencias). La segunda revisión se centró en los capítulos 2, 3, 4 y 14. El manual se publica bajo CC BY 4.0.
+This plan is inspired by the [Handbuch IT in Bibliotheken](https://it-in-bibliotheken.de/), especially chapters 2 (infrastructure), 3 (IT management), 4 (project), 5 (requirements analysis), 6 (privacy and security), 7 (data and metadata), 9 (discovery), 10 (digitisation), 12 (AI, with its generative part discarded), 13 (communication) and 14 (skills). The second review focused on chapters 2, 3, 4 and 14. The manual is published under CC BY 4.0.

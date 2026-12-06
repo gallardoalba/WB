@@ -1,37 +1,36 @@
-# ADR-0001: SQLite en una sola instancia
+# ADR-0001: SQLite on a single instance
 
-- Estado: aceptada
-- Fecha: 2026-12-02
+- Status: accepted
+- Date: 2026-12-02
 
-## Contexto
+## Context
 
-Wanderbibliothek usa SQLite con `better-sqlite3` para catálogo, intercambios,
-mensajería, trabajos y transparencia. El despliegue usa una única instancia
-detrás de nginx, con WAL, `busy_timeout`, transacciones `BEGIN IMMEDIATE` y
-backups cifrados (la clave de backup es obligatoria en producción). Varias partes del código asumen estado local: caché de
-portadas, SSE en memoria, limitadores y colas de trabajos.
+Wanderbibliothek uses SQLite with `better-sqlite3` for the catalogue, exchanges,
+messaging, jobs and transparency. The deployment uses a single instance behind
+nginx, with WAL, `busy_timeout`, `BEGIN IMMEDIATE` transactions and encrypted
+backups (the backup key is mandatory in production). Several parts of the code
+assume local state: cover cache, in-memory SSE, rate limiters and job queues.
 
-## Decisión
+## Decision
 
-Mantener **una sola instancia** y tratar SQLite como almacén local, no como
-base compartida entre réplicas. No se añade coordinación multi-proceso,
-almacenamiento de objetos compartido ni caché distribuida.
+Keep **a single instance** and treat SQLite as a local store, not as a database
+shared between replicas. No multi-process coordination, shared object storage or
+distributed cache is added.
 
-Si en el futuro hace falta escalar horizontalmente, la migración pasa por
-PostgreSQL, una cola compartida y almacenamiento de objetos; no por ejecutar
-varias réplicas contra el mismo SQLite.
+If horizontal scaling is needed in the future, the migration goes through
+PostgreSQL, a shared queue and object storage; not through running several
+replicas against the same SQLite.
 
-## Consecuencias
+## Consequences
 
-- El despliegue correcto es un contenedor/servicio, con backups como mecanismo
-  de continuidad.
-- Los jobs, limitadores y caches pueden ser locales al proceso.
-- No introducir escrituras concurrentes desde procesos externos sin analizar
-  bloqueos y WAL.
-- Los ensayos de restauración (`npm run db:restore-drill`) son parte de la
-  operación.
+- The correct deployment is one container/service, with backups as the continuity
+  mechanism.
+- Jobs, rate limiters and caches can be local to the process.
+- Do not introduce concurrent writes from external processes without analysing
+  locks and WAL.
+- Restore drills (`npm run db:restore-drill`) are part of operations.
 
-## Evidencia
+## Evidence
 
 - `src/lib/db/index.ts`
 - `src/lib/repo/maintenance.ts`

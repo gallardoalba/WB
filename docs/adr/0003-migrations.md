@@ -1,34 +1,34 @@
-# ADR-0003: Migraciones versionadas por pasos
+# ADR-0003: Step-versioned migrations
 
-- Estado: aceptada
-- Fecha: 2026-12-02
+- Status: accepted
+- Date: 2026-12-02
 
-## Contexto
+## Context
 
-La base evoluciona con `PRAGMA user_version`. Cada paso `migrateToVn` lleva la
-base a la siguiente versión y la escalera se ejecuta al abrir la base. Hay
-migraciones destructivas históricas y datos que deben sobrevivir.
+The database evolves with `PRAGMA user_version`. Each `migrateToVn` step takes the
+database to the next version and the ladder runs when the database is opened.
+There are historical destructive migrations and data that must survive.
 
-## Decisión
+## Decision
 
-- No se edita una migración publicada: se añade una nueva y se sube
-  `SCHEMA_VERSION`.
-- Cada paso se ejecuta en una transacción propia.
-- `migrate()` rechaza una base más nueva que el código; tras un rollback hay que
-  restaurar el backup o desplegar la imagen que migró.
-- La instantánea `tests/fixtures/schema.sql` se regenera con
-  `npm run db:schema-snapshot` y se revisa en el diff.
-- Los cambios destructivos requieren plan de datos, backup y pruebas de
-  instalación limpia y actualización.
+- A published migration is not edited: a new one is added and
+  `SCHEMA_VERSION` is raised.
+- Each step runs in its own transaction.
+- `migrate()` rejects a database newer than the code; after a rollback, restore
+  the backup or deploy the image that performed the migration.
+- The `tests/fixtures/schema.sql` snapshot is regenerated with
+  `npm run db:schema-snapshot` and reviewed in the diff.
+- Destructive changes require a data plan, backup and clean-install and upgrade
+  tests.
 
-## Consecuencias
+## Consequences
 
-- La escalera es idempotente y reanudable.
-- El arranque puede migrar; el healthcheck publica la versión de esquema.
-- Una migración mal diseñada se corrige con otra migración, no reescribiendo la
-  anterior.
+- The ladder is idempotent and resumable.
+- Startup can migrate; the healthcheck publishes the schema version.
+- A badly designed migration is fixed with another migration, not by rewriting
+  the previous one.
 
-## Evidencia
+## Evidence
 
 - `src/lib/db/schema.ts`, `src/lib/db/migrations.ts`
 - `src/lib/db/index.ts`, `src/app/api/health/route.ts`

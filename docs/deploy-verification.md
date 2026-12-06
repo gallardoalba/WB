@@ -1,6 +1,6 @@
 # Verifying a release (software and content)
 
-Procedimiento largo de verificación de software y contenido. El resumen operativo está en [`deploy/README.md`](../deploy/README.md).
+Long procedure for verifying software and content. The operational summary is in [`deploy/README.md`](../deploy/README.md).
 
 An instance can claim "I run this code" in three ways, from least to most proof.
 The first two are already implemented and do not depend on trusting whoever

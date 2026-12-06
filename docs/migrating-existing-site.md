@@ -1,6 +1,6 @@
 # Replacing a site that already runs on the server
 
-Guía para sustituir un sitio existente sin perder el anterior. El resumen operativo está en [`deploy/README.md`](../deploy/README.md).
+Guide to replacing an existing site without losing the previous one. The operational summary is in [`deploy/README.md`](../deploy/README.md).
 
 This section is for a host that **already serves another site** (for example a
 WordPress with nginx or Apache) and wants to put Wanderbibliothek in its place

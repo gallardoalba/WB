@@ -1,6 +1,6 @@
 # Signed image deployment
 
-Despliegue por imagen firmada. El resumen operativo está en [`deploy/README.md`](../deploy/README.md).
+Signed image deployment. The operational summary is in [`deploy/README.md`](../deploy/README.md).
 
 The deployment described in [`deploy/README.md`](../deploy/README.md) builds from code and runs `next start`
 directly. It works, but then **there is no OCI artefact** and `/api/version`

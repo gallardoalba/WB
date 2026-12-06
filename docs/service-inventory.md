@@ -1,12 +1,12 @@
-# Inventario de servicios
+# Service inventory
 
-| Servicio | Uso | Responsable | Plan de salida |
+| Service | Use | Owner | Exit plan |
 |---|---|---|---|
-| Hosting/VPS | ejecuta la aplicación | operación | imagen y SQLite portables |
-| Correo (Brevo o webhook) | verificación y avisos | operación | webhook alternativo |
-| Open Library/DNB | metadatos ISBN | operación | edición manual |
-| Mastodon | comunicación | comunidad | RSS/feed propio |
-| Backups cifrados | recuperación | operación | restauración probada |
-| Analítica propia | métricas agregadas | operación | borrar y desactivar |
+| Hosting/VPS | runs the application | operations | portable image and SQLite |
+| Email (Brevo or webhook) | verification and notices | operations | alternative webhook |
+| Open Library/DNB | ISBN metadata | operations | manual entry |
+| Mastodon | communication | community | own RSS/feed |
+| Encrypted backups | recovery | operations | tested restore |
+| First-party analytics | aggregated metrics | operations | delete and disable |
 
-Cada servicio crítico debe tener alternativa documentada.
+Every critical service must have a documented alternative.

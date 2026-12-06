@@ -1,31 +1,31 @@
-# Simulacro local de restauración
+# Local restore drill
 
-Script: `scripts/simulacro-restauracion.ts` · comando: `npm run simulacro:restauracion`.
+Script: `scripts/simulacro-restauracion.ts` · command: `npm run simulacro:restauracion`.
 
-Reproduce el recorrido completo sin Docker:
+Reproduces the full path without Docker:
 
-1. copia consistente de una base con la API de SQLite;
-2. restauración en un directorio vacío y migraciones del código actual;
-3. arranque de `next start` contra la base restaurada;
-4. comprobación de `/api/health`, `/api/version`, catálogo público, exportación y portada;
-5. informe JSON con el RTO medido y el resultado de cada comprobación.
+1. consistent copy of a database using the SQLite API;
+2. restore into an empty directory and migrations from the current code;
+3. `next start` startup against the restored database;
+4. check of `/api/health`, `/api/version`, public catalogue, export and home page;
+5. JSON report with the measured RTO and the result of each check.
 
-## Requisitos
+## Requirements
 
-- Build de producción: `npm run build`.
-- Una base de origen. Por defecto `.data/wanderbibliothek.db`; también vale una copia de staging o una base e2e:
+- Production build: `npm run build`.
+- A source database. `.data/wanderbibliothek.db` by default; a staging copy or an e2e database also works:
   ```bash
   npm run simulacro:restauracion -- --source /tmp/wb-e2e.db
   ```
-- Si `WANDERBIBLIOTHEK_BACKUP_KEY` está definida, la copia se cifra y se prueba también el descifrado.
+- If `WANDERBIBLIOTHEK_BACKUP_KEY` is defined, the copy is encrypted and decryption is tested too.
 
-## Resultado
+## Result
 
-- Informe en `.data/reports/restauracion-<fecha>.json`.
-- Código de salida distinto de cero si falla la restauración o alguna comprobación.
-- `--keep` conserva el directorio temporal para inspeccionarlo.
-- El RTO es el tiempo desde que se lanza el servidor hasta que responde `/api/health`.
+- Report at `.data/reports/restauracion-<date>.json`.
+- Non-zero exit code if the restore or any check fails.
+- `--keep` keeps the temporary directory for inspection.
+- RTO is the time from launching the server until `/api/health` responds.
 
-## Producción
+## Production
 
-Para una restauración con la imagen real y un env-file de producción existe `deploy/restore-drill.sh`, que además arranca el contenedor fijado por digest. Este script local es el ensayo rápido en desarrollo y CI.
+For a restore with the real image and a production env-file there is `deploy/restore-drill.sh`, which also starts the container pinned by digest. This local script is the quick drill for development and CI.

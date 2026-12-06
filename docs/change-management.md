@@ -1,10 +1,10 @@
-# Gestión del cambio
+# Change management
 
-1. Problema y objetivo, no solución predefinida.
-2. Personas afectadas y tareas que cambian.
-3. Anuncio previo, periodo de comentarios y fecha.
-4. Documentación, ayuda contextual y migración de hábitos.
-5. Métrica de éxito y revisión posterior.
-6. Notas de release y posibilidad de revertir.
+1. Problem and goal, not a predefined solution.
+2. People affected and tasks that change.
+3. Advance announcement, comment period and date.
+4. Documentation, contextual help and habit migration.
+5. Success metric and follow-up review.
+6. Release notes and the ability to roll back.
 
-Los cambios grandes se anuncian en «Novedades» y en Mastodon.
+Major changes are announced in “What's new” and on Mastodon.

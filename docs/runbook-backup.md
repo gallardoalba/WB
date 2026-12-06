@@ -1,10 +1,10 @@
-# Runbook de backup y restauración
+# Backup and restore runbook
 
-1. Comprobar la última copia y su fecha.
-2. Descargar y verificar la copia cifrada.
-3. Restaurar en un entorno aislado.
-4. Ejecutar `PRAGMA quick_check` y comprobar `/api/health`.
-5. Probar login, catálogo y una operación de solo lectura.
-6. Documentar duración, incidencias y versión.
-7. Repetir al menos cada 90 días y conservar el registro.
-8. Para el ensayo rápido en desarrollo o staging: `npm run build && npm run simulacro:restauracion -- --source <base-o-copia>`.
+1. Check the latest copy and its date.
+2. Download and verify the encrypted copy.
+3. Restore it in an isolated environment.
+4. Run `PRAGMA quick_check` and check `/api/health`.
+5. Test login, catalogue and a read-only operation.
+6. Document duration, incidents and version.
+7. Repeat at least every 90 days and keep the record.
+8. For the quick drill in development or staging: `npm run build && npm run simulacro:restauracion -- --source <database-or-copy>`.

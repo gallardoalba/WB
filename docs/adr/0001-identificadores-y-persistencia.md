@@ -1,14 +1,14 @@
-# ADR 0001: identificadores persistentes y persistencia
+# ADR 0001: Persistent identifiers and persistence
 
-## Contexto
-El catálogo usa ISBN y texto libre para autoría. Para interoperar con Wikidata/GND/ORCID y citar mejor, hacen falta identificadores estables.
+## Context
+The catalogue uses ISBN and free text for authorship. To interoperate with Wikidata/GND/ORCID and to cite better, stable identifiers are needed.
 
-## Decisión
-- Añadir `book_identifiers`, `entities` y `book_contributors`.
-- Mantener SQLite y migraciones aditivas.
-- No adoptar MARC/PICA ni un BMS.
+## Decision
+- Add `book_identifiers`, `entities` and `book_contributors`.
+- Keep SQLite and additive migrations.
+- Do not adopt MARC/PICA or a BMS.
 
-## Consecuencias
-- Más calidad y enlaces externos.
-- Migración y revisión humana de datos.
-- Compatibilidad con el catálogo actual.
+## Consequences
+- Better quality and external links.
+- Migration and human review of data.
+- Compatibility with the current catalogue.

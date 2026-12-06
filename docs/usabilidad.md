@@ -1,37 +1,37 @@
-# Plan de usabilidad
+# Usability plan
 
-## Objetivo
-Comprobar las tareas clave con personas reales y convertir hallazgos en issues accionables.
+## Goal
+Test the key tasks with real people and turn findings into actionable issues.
 
 ## Personas
-Ver `docs/personas.md`. Cada ronda debe incluir al menos una persona con poca familiaridad tecnológica y otra que use lector de pantalla o teclado.
+See `docs/personas.md`. Each round must include at least one person with little technological familiarity and one who uses a screen reader or keyboard.
 
-## Tareas
-1. Publicar un libro con ISBN y portada.
-2. Buscar un título y filtrar por ciudad e idioma.
-3. Pedir un ejemplar y acordar la entrega.
-4. Cancelar una solicitud.
-5. Guardar una búsqueda y entender el aviso.
-6. Reportar un error en una ficha.
-7. Informar de un error en una ficha.
+## Tasks
+1. Publish a book with ISBN and cover.
+2. Search for a title and filter by city and language.
+3. Request a copy and agree on the handover.
+4. Cancel a request.
+5. Save a search and understand the notice.
+6. Report an error on a record.
+7. Report an error on a record.
 
-## Método
-- 5 personas por ronda, think-aloud.
-- Sesiones de 30-45 minutos, entorno tranquilo.
-- Registrar éxito, tiempo, errores y citas literales.
-- Consentimiento y anonimización.
+## Method
+- 5 people per round, think-aloud.
+- 30-45 minute sessions in a quiet environment.
+- Record success, time, errors and verbatim quotes.
+- Consent and anonymisation.
 
-## Salida
-- Issues con severidad (`bloqueante`, `grave`, `mejora`) y evidencia.
-- Resumen en `docs/usabilidad.md` con fecha y versión.
-- Revisión de accesibilidad con axe y teclado en cada ronda.
+## Output
+- Issues with severity (`blocking`, `serious`, `improvement`) and evidence.
+- Summary in `docs/usabilidad.md` with date and version.
+- Accessibility review with axe and keyboard in every round.
 
-## Checklist DIN SPEC 66336
-Revisar los 13 puntos del Servicestandard: entender necesidades, problema y objetivos, responsabilidad, probar y adaptar, reutilizar, accesibilidad, estándares abiertos, privacidad, seguridad, open source, disponibilidad, medición y marco legal.
+## DIN SPEC 66336 checklist
+Review the 13 points of the Servicestandard: understand needs, problem and goals, responsibility, test and adapt, reuse, accessibility, open standards, privacy, security, open source, availability, measurement and legal framework.
 
-## Estado
+## Status
 
-- Kit y plantilla de issues preparados.
-- Revisión heurística inicial (2026-12-05): se revisaron las tareas clave de catálogo, facetas, sin resultados, ayuda, boletín y reporte de metadatos.
-- Auditoría automatizada: axe pasa en las páginas de servicio y en el catálogo sin resultados; la suite completa de Chromium pasa.
-- **Pendiente:** la ronda con 5 personas reales requiere agenda y participantes; no se sustituye por pruebas automáticas.
+- Kit and issue template prepared.
+- Initial heuristic review (2026-12-05): the key tasks for catalogue, facets, no results, help, newsletter and metadata reporting were reviewed.
+- Automated audit: axe passes on the service pages and on the catalogue with no results; the full Chromium suite passes.
+- **Pending:** the round with 5 real people requires scheduling and participants; it is not replaced by automated tests.

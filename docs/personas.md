@@ -1,33 +1,33 @@
-# Personas y tareas clave
+# Personas and key tasks
 
-Documento vivo para priorizar producto. Cada persona debe validarse con personas reales.
+Living document to prioritise the product. Each persona must be validated with real people.
 
-## Lectora ocasional
-- Busca un título concreto y quiere saber si hay un ejemplar cerca.
-- Tareas: buscar, filtrar por ciudad, pedir, acordar entrega.
-- Necesita: resultados claros, disponibilidad visible, sin registro para explorar.
+## Occasional reader
+- Looks for a specific title and wants to know whether a copy is nearby.
+- Tasks: search, filter by city, request, agree on handover.
+- Needs: clear results, visible availability, no account required to browse.
 
 ## Bookcrosser
-- Publica y hace circular libros con frecuencia.
-- Tareas: publicar, editar ficha, responder solicitudes, cerrar intercambios.
-- Necesita: pocos pasos, recordatorios, historial y confianza.
+- Publishes and circulates books frequently.
+- Tasks: publish, edit the record, answer requests, close exchanges.
+- Needs: few steps, reminders, history and trust.
 
-## Persona con discapacidad visual o motriz
-- Usa teclado, lector de pantalla o zoom.
-- Tareas: buscar, pedir, cancelar, reportar.
-- Necesita: foco visible, etiquetas correctas, contraste, textos alternativos.
+## Person with a visual or motor disability
+- Uses a keyboard, screen reader or zoom.
+- Tasks: search, request, cancel, report.
+- Needs: visible focus, correct labels, contrast, alternative text.
 
-## Biblioteca aliada
-- Quiere reutilizar el catálogo o enlazar fichas.
-- Tareas: exportar CSV/JSON, consultar API y corregir fichas.
-- Necesita: API documentada, datos estables, sin datos personales.
+## Partner library
+- Wants to reuse the catalogue or link to work pages.
+- Tasks: export CSV/JSON, query the API and correct records.
+- Needs: documented API, stable data, no personal data.
 
-## Moderación
-- Revisa reportes y fichas.
-- Tareas: cola de reportes, resolver, sancionar, documentar.
-- Necesita: contexto, prioridades, auditoría y herramientas accesibles.
+## Moderation
+- Reviews reports and records.
+- Tasks: report queue, resolve, sanction, document.
+- Needs: context, priorities, audit and accessible tools.
 
-## Pruebas de usabilidad
-- 5 personas por ronda, think-aloud.
-- Medir éxito y tiempo en: publicar, buscar, pedir, cancelar y reportar.
-- Registrar hallazgos como issues con severidad y captura.
+## Usability tests
+- 5 people per round, think-aloud.
+- Measure success and time on: publish, search, request, cancel and report.
+- Log findings as issues with severity and screenshot.

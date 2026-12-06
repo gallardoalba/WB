@@ -1,9 +1,9 @@
-# Runbook de despliegue
+# Deployment runbook
 
-1. `npm run check` en local.
-2. Revisar `git status` y que no haya secretos.
-3. Publicar release firmada y esperar a CI.
-4. Ejecutar `./deploy-production.sh <versión>`.
-5. Comprobar `/api/health` y `/api/version`.
-6. Revisar `/status` y los logs del servicio.
-7. Si falla: `./deploy-production.sh --rollback`, restaurar backup si hace falta y comunicar.
+1. `npm run check` locally.
+2. Review `git status` and make sure there are no secrets.
+3. Publish the signed release and wait for CI.
+4. Run `./deploy-production.sh <version>`.
+5. Check `/api/health` and `/api/version`.
+6. Review `/status` and the service logs.
+7. If it fails: `./deploy-production.sh --rollback`, restore the backup if needed and communicate.

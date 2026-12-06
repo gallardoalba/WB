@@ -13,8 +13,8 @@ test("el mapa de arquitectura está actualizado y sale del código real", () => 
     expected,
     "docs/architecture-map.md está desactualizado: ejecuta `npm run docs:map`",
   );
-  assert.match(actual, /## Rutas API/);
-  assert.match(actual, /## Tablas SQLite/);
+  assert.match(actual, /## API routes/);
+  assert.match(actual, /## SQLite tables/);
   assert.match(actual, /## Tests/);
-  assert.match(actual, /Esquema actual: v\d+/);
+  assert.match(actual, /Current schema: v\d+/);
 });
