@@ -107,7 +107,6 @@
 | `/api/users/:userId/devices/:deviceId/proof` | GET | JSON | `src/app/api/users/[userId]/devices/[deviceId]/proof/route.ts` |
 | `/api/users/:userId/follow` | POST | JSON | `src/app/api/users/[userId]/follow/route.ts` |
 | `/api/version` | GET | JSON | `src/app/api/version/route.ts` |
-| `/api/werk/:id/citation` | GET | JSON | `src/app/api/werk/[id]/citation/route.ts` |
 
 ## Tablas SQLite
 
@@ -213,7 +212,7 @@ src/lib/repo/works.ts
 
 ## Tests
 
-- Unitarios/integración: 160 ficheros en `tests/`.
+- Unitarios/integración: 159 ficheros en `tests/`.
 - Navegador: 14 ficheros en `e2e/`.
 
 ### Unitarios
@@ -231,7 +230,6 @@ tests/build-info.test.ts
 tests/captcha.test.ts
 tests/carga-publica.test.ts
 tests/catalog-search.test.ts
-tests/citation.test.ts
 tests/cities-germany.test.ts
 tests/city-lookup.test.ts
 tests/city-search.test.ts

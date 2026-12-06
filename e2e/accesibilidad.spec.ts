@@ -124,7 +124,7 @@ test("el monograma y la cifra de avisos van en el nombre accesible", async ({ pa
 });
 
 test("las páginas de servicio no tienen barreras de accesibilidad", async ({ page }) => {
-  for (const path of ["/hilfe", "/barrierefreiheit", "/newsletter", "/werk/bok_1/melden"]) {
+  for (const path of ["/hilfe", "/barrierefreiheit", "/newsletter"]) {
     await page.goto(path);
     await waitForHydration(page);
     await revisar(page, path);
@@ -138,9 +138,12 @@ test("el catálogo sin resultados y sus sugerencias no tienen barreras", async (
   await revisar(page, "catálogo sin resultados");
 });
 
-test("las búsquedas guardadas no tienen barreras de accesibilidad", async ({ page }) => {
+test("las búsquedas guardadas y el informe de metadatos no tienen barreras", async ({ page }) => {
   await login(page, "ana@wanderbibliothek.test");
   await page.goto("/cuenta/busquedas");
   await waitForHydration(page);
   await revisar(page, "las búsquedas guardadas");
+  await page.goto("/werk/bok_1/melden");
+  await waitForHydration(page);
+  await revisar(page, "el informe de metadatos");
 });

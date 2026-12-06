@@ -90,6 +90,7 @@ export default async function Page({ params }: PageProps) {
   if (work.id !== id) permanentRedirect(localePath(locale, `/werk/${work.id}`));
 
   const viewer = await getSessionUser();
+  const canReportMetadata = Boolean(viewer && !viewer.isAdmin);
   const t = (text: string, vars?: Record<string, string | number>) => translate(locale, text, vars);
   const base = siteUrl();
   const language = LANGUAGE_ISO[work.language];
@@ -183,25 +184,15 @@ export default async function Page({ params }: PageProps) {
               {t("Ver en el catálogo")}
             </Link>
 
-            <div className="public-work-citation">
-              <span>{t("Cómo citar")}:</span>
-              <a className="secondary-button" href={`/api/werk/${work.id}/citation?format=ris`}>
-                RIS
-              </a>
-              <a className="secondary-button" href={`/api/werk/${work.id}/citation?format=bibtex`}>
-                BibTeX
-              </a>
-              <a className="secondary-button" href={`/api/werk/${work.id}/citation?format=csl-json`}>
-                CSL-JSON
-              </a>
-              <Link
-                className="secondary-button"
-                href={localePath(locale, `/werk/${work.id}/melden`)}
-              >
+          </div>
+
+          {canReportMetadata && (
+            <p className="public-work-report">
+              <Link className="inline-link" href={localePath(locale, `/werk/${work.id}/melden`)}>
                 {t("Informar de un error en la ficha")}
               </Link>
-            </div>
-          </div>
+            </p>
+          )}
         </div>
 
         <div className={`book-detail-cover tone-${toneForId(work.id)}`}>

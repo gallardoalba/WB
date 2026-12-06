@@ -4,7 +4,7 @@ import { BookOpen } from "lucide-react";
 
 import { SiteShell } from "@/components/site-shell";
 import { MetadataReportForm } from "@/components/metadata-report-form";
-import { getSessionUser } from "@/lib/auth";
+import { requirePageUser } from "@/lib/page-auth";
 import { translate } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n-server";
 import { getPublicWork } from "@/lib/repo";
@@ -32,7 +32,8 @@ export default async function Page({ params }: PageProps) {
   const locale = await getLocale();
   const work = getPublicWork(id);
   if (!work) notFound();
-  const user = await getSessionUser();
+  const user = await requirePageUser(`/werk/${work.id}/melden`);
+  if (user.isAdmin) notFound();
   const t = (text: string) => translate(locale, text);
 
   return (

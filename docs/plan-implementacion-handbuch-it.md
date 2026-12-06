@@ -14,7 +14,6 @@ Wanderbibliothek ya tiene una base sólida: catálogo con ISBN, búsqueda FTS5, 
 Este plan se organiza en trece paquetes de trabajo pequeños y reversibles. Los principales son:
 
 1. Identificadores y datos de autoridad.
-2. Exportación de citas.
 3. Facetas y recuperación de búsquedas sin resultados.
 4. Búsquedas guardadas y alertas.
 5. Calidad de datos y reporte de errores.
@@ -184,39 +183,9 @@ CREATE TABLE book_contributors (
 
 ---
 
-### WP2. Exportación de citas
+### WP2. Exportación de citas — descartado
 
-**Objetivo:** que cualquier persona pueda citar una obra en su gestor bibliográfico.
-
-**Alcance**
-
-- Formatos RIS, BibTeX y CSL-JSON.
-- Botón de descarga en la ficha y en los resultados de búsqueda.
-- Metadatos: título, autoría, editorial, año, ISBN, idioma, URL canónica y fecha de consulta.
-
-**Diseño técnico**
-
-- `src/lib/citation.ts` con formateadores puros y probados.
-- Ruta `src/app/api/werk/[id]/citation/route.ts` con `format` validado por Zod.
-- Enlaces `rel="alternate"` en la ficha.
-- Sin datos personales ni de ejemplares concretos.
-
-**Pruebas**
-
-- Formatos exactos para casos con uno y varios autores.
-- Caracteres especiales, títulos largos y autores institucionales.
-- Respuesta 404 para obra inexistente.
-- E2E de descarga.
-
-**Criterios de aceptación**
-
-- RIS y BibTeX abren en Zotero y gestores habituales.
-- El contenido es estable y no incluye datos privados.
-- Cobertura de pruebas y documentación actualizadas.
-
-**Esfuerzo:** S (3-5 días).
-
----
+Se retiró de esta entrega: no encaja en el uso previsto de la plataforma y añadía una superficie de interoperabilidad bibliográfica que el proyecto no quiere mantener ahora.
 
 ### WP3. Facetas y recuperación de búsquedas sin resultados
 
@@ -476,7 +445,7 @@ CREATE TABLE saved_searches (
 - Especificación OpenAPI publicada.
 - Exportación CSV/JSON del catálogo.
 - Evaluar Atom/OAI-PMH para bibliotecas aliadas.
-- Kit para bibliotecas aliadas: CSV/JSON, RIS/BibTeX, widget de búsqueda embebible y guía de integración.
+- Kit para bibliotecas aliadas: CSV/JSON, widget de búsqueda embebible y guía de integración.
 - Límites de uso, cache y documentación.
 
 **Diseño técnico**
@@ -726,7 +695,6 @@ CREATE TABLE saved_searches (
 ### A. Endpoints propuestos
 
 ```text
-GET  /api/werk/[id]/citation?format=ris|bibtex|csl-json
 GET  /api/catalog/facets
 GET  /api/saved-searches
 POST /api/saved-searches
@@ -750,9 +718,7 @@ src/lib/repo/identifiers.ts
 src/lib/repo/entities.ts
 src/lib/repo/saved-searches.ts
 src/lib/repo/metadata-reports.ts
-src/lib/citation.ts
 src/lib/facets.ts
-src/app/api/werk/[id]/citation/route.ts
 src/app/api/catalog/facets/route.ts
 src/app/api/saved-searches/route.ts
 src/app/api/metadata-reports/route.ts

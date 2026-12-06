@@ -727,3 +727,15 @@ test("una búsqueda sin resultados ofrece sugerencias", async ({ page }) => {
   await expect(suggestions.locator(".zero-results-works")).toContainText("Marcuse");
   await expect(suggestions.getByRole("button", { name: "Quitar ciudad" })).toBeVisible();
 });
+
+test("el informe de metadatos solo se ofrece a cuentas lectoras", async ({ page }) => {
+  await page.goto("/werk/bok_1");
+  await waitForHydration(page);
+  const report = page.getByRole("link", { name: "Informar de un error en la ficha" });
+  await expect(report).toHaveCount(0);
+
+  await login(page, "ana@wanderbibliothek.test");
+  await page.goto("/werk/bok_1");
+  await waitForHydration(page);
+  await expect(report).toBeVisible();
+});

@@ -13,7 +13,7 @@ Ver `docs/personas.md`. Cada ronda debe incluir al menos una persona con poca fa
 4. Cancelar una solicitud.
 5. Guardar una búsqueda y entender el aviso.
 6. Reportar un error en una ficha.
-7. Citar una obra en RIS o BibTeX.
+7. Informar de un error en una ficha.
 
 ## Método
 - 5 personas por ronda, think-aloud.

@@ -72,101 +72,129 @@ export function SavedSearchesPanel({ searches }: { searches: Search[] }) {
   }
 
   return (
-    <div className="stack">
-      <form onSubmit={save} className="form-stack">
-        <label>
-          {t("Nombre de la búsqueda")}
-          <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} />
-        </label>
-        <label>
-          {t("Buscar")}
-          <input value={q} onChange={(event) => setQ(event.target.value)} maxLength={120} />
-        </label>
-        <label>
-          {t("Género")}
-          <select value={category} onChange={(event) => setCategory(event.target.value)}>
-            <option value="Todos">{t("Todos")}</option>
-            {CATEGORIES.map((value) => (
-              <option key={value} value={value}>
-                {t(value)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("Idioma")}
-          <select value={language} onChange={(event) => setLanguage(event.target.value)}>
-            <option value="Todos">{t("Todos")}</option>
-            <option value="Alemán">{t("Alemán")}</option>
-            <option value="Español">{t("Español")}</option>
-            <option value="Inglés">{t("Inglés")}</option>
-          </select>
-        </label>
-        <label>
-          {t("Etiqueta")}
-          <input value={tag} onChange={(event) => setTag(event.target.value)} maxLength={40} />
-        </label>
-        <label>
-          {t("Ciudad")}
-          <input value={city} onChange={(event) => setCity(event.target.value)} maxLength={80} />
-        </label>
-        <label>
-          {t("Estado")}
-          <select value={condition} onChange={(event) => setCondition(event.target.value)}>
-            <option value="">{t("Todos")}</option>
-            {CONDITIONS.map((value) => (
-              <option key={value} value={value}>
-                {t(value)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("Distancia")} (km)
-          <select value={radius} onChange={(event) => setRadius(Number(event.target.value))}>
-            {[0, 5, 10, 25, 50, 100].map((value) => (
-              <option key={value} value={value}>
-                {value === 0 ? t("Sin límite") : `${value} km`}
-              </option>
-            ))}
-          </select>
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" className="primary-button" disabled={pending}>
-          {pending ? t("Guardando…") : t("Guardar búsqueda")}
-        </button>
-      </form>
+    <div className="saved-searches-layout">
+      <section className="saved-search-card" aria-labelledby="saved-search-new-title">
+        <div className="saved-search-card-head">
+          <div>
+            <h2 id="saved-search-new-title">{t("Nueva búsqueda")}</h2>
+            <p>{t("Crea una búsqueda y te avisaremos cuando aparezca un ejemplar.")}</p>
+          </div>
+        </div>
 
-      <h2>{t("Búsquedas guardadas")}</h2>
-      {searches.length === 0 ? (
-        <p className="empty-note">{t("No tienes búsquedas guardadas.")}</p>
-      ) : (
-        <ul className="stack">
-          {searches.map((search) => (
-            <li key={search.id} className="panel-row">
-              <div>
-                <strong>{search.name}</strong>
-                <p className="muted">
-                  {[
-                    search.query.q,
-                    search.query.category !== "Todos" ? search.query.category : "",
-                    search.query.language,
-                    search.query.tag,
-                    search.query.city,
-                    search.query.condition,
-                    search.query.radius ? `${search.query.radius} km` : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-              <button type="button" className="secondary-button" onClick={() => void remove(search.id)}>
-                {t("Eliminar búsqueda")}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+        <form onSubmit={save} className="saved-search-form">
+          <label className="saved-search-field saved-search-field-wide">
+            <span>{t("Nombre de la búsqueda")}</span>
+            <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} />
+          </label>
+          <label className="saved-search-field saved-search-field-wide">
+            <span>{t("Buscar")}</span>
+            <input value={q} onChange={(event) => setQ(event.target.value)} maxLength={120} />
+          </label>
+          <label className="saved-search-field">
+            <span>{t("Género")}</span>
+            <select value={category} onChange={(event) => setCategory(event.target.value)}>
+              <option value="Todos">{t("Todos")}</option>
+              {CATEGORIES.map((value) => (
+                <option key={value} value={value}>
+                  {t(value)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="saved-search-field">
+            <span>{t("Idioma")}</span>
+            <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+              <option value="Todos">{t("Todos")}</option>
+              <option value="Alemán">{t("Alemán")}</option>
+              <option value="Español">{t("Español")}</option>
+              <option value="Inglés">{t("Inglés")}</option>
+            </select>
+          </label>
+          <label className="saved-search-field">
+            <span>{t("Etiqueta")}</span>
+            <input value={tag} onChange={(event) => setTag(event.target.value)} maxLength={40} />
+          </label>
+          <label className="saved-search-field">
+            <span>{t("Ciudad")}</span>
+            <input value={city} onChange={(event) => setCity(event.target.value)} maxLength={80} />
+          </label>
+          <label className="saved-search-field">
+            <span>{t("Estado")}</span>
+            <select value={condition} onChange={(event) => setCondition(event.target.value)}>
+              <option value="">{t("Todos")}</option>
+              {CONDITIONS.map((value) => (
+                <option key={value} value={value}>
+                  {t(value)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="saved-search-field">
+            <span>{t("Distancia (km)")}</span>
+            <select value={radius} onChange={(event) => setRadius(Number(event.target.value))}>
+              {[0, 5, 10, 25, 50, 100].map((value) => (
+                <option key={value} value={value}>
+                  {value === 0 ? t("Sin límite") : `${value} km`}
+                </option>
+              ))}
+            </select>
+          </label>
+          {error && (
+            <p className="form-error saved-search-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            className="primary-button saved-search-submit"
+            disabled={pending}
+          >
+            {pending ? t("Guardando…") : t("Guardar búsqueda")}
+          </button>
+        </form>
+      </section>
+
+      <section className="saved-search-card" aria-labelledby="saved-search-list-title">
+        <div className="saved-search-card-head">
+          <div>
+            <h2 id="saved-search-list-title">{t("Tus búsquedas")}</h2>
+          </div>
+          <span className="saved-search-count">{searches.length}</span>
+        </div>
+        {searches.length === 0 ? (
+          <p className="saved-search-empty">{t("No tienes búsquedas guardadas.")}</p>
+        ) : (
+          <ul className="saved-search-list">
+            {searches.map((search) => (
+              <li key={search.id} className="saved-search-item">
+                <div>
+                  <strong>{search.name}</strong>
+                  <p>
+                    {[
+                      search.query.q,
+                      search.query.category !== "Todos" ? t(search.query.category) : "",
+                      search.query.language !== "Todos" ? t(search.query.language) : "",
+                      search.query.tag,
+                      search.query.city,
+                      search.query.condition ? t(search.query.condition) : "",
+                      search.query.radius ? `${search.query.radius} km` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="inline-link saved-search-delete"
+                  onClick={() => void remove(search.id)}
+                >
+                  {t("Eliminar búsqueda")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

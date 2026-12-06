@@ -11,7 +11,6 @@ let works: typeof import("../src/app/api/public/works/route.ts");
 let work: typeof import("../src/app/api/public/works/[id]/route.ts");
 let exportRoute: typeof import("../src/app/api/public/export/route.ts");
 let openapi: typeof import("../src/app/api/public/openapi.json/route.ts");
-let citation: typeof import("../src/app/api/werk/[id]/citation/route.ts");
 let confirm: typeof import("../src/app/api/newsletter/confirm/route.ts");
 let unsubscribe: typeof import("../src/app/api/newsletter/unsubscribe/route.ts");
 let dbModule: typeof import("../src/lib/db/index.ts");
@@ -36,7 +35,6 @@ before(async () => {
   work = await import("../src/app/api/public/works/[id]/route.ts");
   exportRoute = await import("../src/app/api/public/export/route.ts");
   openapi = await import("../src/app/api/public/openapi.json/route.ts");
-  citation = await import("../src/app/api/werk/[id]/citation/route.ts");
   confirm = await import("../src/app/api/newsletter/confirm/route.ts");
   unsubscribe = await import("../src/app/api/newsletter/unsubscribe/route.ts");
 });
@@ -123,12 +121,6 @@ test("las rutas públicas de catálogo responden sin sesión", async () => {
       assert.ok(operation.responses["200"], "una operación no declara respuesta 200");
     }
   }
-
-  const cite = await citation.GET(
-    new Request("http://localhost/api/werk/bok_pr/citation?format=ris"),
-    { params: Promise.resolve({ id: "bok_pr" }) },
-  );
-  assert.match(await cite.text(), /^TY {2}- BOOK/m);
 
 });
 

@@ -39,6 +39,13 @@ test("el login falla con un mensaje genérico y sin filtrar la cuenta", async ({
 test("las rutas privadas piden sesión", async ({ request }) => {
   expect((await request.get("/api/requests")).status()).toBe(401);
   expect((await request.get("/api/account/export")).status()).toBe(401);
+  expect(
+    (
+      await request.post("/api/metadata-reports", {
+        data: { bookId: "bok_1", reason: "title" },
+      })
+    ).status(),
+  ).toBe(401);
 });
 
 test("la administración exige rol y la sesión da acceso al resto", async ({ request }) => {
@@ -88,6 +95,15 @@ test("las métricas piden administración y se publican también en formato Prom
   await request.post("/api/auth/login", {
     data: { email: "admin@wanderbibliothek.test", password: "demo1234" },
   });
+
+  // La administración no puede enviar informes de metadatos como una lectora.
+  expect(
+    (
+      await request.post("/api/metadata-reports", {
+        data: { bookId: "bok_1", reason: "title" },
+      })
+    ).status(),
+  ).toBe(403);
 
   const adminJson = await request.get("/api/metrics");
   expect(adminJson.status()).toBe(process.env.CI ? 403 : 200);

@@ -19,7 +19,7 @@ Documento vivo para priorizar producto. Cada persona debe validarse con personas
 
 ## Biblioteca aliada
 - Quiere reutilizar el catálogo o enlazar fichas.
-- Tareas: exportar CSV/JSON, consultar API, citar.
+- Tareas: exportar CSV/JSON, consultar API y corregir fichas.
 - Necesita: API documentada, datos estables, sin datos personales.
 
 ## Moderación

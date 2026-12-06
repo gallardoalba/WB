@@ -47,16 +47,16 @@ export function helpDocument(locale: Locale): TechnicalDocument {
         ],
       },
       {
-        id: "citar",
-        heading: t(locale, "Citar y corregir", "Zitieren und korrigieren", "Cite and correct"),
+        id: "corregir",
+        heading: t(locale, "Corregir la ficha", "Angaben korrigieren", "Correct the record"),
         blocks: [
           {
             kind: "p",
             text: t(
               locale,
-              "Cada ficha ofrece RIS, BibTeX y CSL-JSON. Si ves un dato incorrecto, usa «Informar de un error en la ficha».",
-              "Jede Fiche bietet RIS, BibTeX und CSL-JSON. Wenn eine Angabe falsch ist, nutze „Fehler in den Angaben melden“.",
-              "Each record offers RIS, BibTeX and CSL-JSON. If something is wrong, use “Report a metadata error”.",
+              "Si ves un título, una autoría, una portada o un ISBN incorrecto, usa «Informar de un error en la ficha».",
+              "Wenn Titel, Autor, Cover oder ISBN nicht stimmen, nutze „Fehler in den Angaben melden“.",
+              "If the title, author, cover or ISBN is wrong, use “Report a metadata error”.",
             ),
           },
         ],

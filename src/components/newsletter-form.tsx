@@ -26,12 +26,18 @@ export function NewsletterForm() {
     }
   }
 
-  if (status === "pending") return <p role="status">{t("Revisa tu correo para confirmar la suscripción.")}</p>;
+  if (status === "pending") {
+    return (
+      <p className="newsletter-status" role="status">
+        {t("Revisa tu correo para confirmar la suscripción.")}
+      </p>
+    );
+  }
 
   return (
-    <form onSubmit={submit} className="form-stack">
-      <label>
-        {t("Correo electrónico")}
+    <form onSubmit={submit} className="newsletter-form">
+      <label className="newsletter-field">
+        <span>{t("Correo electrónico")}</span>
         <input
           type="email"
           value={email}
@@ -41,7 +47,7 @@ export function NewsletterForm() {
           maxLength={200}
         />
       </label>
-      <label className="checkbox-row">
+      <label className="newsletter-consent">
         <input
           type="checkbox"
           checked={consent}
@@ -50,10 +56,19 @@ export function NewsletterForm() {
         />
         <span>{t("Acepto recibir el boletín de Wanderbibliothek. Puedo darme de baja cuando quiera.")}</span>
       </label>
-      {status === "error" && <p role="alert">{t("No se pudo completar la suscripción.")}</p>}
-      <button type="submit" className="primary-button" disabled={status === "sending" || !consent}>
+      {status === "error" && (
+        <p className="form-error" role="alert">
+          {t("No se pudo completar la suscripción.")}
+        </p>
+      )}
+      <button
+        type="submit"
+        className="primary-button newsletter-submit"
+        disabled={status === "sending" || !consent}
+      >
         {status === "sending" ? t("Enviando…") : t("Suscribirme")}
       </button>
+      <p className="newsletter-note">{t("Puedes darte de baja en cualquier momento.")}</p>
     </form>
   );
 }
