@@ -125,9 +125,18 @@ export function directThread(
   }
   const db = getDb();
   const peer = db
-    .prepare("SELECT id, name, city, city_precision, is_suspended FROM users WHERE id = ?")
+    .prepare(
+      "SELECT id, name, city, city_precision, profile_visibility, is_suspended FROM users WHERE id = ?",
+    )
     .get(peerId) as
-    | { id: string; name: string; city: string; city_precision: string; is_suspended: number }
+    | {
+        id: string;
+        name: string;
+        city: string;
+        city_precision: string;
+        profile_visibility: string;
+        is_suspended: number;
+      }
     | undefined;
   if (!peer || peer.is_suspended) throw new ApiError(404, "Esa cuenta no existe.");
 
@@ -136,8 +145,24 @@ export function directThread(
     .get(viewerId) as { id: string; name: string } | undefined;
   if (!me) throw new ApiError(404, "Tu cuenta no existe.");
 
+  // La visibilidad del perfil no puede quedarse en la ficha: este endpoint
+  // también enseña la ciudad del par. Se aplica la misma regla que
+  // `getPublicProfile` para no abrir una puerta trasera a «solo yo» / «solo
+  // seguidores».
+  const isFollowing = Boolean(
+    db
+      .prepare("SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?")
+      .get(viewerId, peerId),
+  );
+  const peerRestricted =
+    viewerId !== peerId &&
+    (peer.profile_visibility === "private" ||
+      (peer.profile_visibility === "followers" && !isFollowing));
+
   const myKeys = listPublicKeyRecords(viewerId);
-  const peerKeys = listPublicKeyRecords(peerId);
+  // Las claves públicas solo se entregan a quien podría intercambiarlas: la
+  // misma puerta que usa `/api/users/:id/devices`.
+  const peerKeys = canExchangeKeys(viewerId, peerId) ? listPublicKeyRecords(peerId) : [];
   // La ranura web es la que leen los clientes anteriores como clave única.
   const myWeb = myKeys.find((key) => key.platform === "web") ?? myKeys[0] ?? null;
   const peerWeb = peerKeys.find((key) => key.platform === "web") ?? peerKeys[0] ?? null;
@@ -164,7 +189,8 @@ export function directThread(
     peer: {
       id: peer.id,
       name: peer.name,
-      city: peer.city_precision === "hidden" ? "" : peer.city,
+      city:
+        peerRestricted || peer.city_precision === "hidden" ? "" : peer.city,
       keyId: peerWeb?.keyId ?? null,
       keyJwk: peerWeb?.jwk ?? null,
       keys: toPublicKeyEntries(peerKeys),

@@ -167,7 +167,8 @@ export default async function Page({ params, searchParams }: PageProps) {
   const visibleReviews = showAllReviews ? reviews : reviews.slice(0, REVIEW_PAGE);
 
   const commentViewer = viewer ? { id: viewer.id, isAdmin: viewer.isAdmin } : null;
-  const activity = tab === "activity" ? listUserActivity(profile.user.id) : [];
+  const activity =
+    tab === "activity" ? listUserActivity(profile.user.id, 8, viewer?.id ?? null) : [];
   const comments = tab === "comments" ? listAuthorComments(profile.user.id, commentViewer) : [];
   const lists = tab === "shelf" ? listReadingLists(profile.user.id, viewer?.id ?? null) : [];
   const edges =

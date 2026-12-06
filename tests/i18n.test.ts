@@ -233,3 +233,18 @@ test("el diccionario por identificador devuelve las mismas traducciones", async 
   assert.deepEqual(wrong, [], `hay ${wrong.length} traducciones mal indexadas`);
   assert.equal(Object.keys(byId).length, Object.keys(DE).length);
 });
+
+test("ningún componente cliente importa el diccionario como valor", () => {
+  // El proveedor recibe los textos resueltos del layout. Si un componente
+  // cliente importa `translate` de `@/lib/i18n`, el bundler arrastra DE y EN
+  // completos al JavaScript inicial (ya pasó con site-search y site-footer-nav).
+  const infractores: string[] = [];
+  for (const file of walk(ROOT)) {
+    const source = readFileSync(file, "utf8");
+    if (!/^\s*["']use client["'];?/m.test(source.split("\n").slice(0, 3).join("\n"))) continue;
+    if (/import\s*\{[^}]*\btranslate\b[^}]*\}\s*from\s*["']@\/lib\/i18n["']/.test(source)) {
+      infractores.push(path.relative(ROOT, file));
+    }
+  }
+  assert.deepEqual(infractores, [], `importan el diccionario en cliente: ${infractores.join(", ")}`);
+});

@@ -145,3 +145,14 @@ test("confirmar y darse de baja son POST y rechazan tokens inválidos", async ()
   assert.equal(unsubscribed.status, 200);
   assert.equal(((await unsubscribed.json()) as { ok: boolean }).ok, false);
 });
+
+test("limit y offset inválidos devuelven 422 en la API pública", async () => {
+  const badLimit = await works.GET(
+    new Request("http://localhost/api/public/works?limit=abc"),
+  );
+  assert.equal(badLimit.status, 422);
+  const badOffset = await exportRoute.GET(
+    new Request("http://localhost/api/public/export?offset=-1"),
+  );
+  assert.equal(badOffset.status, 422);
+});

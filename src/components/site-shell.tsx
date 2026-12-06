@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowDownUp, BookOpen, Compass, Heart, Plus, Users } from "lucide-react";
-import type { SessionUser } from "@/lib/domain";
+import { toShellUser, type SessionUser } from "@/lib/domain";
 import { regionName } from "@/lib/cities";
 import { BRAND_FIRST, BRAND_SECOND } from "@/lib/brand";
 import { readBuildInfo, shortCommit } from "@/lib/build-info";
@@ -60,6 +60,8 @@ export async function SiteShell({
   const unreadMessages = user ? countUnreadMessages(user.id) : 0;
   const activeRequests = user ? countActiveRequests(user.id) : 0;
   const unreadNotifications = user ? countUnreadNotifications(user.id) : 0;
+  // A las islas cliente solo baja la cuenta recortada, no bio ni preferencias.
+  const shellUser = toShellUser(user);
   return (
     <main className={rail ? "app-shell" : "app-shell no-rail"}>
       <SessionExpiryRedirect />
@@ -68,7 +70,7 @@ export async function SiteShell({
       </a>
       {rail && (
         <SiteRail
-          user={user}
+          user={shellUser}
           section={section}
           locale={locale}
           unreadMessages={unreadMessages}
@@ -108,7 +110,7 @@ export async function SiteShell({
               </Suspense>
             )}
             <AccountMenu
-              user={user}
+              user={shellUser}
               variant="topbar"
               unreadNotifications={unreadNotifications}
             />

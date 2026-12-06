@@ -177,7 +177,21 @@ export function listReaders(options: {
     )
   `;
 
-  const params = { viewerId, city, like, viewerCity };
+  // Los libros de quien mira son los mismos para todas las filas: se calculan
+  // una vez y la subconsulta solo compara contra esa lista, en vez de repetir
+  // el auto-join de ejemplares por cada lector.
+  const viewerBooks = JSON.stringify(
+    options.viewerId
+      ? (
+          db
+            .prepare(
+              "SELECT DISTINCT book_id FROM listings WHERE owner_id = ? AND status <> 'removed'",
+            )
+            .all(options.viewerId) as { book_id: string }[]
+        ).map((row) => row.book_id)
+      : [],
+  );
+  const params = { viewerId, city, like, viewerCity, viewerBooks };
   const total = (
     db
       .prepare(`SELECT COUNT(*) AS value FROM users u WHERE ${where}`)
@@ -201,11 +215,10 @@ export function listReaders(options: {
                  WHERE f2.follower_id = @viewerId AND f2.followed_id = u.id
               ) THEN 1 ELSE 0 END AS is_following,
               ${distanceExpr} AS distance_km,
-              (SELECT COUNT(DISTINCT mine.book_id)
-                 FROM listings mine
-                 JOIN listings theirs ON theirs.book_id = mine.book_id
-                WHERE mine.owner_id = @viewerId AND mine.status <> 'removed'
-                  AND theirs.owner_id = u.id AND theirs.status <> 'removed') AS shared_books,
+              (SELECT COUNT(DISTINCT theirs.book_id)
+                 FROM listings theirs
+                WHERE theirs.owner_id = u.id AND theirs.status <> 'removed'
+                  AND theirs.book_id IN (SELECT value FROM json_each(@viewerBooks))) AS shared_books,
               (SELECT MAX(x) FROM (
                  SELECT MAX(l2.created_at) AS x FROM listings l2
                   WHERE l2.owner_id = u.id AND l2.status <> 'removed'
@@ -356,6 +369,8 @@ export function listFollowingActivity(viewerId: string, limit = 8): ActivityView
        JOIN books b ON b.id = l.book_id
        WHERE l.status <> 'removed' AND u.is_suspended = 0
          AND e.actor_id IN (SELECT followed_id FROM follows WHERE follower_id = @viewerId)
+         AND ${blockPair("@viewerId", "e.actor_id")}
+         AND ${blockPair("@viewerId", "l.owner_id")}
        ORDER BY e.created_at DESC, e.rowid DESC
        LIMIT @take`,
     )
@@ -394,8 +409,15 @@ export function listFollowingComments(viewerId: string, limit = 4): Conversation
   return rows.map(toConversationView);
 }
 
-/** Muro del perfil: actividad propia. */
-export function listUserActivity(userId: string, limit = 8): ActivityView[] {
+/**
+ * Muro del perfil: actividad propia. Con `viewerId` se respeta el bloqueo, de
+ * modo que la persona bloqueada no ve el muro de quien la bloqueó.
+ */
+export function listUserActivity(
+  userId: string,
+  limit = 8,
+  viewerId: string | null = null,
+): ActivityView[] {
   const rows = getDb()
     .prepare(
       `SELECT e.id, e.type, e.created_at, e.listing_id, u.name AS actor, u.sign_as AS actor_sign_as, b.title
@@ -403,11 +425,13 @@ export function listUserActivity(userId: string, limit = 8): ActivityView[] {
        JOIN users u ON u.id = e.actor_id
        JOIN listings l ON l.id = e.listing_id
        JOIN books b ON b.id = l.book_id
-       WHERE e.actor_id = ? AND l.status <> 'removed' AND u.is_suspended = 0
+       WHERE e.actor_id = @userId AND l.status <> 'removed' AND u.is_suspended = 0
+         AND ${blockPair("@viewerId", "e.actor_id")}
+         AND ${blockPair("@viewerId", "l.owner_id")}
        ORDER BY e.created_at DESC, e.rowid DESC
-       LIMIT ?`,
+       LIMIT @take`,
     )
-    .all(userId, Math.min(Math.max(limit, 1), 30)) as {
+    .all({ userId, viewerId, take: Math.min(Math.max(limit, 1), 30) }) as {
     id: string;
     type: ActivityView["type"];
     created_at: string;

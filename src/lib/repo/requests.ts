@@ -82,34 +82,27 @@ function archiveClause(filter: RequestArchiveFilter): string {
   return filter === "archived" ? `AND ${exists}` : `AND NOT ${exists}`;
 }
 
-const REQUEST_SELECT = `
-  SELECT r.id, r.status, r.created_at, r.updated_at, r.accepted_at, r.listing_id,
-         r.owner_confirmed_at, r.requester_confirmed_at,
-         inc.reporter_id AS incident_reporter_id,
-         inc.response AS incident_response,
-         inc.created_at AS incident_opened_at,
-         CASE WHEN r.requester_id = @viewerId
-                   AND r.status = 'accepted'
-                   AND r.requester_confirmed_at IS NULL
-                   AND inc.id IS NULL
-                   AND datetime(COALESCE(r.accepted_at, r.created_at), '+${INCIDENT_WINDOW_DAYS} days')
-                       >= datetime('now')
-              THEN 1 ELSE 0 END AS incident_can_open,
-         b.title, b.author, b.cover_url, l.status AS listing_status,
-         req.id AS requester_id, req.name AS requester_name, req.city AS requester_city,
-         req.city_precision AS requester_city_precision,
-         own.id AS owner_id, own.name AS owner_name, own.city AS owner_city,
-         own.city_precision AS owner_city_precision,
-         (SELECT COUNT(*) FROM messages m WHERE m.request_id = r.id) AS message_count,
-         (SELECT MAX(m.created_at) FROM messages m WHERE m.request_id = r.id) AS last_message_at,
-         (SELECT COUNT(*) FROM messages m
-           WHERE m.request_id = r.id AND m.sender_id <> @viewerId
-             AND m.created_at > COALESCE(
-               (SELECT rr.read_at FROM request_reads rr
-                 WHERE rr.request_id = r.id AND rr.user_id = @viewerId), '')) AS unread_messages,
-         (SELECT COUNT(*) FROM reviews rv WHERE rv.request_id = r.id AND rv.author_id = @viewerId) AS reviewed,
-         EXISTS (SELECT 1 FROM request_archives ra
-                  WHERE ra.request_id = r.id AND ra.user_id = @viewerId) AS archived
+const REQUEST_FIELDS = `
+  r.id, r.status, r.created_at, r.updated_at, r.accepted_at, r.listing_id,
+  r.owner_confirmed_at, r.requester_confirmed_at,
+  inc.reporter_id AS incident_reporter_id,
+  inc.response AS incident_response,
+  inc.created_at AS incident_opened_at,
+  CASE WHEN r.requester_id = @viewerId
+            AND r.status = 'accepted'
+            AND r.requester_confirmed_at IS NULL
+            AND inc.id IS NULL
+            AND datetime(COALESCE(r.accepted_at, r.created_at), '+${INCIDENT_WINDOW_DAYS} days')
+                >= datetime('now')
+       THEN 1 ELSE 0 END AS incident_can_open,
+  b.title, b.author, b.cover_url, l.status AS listing_status,
+  req.id AS requester_id, req.name AS requester_name, req.city AS requester_city,
+  req.city_precision AS requester_city_precision,
+  own.id AS owner_id, own.name AS owner_name, own.city AS owner_city,
+  own.city_precision AS owner_city_precision
+`;
+
+const REQUEST_FROM = `
   FROM requests r
   JOIN listings l ON l.id = r.listing_id
   JOIN books b ON b.id = l.book_id
@@ -125,6 +118,108 @@ const REQUEST_SELECT = `
      LIMIT 1
   )
 `;
+
+/**
+ * Una sola fila con sus contadores. Se usa al abrir un intercambio concreto;
+ * para listas se prefiere `REQUEST_BASE_SELECT` + `enrichRequestRows`, que
+ * cambia 4 subconsultas por fila por 4 consultas agrupadas por página.
+ */
+const REQUEST_SELECT = `
+  SELECT ${REQUEST_FIELDS},
+         (SELECT COUNT(*) FROM messages m WHERE m.request_id = r.id) AS message_count,
+         (SELECT MAX(m.created_at) FROM messages m WHERE m.request_id = r.id) AS last_message_at,
+         (SELECT COUNT(*) FROM messages m
+           WHERE m.request_id = r.id AND m.sender_id <> @viewerId
+             AND m.created_at > COALESCE(
+               (SELECT rr.read_at FROM request_reads rr
+                 WHERE rr.request_id = r.id AND rr.user_id = @viewerId), '')) AS unread_messages,
+         (SELECT COUNT(*) FROM reviews rv WHERE rv.request_id = r.id AND rv.author_id = @viewerId) AS reviewed,
+         EXISTS (SELECT 1 FROM request_archives ra
+                  WHERE ra.request_id = r.id AND ra.user_id = @viewerId) AS archived
+  ${REQUEST_FROM}
+`;
+
+/** Lo mínimo para pintar la fila; los contadores llegan en una segunda fase. */
+const REQUEST_BASE_SELECT = `SELECT ${REQUEST_FIELDS} ${REQUEST_FROM}`;
+
+type RequestBaseRow = Omit<
+  RequestRow,
+  "message_count" | "last_message_at" | "unread_messages" | "reviewed" | "archived"
+>;
+
+/**
+ * Añade contadores a las filas de una página con consultas agrupadas.
+ *
+ * Antes cada fila llevaba cuatro subconsultas correlacionadas; con el tope de
+ * 500 filas eso eran más de dos mil consultas por petición. `json_each` evita
+ * construir SQL con un `IN (?, ?, …)` de longitud variable.
+ */
+function enrichRequestRows(rows: RequestBaseRow[], viewerId: string): RequestRow[] {
+  if (rows.length === 0) return [];
+  const db = getDb();
+  const ids = JSON.stringify(rows.map((row) => row.id));
+
+  const messages = db
+    .prepare(
+      `SELECT request_id, COUNT(*) AS message_count, MAX(created_at) AS last_message_at
+         FROM messages
+        WHERE request_id IN (SELECT value FROM json_each(@ids))
+        GROUP BY request_id`,
+    )
+    .all({ ids }) as {
+    request_id: string;
+    message_count: number;
+    last_message_at: string | null;
+  }[];
+  const unread = db
+    .prepare(
+      `SELECT m.request_id, COUNT(*) AS unread_messages
+         FROM messages m
+         LEFT JOIN request_reads rr
+                ON rr.request_id = m.request_id AND rr.user_id = @viewerId
+        WHERE m.request_id IN (SELECT value FROM json_each(@ids))
+          AND m.sender_id <> @viewerId
+          AND m.created_at > COALESCE(rr.read_at, '')
+        GROUP BY m.request_id`,
+    )
+    .all({ ids, viewerId }) as { request_id: string; unread_messages: number }[];
+  const reviewed = new Set(
+    (
+      db
+        .prepare(
+          `SELECT request_id FROM reviews
+            WHERE author_id = @viewerId
+              AND request_id IN (SELECT value FROM json_each(@ids))`,
+        )
+        .all({ ids, viewerId }) as { request_id: string }[]
+    ).map((row) => row.request_id),
+  );
+  const archived = new Set(
+    (
+      db
+        .prepare(
+          `SELECT request_id FROM request_archives
+            WHERE user_id = @viewerId
+              AND request_id IN (SELECT value FROM json_each(@ids))`,
+        )
+        .all({ ids, viewerId }) as { request_id: string }[]
+    ).map((row) => row.request_id),
+  );
+
+  const messageById = new Map(messages.map((row) => [row.request_id, row]));
+  const unreadById = new Map(unread.map((row) => [row.request_id, row.unread_messages]));
+  return rows.map((row) => {
+    const message = messageById.get(row.id);
+    return {
+      ...row,
+      message_count: message?.message_count ?? 0,
+      last_message_at: message?.last_message_at ?? null,
+      unread_messages: unreadById.get(row.id) ?? 0,
+      reviewed: reviewed.has(row.id) ? 1 : 0,
+      archived: archived.has(row.id) ? 1 : 0,
+    };
+  });
+}
 
 function toRequestView(row: RequestRow, viewerId: string): RequestView {
   // La ciudad es un dato personal y hay quien prefiere no enseñarla. Se oculta
@@ -283,7 +378,7 @@ export function listRequestsPage(
   const before = options.before;
   const filas = getDb()
     .prepare(
-      `${REQUEST_SELECT}
+      `${REQUEST_BASE_SELECT}
         WHERE (r.requester_id = @userId OR r.owner_id = @userId)
           ${archiveClause(options.archived ?? "active")}
           AND (@antes IS NULL
@@ -299,10 +394,11 @@ export function listRequestsPage(
       antesId: before?.id ?? null,
       // Una fila de más para saber si queda algo sin hacer otro COUNT.
       limite: limit + 1,
-    }) as RequestRow[];
+    }) as RequestBaseRow[];
 
   const hayMas = filas.length > limit;
-  const items = (hayMas ? filas.slice(0, limit) : filas).map((row) => toRequestView(row, userId));
+  const page = hayMas ? filas.slice(0, limit) : filas;
+  const items = enrichRequestRows(page, userId).map((row) => toRequestView(row, userId));
   const ultima = items.at(-1);
   return {
     items,

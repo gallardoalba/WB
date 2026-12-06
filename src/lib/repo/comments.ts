@@ -273,12 +273,19 @@ export function createBookComment(input: {
 
   let parent: { id: string; author_id: string } | undefined;
   if (input.parentId) {
+    // El hilo cuelga de la **obra**, así que responder a un comentario de una
+    // edición hermana es válido aunque el `book_id` no coincida. Antes se
+    // comparaba por igualdad y esos comentarios visibles devolvían 404.
+    const parentScope = workIdsClause("book_id", workBookIds(input.bookId));
     const row = db
-      .prepare("SELECT id, author_id, book_id, parent_id, status FROM book_comments WHERE id = ?")
-      .get(input.parentId) as
+      .prepare(
+        `SELECT id, author_id, book_id, parent_id, status
+           FROM book_comments WHERE id = @parentId AND ${parentScope.clause}`,
+      )
+      .get({ parentId: input.parentId, ...parentScope.params }) as
       | { id: string; author_id: string; book_id: string; parent_id: string | null; status: string }
       | undefined;
-    if (!row || row.book_id !== input.bookId) {
+    if (!row) {
       throw new ApiError(404, "El comentario no existe.");
     }
     // Un solo nivel de respuestas: mantiene el hilo legible y evita anidar sin fin.

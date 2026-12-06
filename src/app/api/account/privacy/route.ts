@@ -1,5 +1,6 @@
 import { json } from "@/lib/api";
 import { setUserPrivacy } from "@/lib/repo";
+import { invalidatePublicData } from "@/lib/revalidate";
 import { route } from "@/lib/route";
 import { privacySchema } from "@/lib/validation";
 
@@ -17,6 +18,9 @@ export const POST = route(
   },
   ({ user, body }) => {
     setUserPrivacy(user.id, body);
+    // La actividad pública cachea la firma y los agregados dependen de la
+    // precisión de la ciudad: cambiar la privacidad debe soltar esa copia.
+    invalidatePublicData();
     return json({ ok: true });
   },
 );

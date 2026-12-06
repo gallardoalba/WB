@@ -6,7 +6,7 @@ import { readBuildInfo } from "@/lib/build-info";
 import { VIEWS, homeCatalogLanguage, type View } from "@/lib/domain";
 import { getLocale } from "@/lib/i18n-server";
 import { publicActivity, publicStats } from "@/lib/public-data";
-import { expireStaleRequestsThrottled, getSnapshot } from "@/lib/repo";
+import { expireStaleRequestsThrottled, getSnapshot, listActivity } from "@/lib/repo";
 import { logSearchMiss } from "@/lib/search-misses";
 import { catalogParamsSchema } from "@/lib/validation";
 
@@ -68,7 +68,12 @@ export async function renderAppView(routeView: View, raw: RawParams, path: strin
   // una página, así que los enlaces con `?offer=1` se redirigen a ella.
   if (raw.offer === "1") redirect("/ofrecer");
 
-  const [stats, activity] = await Promise.all([publicStats(), publicActivity()]);
+  // La actividad anónima se cachea; con sesión se filtra por bloqueos, así que
+  // no puede salir de una copia compartida entre todas las personas.
+  const [stats, activity] = await Promise.all([
+    publicStats(),
+    user ? Promise.resolve(listActivity(8, null, user.id)) : publicActivity(),
+  ]);
   // La portada no ordena por cercanía ni por fecha: enseña una muestra del
   // catálogo (ver `shuffleOrder`). `shuffle` viaja aparte de la URL para que el
   // scroll infinito del catálogo siga trayendo páginas coherentes.

@@ -1,6 +1,8 @@
+"use client";
+
 import { Search } from "lucide-react";
-import { translate } from "@/lib/i18n";
 import { localePath, type Locale } from "@/lib/locale";
+import { useI18n } from "./i18n-provider";
 
 /**
  * Buscador global de la cabecera.
@@ -21,7 +23,7 @@ export function SiteSearch({
    * formulario apunta al catálogo público, que sí filtra sin cuenta. */
   guest?: boolean;
 }) {
-  const t = (text: string) => translate(locale, text);
+  const { t } = useI18n();
   return (
     <form
       className="site-search"

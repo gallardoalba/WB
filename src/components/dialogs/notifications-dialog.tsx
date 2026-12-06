@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Bell, Check } from "lucide-react";
 import { Dialog } from "../dialog";
@@ -18,6 +18,7 @@ export function NotificationsDialog({
   unread,
   hasMore: hasMoreProp,
   loading = false,
+  autoLoad = false,
   error: externalError = "",
   onMarkRead,
   onRefresh,
@@ -28,6 +29,8 @@ export function NotificationsDialog({
   hasMore?: boolean;
   /** La lista se está pidiendo (armazón sin snapshot). */
   loading?: boolean;
+  /** El armazón no trae avisos en el RSC: se piden al abrir el diálogo. */
+  autoLoad?: boolean;
   /** Error al pedir la primera página. */
   error?: string;
   onMarkRead: () => void;
@@ -99,6 +102,19 @@ export function NotificationsDialog({
     }
   }
 
+  // El armazón de la aplicación no manda avisos en el RSC: la primera página
+  // se pide al abrir el diálogo. Se usa `useEffectEvent` y un frame para no
+  // chocar con `react-hooks/set-state-in-effect`, igual que `SiteNotifications`.
+  const loadFirstPage = useEffectEvent(() => {
+    void loadMore();
+  });
+  useEffect(() => {
+    if (!open || !autoLoad || loading) return;
+    if (notifications.length > 0 || extra.length > 0) return;
+    const raf = requestAnimationFrame(() => loadFirstPage());
+    return () => cancelAnimationFrame(raf);
+  }, [open, autoLoad, loading, notifications.length, extra.length]);
+
   return (
     <Dialog
       open={open}
@@ -114,7 +130,7 @@ export function NotificationsDialog({
         </button>
       )}
 
-      {loading && items.length === 0 ? (
+      {(loading || (autoLoad && loadingMore)) && items.length === 0 ? (
         <p className="empty-note">{t("Cargando…")}</p>
       ) : items.length === 0 && !loadError && !externalError ? (
         <p className="empty-note">{t("Todavía no tienes avisos.")}</p>

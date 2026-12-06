@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -46,10 +47,15 @@ function MiniCover({ listing }: { listing: RequestView["listing"] }) {
       tabIndex={-1}
     >
       {listing.coverUrl && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        // El hueco es de 46×64: con `<img>` se descargaba la portada original
+        // (hasta 4 MB) para pintar una miniatura. El optimizador de Next la
+        // reduce a ese tamaño.
+        <Image
           src={listing.coverUrl}
           alt=""
+          fill
+          sizes="46px"
+          referrerPolicy="no-referrer"
           // La imagen viaja en el HTML del servidor y puede fallar (404) antes
           // de que React enganche `onError`: ahí el evento no llega nunca. Con
           // esta comprobación al montar, el hueco se sustituye igualmente.

@@ -134,11 +134,15 @@ export function catalogFacets(
 ): CatalogFacets {
   // Las cinco dimensiones comparten una transacción de lectura: no se mezclan
   // contadores de momentos distintos si el catálogo cambia a mitad del cálculo.
-  return getDb().transaction(() => ({
+  // Es `deferred` a propósito: `transaction()` abre en modo inmediato (escritura)
+  // porque el resto de llamadas escriben, pero estas facetas solo leen y no
+  // deben bloquear a otros procesos.
+  const read = getDb().transaction(() => ({
     category: values("category", userId, params),
     language: values("language", userId, params),
     tag: values("tag", userId, params),
     city: values("city", userId, params),
     condition: values("condition", userId, params),
-  }))();
+  }));
+  return read.deferred();
 }

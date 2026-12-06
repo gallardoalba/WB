@@ -1,17 +1,17 @@
 import { getDb } from "../db";
-import type {
-  ActivityView,
-  AppSnapshot,
-  ListingView,
-  OnboardingProgress,
-  SessionUser,
-  StatsView,
+import {
+  toShellUser,
+  type ActivityView,
+  type AppSnapshot,
+  type ListingView,
+  type OnboardingProgress,
+  type SessionUser,
+  type StatsView,
 } from "../domain";
-import { listAvailabilityAlerts } from "./alerts";
 import { PAGE_SIZE, catalogPage, shelfListings, type CatalogPageParams } from "./catalog";
 import { listRecentComments } from "./comments";
 import { listPublicReadingLists } from "./lists";
-import { countUnreadNotifications, listNotifications } from "./notifications";
+import { countUnreadNotifications } from "./notifications";
 import { countActiveRequests, countRequests, countUnreadMessages, listRequests } from "./requests";
 import { listFollowingActivity, listFollowingComments, listReaders } from "./social";
 import { getStats, listActivity } from "./stats";
@@ -63,20 +63,25 @@ export function getSnapshot(
       ? listPublicReadingLists({ viewerId, q: communityQuery, pageSize: 3 })
       : null;
 
-  const myPublished = user
-    ? (
-        getDb()
-          .prepare("SELECT COUNT(*) AS count FROM listings WHERE owner_id = ? AND status <> 'removed'")
-          .get(user.id) as { count: number }
-      ).count
-    : 0;
+  // Solo la portada necesita el recuento para los primeros pasos. El resto de
+  // vistas no paga esta consulta.
+  const myPublished =
+    user && params.view === "home"
+      ? (
+          getDb()
+            .prepare(
+              "SELECT COUNT(*) AS count FROM listings WHERE owner_id = ? AND status <> 'removed'",
+            )
+            .get(user.id) as { count: number }
+        ).count
+      : 0;
 
   const following = Boolean(user && params.feed === "following");
   const activity = !isCommunity
     ? []
     : following && user
       ? listFollowingActivity(user.id)
-      : (shared?.activity ?? listActivity(8, scopeCity));
+      : (shared?.activity ?? listActivity(8, scopeCity, user?.id ?? null));
   const conversations = !isCommunity
     ? []
     : following && user
@@ -84,7 +89,8 @@ export function getSnapshot(
       : listRecentComments(4, user ? { id: user.id, isAdmin: user.isAdmin } : null, scopeCity);
 
   return {
-    user,
+    // Al cliente solo baja lo que pinta el armazón; el resto vive en /cuenta.
+    user: toShellUser(user),
     view: params.view,
     filters: {
       q: params.q,
@@ -122,11 +128,10 @@ export function getSnapshot(
     readersTotal: readersPage?.total ?? 0,
     publicLists: listsPage?.lists ?? [],
     stats: shared?.stats ?? getStats(),
-    notifications: user ? listNotifications(user.id) : [],
+    // La lista de avisos se pide al abrir el diálogo: el HTML/RSC de cada
+    // página no necesita cargar hasta 25 avisos privados. El contador sí.
     unreadNotifications: user ? countUnreadNotifications(user.id) : 0,
     unreadMessages: user ? countUnreadMessages(user.id) : 0,
-    myPublished,
-    availabilityAlerts: user ? listAvailabilityAlerts(user.id) : [],
     // Solo la portada pinta la lista de primeros pasos; el resto de vistas no
     // paga la consulta extra.
     onboarding:

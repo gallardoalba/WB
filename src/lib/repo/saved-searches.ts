@@ -118,10 +118,12 @@ export function matchesSavedSearch(
   listingId: string,
   userId: string,
   params: CatalogParams,
+  // Se puede pasar ya calculado: dentro del cron se reutiliza para todos los
+  // candidatos de una misma búsqueda y se evita una consulta por ejemplar.
+  distance = distanceParts(userId),
 ): boolean {
   const db = getDb();
   const tokens = normalizeText(params.q).split(" ").filter(Boolean);
-  const distance = distanceParts(userId);
   const radius = distance.expression !== "NULL" ? params.radius : 0;
   const binds: Record<string, unknown> = { listingId, userId };
   const clauses = [VISIBILITY, OWNER_ACTIVE, BLOCK_FILTER, "l.id = @listingId", "l.status = 'available'"];
@@ -252,13 +254,15 @@ export function processSavedSearches(
     checked += candidates.length;
     let lastProcessed: (typeof candidates)[number] | null = null;
     let ranOutOfTime = false;
+    // La distancia depende solo de quien guardó la búsqueda, no del candidato.
+    const distance = distanceParts(search.user_id);
     for (const candidate of candidates) {
       if (timeBudgetMs > 0 && performance.now() - startedAt >= timeBudgetMs) {
         ranOutOfTime = true;
         break;
       }
       lastProcessed = candidate;
-      if (!matchesSavedSearch(candidate.listing_id, search.user_id, params)) continue;
+      if (!matchesSavedSearch(candidate.listing_id, search.user_id, params, distance)) continue;
       const already = db
         .prepare(
           `SELECT 1 FROM notifications

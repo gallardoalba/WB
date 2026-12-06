@@ -82,8 +82,12 @@ export type ListingRow = {
   travelled: number;
 };
 
-export const listingSelect = (distanceExpression = "l.distance_km") => `
-  SELECT l.id, b.id AS book_id, b.title, b.author, b.isbn, b.category, b.language, l.condition AS book_condition,
+export const listingSelect = (
+  distanceExpression = "l.distance_km",
+  /** Columnas extra tras `SELECT` (p. ej. `COUNT(*) OVER()`). */
+  extraColumns = "",
+) => `
+  SELECT ${extraColumns} l.id, b.id AS book_id, b.title, b.author, b.isbn, b.category, b.language, l.condition AS book_condition,
          b.publisher, b.year, b.series,
          l.city, ${distanceExpression} AS distance_km, l.status, l.created_at,
          l.notes, b.cover_url,

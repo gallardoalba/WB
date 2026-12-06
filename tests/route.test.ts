@@ -243,6 +243,7 @@ test("quien cambia lo que se ve en los agregados públicos invalida la caché", 
   // recuentos: editar el perfil o borrar la cuenta tiene que invalidar el tag.
   const obligatorias = [
     "src/app/api/account/profile/route.ts",
+    "src/app/api/account/privacy/route.ts",
     "src/app/api/account/delete/route.ts",
   ];
   const missing = obligatorias.filter(

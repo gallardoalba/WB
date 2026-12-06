@@ -1,6 +1,7 @@
 import { ApiError } from "@/lib/errors";
 import { publicWorksCsv, publicWorksExport } from "@/lib/public-api";
 import { route } from "@/lib/route";
+import { publicExportQuerySchema } from "@/lib/validation";
 
 export const GET = route<undefined, "none">(
   { auth: "none", limit: { bucket: "public:export", by: "ip", limit: 30, windowMs: 60_000 } },
@@ -10,9 +11,10 @@ export const GET = route<undefined, "none">(
     if (format !== "json" && format !== "csv") {
       throw new ApiError(400, "El formato debe ser json o csv.");
     }
+    const query = publicExportQuerySchema.parse(Object.fromEntries(url.searchParams));
     const page = publicWorksExport({
-      limit: Number(url.searchParams.get("limit") ?? undefined),
-      offset: Number(url.searchParams.get("offset") ?? undefined),
+      limit: query.limit,
+      offset: query.offset,
     });
     const headers = {
       "cache-control": "no-store",

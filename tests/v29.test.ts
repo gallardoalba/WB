@@ -34,6 +34,13 @@ const ana = () => repo.getUserById("usr_ana");
 
 test("la portada no carga lectores, listas ni intercambios", () => {
   const snapshot = repo.getSnapshot(ana(), params());
+  // La cuenta que baja al cliente es la del armazón, no la sesión completa:
+  // una cuenta verificada no reenvía su correo ni preferencias privadas.
+  assert.ok(snapshot.user);
+  assert.equal(snapshot.user!.email, "");
+  assert.equal("bio" in snapshot.user!, false);
+  assert.equal("profileVisibility" in snapshot.user!, false);
+  assert.equal("isSuspended" in snapshot.user!, false);
   // 6 ejemplares en la semilla, uno ya entregado (`lst_6`).
   assert.equal(snapshot.listings.length, 5);
   assert.equal(snapshot.total, 5);
@@ -98,9 +105,13 @@ test("un invitado no dispara consultas de cuenta", () => {
   const snapshot = repo.getSnapshot(null, params({ view: "discover" }));
   assert.equal(snapshot.user, null);
   assert.equal(snapshot.activeRequests, 0);
-  assert.deepEqual(snapshot.notifications, []);
-  assert.deepEqual(snapshot.availabilityAlerts, []);
+  assert.equal(snapshot.unreadNotifications, 0);
   assert.deepEqual(snapshot.publicLists, []);
+  // El RSC no lleva la lista de avisos ni datos que solo usa la portada: se
+  // cargan bajo demanda para no serializar hasta 25 avisos privados por página.
+  assert.equal("notifications" in snapshot, false);
+  assert.equal("myPublished" in snapshot, false);
+  assert.equal("availabilityAlerts" in snapshot, false);
   assert.ok(snapshot.listings.length > 0);
 });
 
@@ -121,7 +132,8 @@ test("la portada no supera un presupuesto razonable de consultas", () => {
   } finally {
     db.prepare = original;
   }
-  // Catálogo (3) + intercambios abiertos (1) + avisos (2) + no leídos (1) +
-  // publicados (1) + alertas (1) = 9-10.
-  assert.ok(count <= 12, `la portada prepara ${count} consultas`);
+  // Catálogo (3) + intercambios abiertos (1) + no leídos de avisos (1) +
+  // no leídos de mensajes (1) + publicados (1) + primeros pasos (1). Los avisos
+  // y las alertas ya no viajan en el snapshot: se cargan al abrir el diálogo.
+  assert.ok(count <= 10, `la portada prepara ${count} consultas`);
 });

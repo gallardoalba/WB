@@ -128,34 +128,59 @@ export function catalogPage(userId: string | null, params: CatalogPageParams): P
     seed,
   };
 
-  const { total } = db
-    .prepare(
-      `SELECT COUNT(*) AS total
-       FROM listings l JOIN books b ON b.id = l.book_id
-       JOIN users u ON u.id = l.owner_id
-       ${distance.join}
-       ${where}`,
-    )
-    .get(binds) as { total: number };
-
   // Tamaño de página: el de la primera pintura o el que pida el scroll
   // (una fila de la rejilla). Se acota para que nadie pida el catálogo entero.
   const pageSize = Math.min(Math.max(params.pageSize ?? PAGE_SIZE, 1), 48);
-  // Un `?page=99` (enlace viejo, filtro que reduce los resultados) no debe
-  // enseñar una página vacía con «Página 99 de 2»: se cae a la última real.
-  const lastPage = Math.max(1, Math.ceil(total / pageSize));
-  const page = params.offset === undefined ? Math.min(requestedPage, lastPage) : requestedPage;
-  // El scroll infinito trae una fila más detrás de lo ya pintado: cuenta por
-  // desplazamiento, porque el tamaño de cada tirada depende del ancho de la
-  // rejilla. Las páginas numeradas siguen calculándolo desde `page`.
-  const offset = params.offset ?? (page - 1) * pageSize;
+  const requestedOffset = params.offset ?? (requestedPage - 1) * pageSize;
 
-  const rows = db
-    .prepare(
-      `${listingSelect(distance.expression)} ${distance.join} ${where}
-       ORDER BY ${params.shuffle ? HOME_ORDER : ORDER_BY[params.sort]} LIMIT @limit OFFSET @offset`,
-    )
-    .all({ ...binds, limit: pageSize, offset }) as ListingRow[];
+  // `COUNT(*) OVER()` devuelve el total junto con la página: en el caso normal
+  // una sola pasada en vez de dos. Solo se recurre al COUNT suelto cuando la
+  // página pedida cae fuera del catálogo y no hay filas de las que leerlo.
+  const runPage = (offsetValue: number) =>
+    db
+      .prepare(
+        `${listingSelect(distance.expression, "COUNT(*) OVER() AS total_count,")} ${distance.join} ${where}
+         ORDER BY ${params.shuffle ? HOME_ORDER : ORDER_BY[params.sort]} LIMIT @limit OFFSET @offset`,
+      )
+      .all({ ...binds, limit: pageSize, offset: offsetValue }) as (ListingRow & {
+      total_count: number;
+    })[];
+  const countTotal = () =>
+    (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS total
+           FROM listings l JOIN books b ON b.id = l.book_id
+           JOIN users u ON u.id = l.owner_id
+           ${distance.join}
+           ${where}`,
+        )
+        .get(binds) as { total: number }
+    ).total;
+
+  let rows = runPage(requestedOffset);
+  let total: number;
+  let page: number;
+  let offset: number;
+  if (rows.length > 0) {
+    total = rows[0]!.total_count;
+    page = requestedPage;
+    offset = requestedOffset;
+  } else {
+    total = countTotal();
+    // Un `?page=99` (enlace viejo, filtro que reduce los resultados) no debe
+    // enseñar una página vacía con «Página 99 de 2»: se cae a la última real.
+    const lastPage = Math.max(1, Math.ceil(total / pageSize));
+    page = params.offset === undefined ? Math.min(requestedPage, lastPage) : requestedPage;
+    // El scroll infinito trae una fila más detrás de lo ya pintado: cuenta por
+    // desplazamiento, porque el tamaño de cada tirada depende del ancho de la
+    // rejilla. Las páginas numeradas siguen calculándolo desde `page`.
+    offset = params.offset ?? (page - 1) * pageSize;
+    if (offset !== requestedOffset && total > 0) {
+      rows = runPage(offset);
+      if (rows.length > 0) total = rows[0]!.total_count;
+    }
+  }
 
   return {
     items: rows.map((row) => toListingView(row, userId)),
@@ -505,9 +530,10 @@ export function editListing(
     | undefined;
 
   if (!row) throw new ApiError(404, "El ejemplar no existe.");
-  // La administración puede corregir la ficha de cualquier ejemplar, incluso de
-  // otra persona: los datos de la obra son compartidos y a veces hay erratas que
-  // solo se detectan después. El resto sigue limitado a quien publica.
+  // La administración puede corregir la ficha **y el ejemplar** de otra
+  // persona: los datos de la obra son compartidos y a veces hay erratas que solo
+  // se detectan después. Para una cuenta normal todo sigue limitado a quien
+  // publica; la administración es un rol de confianza.
   if (!isAdmin && row.owner_id !== ownerId) {
     throw new ApiError(403, "Solo puedes editar tus publicaciones.");
   }

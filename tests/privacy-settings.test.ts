@@ -355,3 +355,123 @@ test("actividad y comentarios filtrados por ciudad no revelan una ciudad oculta"
     false,
   );
 });
+
+test("el hilo directo respeta la visibilidad del perfil y no entrega claves sin permiso", () => {
+  const target = repo.createUser({
+    name: "Perfil Directo Reservado",
+    email: "perfil-directo@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  const viewer = repo.createUser({
+    name: "Visitante Directo",
+    email: "visitante-directo@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  repo.setPublicKey(target.id, { kty: "EC", crv: "P-256", x: "directo-target-x", y: "directo-target-y" });
+  repo.setPublicKey(viewer.id, { kty: "EC", crv: "P-256", x: "directo-viewer-x", y: "directo-viewer-y" });
+
+  repo.setUserPrivacy(target.id, {
+    profileVisibility: "private",
+    cityPrecision: "exact",
+    signAs: "name",
+    dmPolicy: "mutual",
+  });
+  const privado = repo.directThread(viewer.id, target.id);
+  assert.equal(privado.peer.city, "", "un perfil «solo yo» no revela la ciudad por el hilo directo");
+  assert.equal(privado.peer.keys.length, 0, "sin permiso no se entregan claves públicas");
+
+  repo.setUserPrivacy(target.id, {
+    profileVisibility: "followers",
+    cityPrecision: "exact",
+    signAs: "name",
+    dmPolicy: "mutual",
+  });
+  assert.equal(repo.directThread(viewer.id, target.id).peer.city, "");
+
+  repo.setFollow(viewer.id, target.id, true);
+  repo.setFollow(target.id, viewer.id, true);
+  const abierto = repo.directThread(viewer.id, target.id);
+  assert.equal(abierto.peer.city, "Leipzig");
+  assert.ok(abierto.peer.keys.length > 0, "con permiso sí se entregan las claves");
+});
+
+test("se puede responder a un comentario de otra edición de la misma obra", () => {
+  const owner = repo.createUser({
+    name: "Autora de la Obra Compartida",
+    email: "obra-compartida@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  const editionA = repo.createListing(owner.id, {
+    title: "Obra Compartida Entre Ediciones",
+    author: "Autora Única",
+    category: "Ficción",
+    condition: "Buen estado",
+    isbn: "9780000000017",
+    city: "Leipzig",
+    tags: [],
+  });
+  const editionB = repo.createListing(owner.id, {
+    title: "Obra Compartida Entre Ediciones",
+    author: "Autora Única",
+    category: "Ficción",
+    condition: "Buen estado",
+    isbn: "9780000000024",
+    city: "Leipzig",
+    tags: [],
+  });
+  assert.notEqual(editionA.bookId, editionB.bookId);
+
+  const parent = repo.createBookComment({
+    bookId: editionB.bookId,
+    authorId: "usr_ana",
+    body: "Comentario escrito en la edición B.",
+    spoiler: false,
+  });
+  const reply = repo.createBookComment({
+    bookId: editionA.bookId,
+    authorId: "usr_clara",
+    body: "Respuesta desde la edición A.",
+    spoiler: false,
+    parentId: parent.id,
+  });
+  assert.ok(reply.id);
+});
+
+test("el bloqueo reserva también la cabecera del perfil y la actividad", () => {
+  const bloqueador = repo.createUser({
+    name: "Bloqueador Actividad",
+    email: "bloqueador-actividad@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  const bloqueado = repo.createUser({
+    name: "Bloqueado Actividad",
+    email: "bloqueado-actividad@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  const listing = repo.createListing(bloqueador.id, {
+    title: "Libro del bloqueador",
+    author: "Autora",
+    category: "Ficción",
+    condition: "Buen estado",
+    isbn: null,
+    city: "Leipzig",
+    tags: [],
+  });
+  repo.blockUser(bloqueador.id, bloqueado.id);
+
+  const perfil = repo.getPublicProfile(bloqueador.id, bloqueado.id);
+  assert.ok(perfil);
+  assert.equal(perfil.restricted, true);
+  assert.equal(perfil.user.city, "");
+  assert.equal(perfil.listings.length, 0);
+  assert.equal(
+    repo.listActivity(50, null, bloqueado.id).some((item) => item.listingId === listing.id),
+    false,
+  );
+  assert.equal(repo.listUserActivity(bloqueador.id, 8, bloqueado.id).length, 0);
+});

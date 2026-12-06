@@ -111,9 +111,9 @@ function nodeHash(left: string, right: string): string {
  * Los nodos impares se promueven tal cual al siguiente nivel (el criterio de
  * Bitcoin): el verificador externo tiene que usar exactamente la misma regla.
  */
-export function merkleRoot(lines: string[]): string {
-  if (lines.length === 0) return sha256("");
-  let level = lines.map(leafHash);
+function rootFromLeaves(leaves: string[]): string {
+  if (leaves.length === 0) return sha256("");
+  let level = leaves;
   while (level.length > 1) {
     const next: string[] = [];
     for (let index = 0; index < level.length; index += 2) {
@@ -124,6 +124,10 @@ export function merkleRoot(lines: string[]): string {
     level = next;
   }
   return level[0]!;
+}
+
+export function merkleRoot(lines: string[]): string {
+  return rootFromLeaves(lines.map(leafHash));
 }
 
 /**
@@ -807,9 +811,9 @@ export function keySnapshotMessage(
  */
 export type MerkleStep = { hash: string; side: "left" | "right" };
 
-export function merkleBranch(lines: string[], index: number): MerkleStep[] {
-  if (index < 0 || index >= lines.length) return [];
-  let level = lines.map(leafHash);
+function branchFromLeaves(leaves: string[], index: number): MerkleStep[] {
+  if (index < 0 || index >= leaves.length) return [];
+  let level = leaves;
   let position = index;
   const branch: MerkleStep[] = [];
   while (level.length > 1) {
@@ -829,6 +833,10 @@ export function merkleBranch(lines: string[], index: number): MerkleStep[] {
     position = Math.floor(position / 2);
   }
   return branch;
+}
+
+export function merkleBranch(lines: string[], index: number): MerkleStep[] {
+  return branchFromLeaves(lines.map(leafHash), index);
 }
 
 export function verifyMerkleBranch(
@@ -988,6 +996,28 @@ export type KeyInclusionProof = {
 };
 
 /**
+ * Árbol ya calculado de una instantánea (hojas y raíz).
+ *
+ * Las instantáneas son inmutables, así que la raíz y las hojas no cambian. Sin
+ * esta copia, cada prueba de inclusión recalculaba el árbol entero y el coste
+ * crecía con el directorio. Se mantienen las mismas veinte que `linesForSnapshot`.
+ */
+const snapshotTreeCache = new Map<string, { root: string; leaves: string[] }>();
+
+function treeForSnapshot(id: string, lines: string[]): { root: string; leaves: string[] } {
+  const cached = snapshotTreeCache.get(id);
+  if (cached) return cached;
+  const leaves = lines.map(leafHash);
+  const tree = { root: rootFromLeaves(leaves), leaves };
+  if (snapshotTreeCache.size >= 20) {
+    const oldest = snapshotTreeCache.keys().next().value;
+    if (oldest) snapshotTreeCache.delete(oldest);
+  }
+  snapshotTreeCache.set(id, tree);
+  return tree;
+}
+
+/**
  * Prueba de que la clave publicada de una cuenta está en la última instantánea.
  *
  * Devuelve `null` si la cuenta no tiene clave o si todavía no hay instantánea.
@@ -1003,7 +1033,9 @@ export function keyInclusion(
     .prepare("SELECT payload FROM key_snapshots WHERE id = ?")
     .get(snapshot.id) as { payload: Buffer | null } | undefined;
   const lines = linesForSnapshot(snapshot.id, snapshot.itemCount, row?.payload ?? null, db);
-  if (!lines || merkleRoot(lines) !== snapshot.merkleRoot) return null;
+  if (!lines) return null;
+  const tree = treeForSnapshot(snapshot.id, lines);
+  if (tree.root !== snapshot.merkleRoot) return null;
   const prefix = `${userId}|${platform}|`;
   // La **última**: el registro es un histórico y la ranura puede aparecer varias
   // veces (una por rotación, cambio de identidad o retirada); la que vale es la
@@ -1021,7 +1053,7 @@ export function keyInclusion(
     root: snapshot.merkleRoot,
     line: lines[index]!,
     index,
-    branch: merkleBranch(lines, index),
+    branch: branchFromLeaves(tree.leaves, index),
     signature: snapshot.signature,
     publicKey: snapshot.publicKey,
   };

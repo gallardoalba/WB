@@ -30,6 +30,20 @@ test("las listas públicas se pueden descubrir y las privadas de cuentas suspend
 });
 
 test("el directorio de lectores calcula cercanía y obras en común", () => {
+  // Dos ejemplares del mismo libro: la consulta de obras en común no debe
+  // depender de un auto-join costoso para encontrar la coincidencia.
+  const isbn = "9780000000094";
+  for (const ownerId of ["usr_clara", "usr_ana"]) {
+    repo.createListing(ownerId, {
+      title: "Libro compartido del directorio",
+      author: "Autora Compartida",
+      category: "Ficción",
+      condition: "Buen estado",
+      isbn,
+      city: "Stuttgart",
+      tags: [],
+    });
+  }
   const page = repo.listReaders({ viewerId: "usr_ana", sort: "near", pageSize: 48 });
   assert.ok(page.readers.length > 0);
   for (const reader of page.readers) {
@@ -39,6 +53,6 @@ test("el directorio de lectores calcula cercanía y obras en común", () => {
   // Ana y Clara comparten bok_1 en sus estanterías del seed.
   const clara = page.readers.find((entry) => entry.user.id === "usr_clara");
   assert.ok(clara);
-  assert.ok((clara!.sharedBooks ?? 0) >= 0);
+  assert.ok((clara!.sharedBooks ?? 0) >= 1, "Clara debe compartir al menos un libro con Ana");
 });
 

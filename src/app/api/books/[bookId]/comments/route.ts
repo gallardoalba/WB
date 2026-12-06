@@ -1,6 +1,6 @@
 import { json, readJson } from "@/lib/api";
 import { createBookComment, listBookComments } from "@/lib/repo";
-import { clientIp, hasClientIp, hit } from "@/lib/throttle";
+import { clientKey, hasClientIp, hit } from "@/lib/throttle";
 import { commentSchema } from "@/lib/validation";
 import { route } from "@/lib/route";
 
@@ -9,7 +9,7 @@ export const GET = route<undefined, "optional", { bookId: string }>(
   { auth: "optional" },
   ({ request, params, user }) => {
     if (hasClientIp()) {
-      hit({ bucket: "comments:read:ip", key: clientIp(request), limit: 240, windowMs: 60_000 });
+      hit({ bucket: "comments:read:ip", key: clientKey(request), limit: 240, windowMs: 60_000 });
     } else {
       hit({ bucket: "comments:read", key: "all", limit: 900, windowMs: 60_000 });
     }
