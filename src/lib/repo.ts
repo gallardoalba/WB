@@ -12,13 +12,16 @@
  * Ningún módulo importa este fichero (evita ciclos).
  */
 export * from "./repo/account";
+export * from "./repo/suggestions";
 export * from "./repo/alerts";
 export * from "./repo/appeals";
 export * from "./repo/catalog";
 export * from "./repo/comments";
 export * from "./repo/direct";
 export * from "./repo/devices";
+export * from "./repo/identifiers";
 export * from "./repo/lists";
+export * from "./repo/metadata-reports";
 export * from "./repo/profile";
 export * from "./repo/public-works";
 export * from "./repo/works";
@@ -27,10 +30,12 @@ export * from "./repo/reading";
 export * from "./repo/journey";
 export * from "./repo/maintenance";
 export * from "./repo/moderation";
+export * from "./repo/newsletter";
 export * from "./repo/moderation-report";
 export * from "./repo/notifications";
 export * from "./repo/requests";
 export * from "./repo/reviews";
+export * from "./repo/saved-searches";
 export * from "./repo/snapshots";
 export * from "./repo/social";
 export * from "./repo/stats";

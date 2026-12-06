@@ -566,23 +566,18 @@
 }
 
 .filter-toolbar {
-  display: grid;
-  /* El buscador cede espacio; el contador, el orden y el idioma conservan su
-     ancho. */
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
-.filter-toolbar .sort-select {
-  justify-self: end;
-}
-
-/* El idioma vive en la barra, a la derecha del orden (antes estaba dentro del
-   panel de «Filtros», que en el móvil había que abrir para cambiar de idioma). */
-.filter-toolbar .language-filter {
-  justify-self: end;
-  margin-left: 0;
+/* El buscador se adapta al ancho de la página; el contador va a su lado y la
+   fila de controles (orden, idioma y facetas) queda debajo, al mismo nivel. */
+.filter-toolbar .search-field {
+  flex: 1 1 320px;
+  min-width: 220px;
+  max-width: none;
 }
 
 .result-count {
@@ -591,7 +586,6 @@
   white-space: nowrap;
   /* No se encoge nunca: es información, no decoración. */
   flex: 0 0 auto;
-  justify-self: start;
 }
 
 .active-filters {
@@ -601,13 +595,61 @@
   gap: 8px;
 }
 
-.radius-filter {
+/* La distancia se elige con una barra de cinco posiciones. */
+.radius-slider {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+
+.radius-slider-head {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.radius-slider-label {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--muted);
   font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.radius-slider-value {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.radius-slider input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--green-fill);
+  cursor: pointer;
+}
+
+.radius-ticks {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--muted-2);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.radius-ticks span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.radius-ticks .is-active {
+  color: var(--green-strong);
+  font-weight: 700;
 }
 
 .filter-secondary {
@@ -623,8 +665,7 @@
    antes el orden era un cuadrado de 40 px, el idioma una píldora de 30 y la
    distancia otra píldora distinta. */
 .search-field,
-.sort-select,
-.language-filter select,
+.select-trigger,
 .filter-chip {
   min-height: 38px;
   border: 1px solid var(--control-border);
@@ -635,33 +676,133 @@
   font-size: var(--text-md);
 }
 
-.language-filter {
+/* Orden, idioma y facetas comparten el mismo botón y el mismo menú flotante:
+   el panel mide exactamente lo que el control y no empuja el contenido. */
+.select-control {
   position: relative;
   display: inline-flex;
   align-items: center;
-  margin-left: auto;
+  border-radius: var(--radius-sm);
 }
 
-.language-filter select {
-  appearance: none;
-  padding: 0 32px 0 12px;
+.select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 10px 0 12px;
+  font-weight: 600;
+  text-align: left;
   cursor: pointer;
 }
 
-.language-filter svg {
-  position: absolute;
-  right: 11px;
-  pointer-events: none;
+.select-trigger:hover,
+.select-control.is-open .select-trigger {
+  border-color: var(--green-fill);
+}
+
+.select-trigger:focus-visible {
+  outline: none;
+}
+
+.select-control:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.select-trigger-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-chevron {
+  flex: none;
   color: var(--muted);
+  transition: transform 0.15s ease;
 }
 
-.radius-filter > span:first-of-type {
-  margin-right: 2px;
-  font-weight: 700;
+.select-control.is-open .select-chevron {
+  transform: rotate(180deg);
 }
 
-.radius-filter .filter-chip {
-  padding: 0 12px;
+.select-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  width: 100%;
+  max-height: min(280px, 55vh);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm), 0 12px 32px rgba(0, 0, 0, 0.24);
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  animation: select-menu-in 120ms ease-out;
+}
+
+.menu-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 34px;
+  padding: 6px;
+  border-radius: var(--radius-xs);
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.menu-option-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.menu-option.is-active {
+  background: var(--paper-sunk);
+  color: var(--ink);
+}
+
+.menu-option.is-selected {
+  color: var(--green-strong);
+  font-weight: 650;
+}
+
+.menu-option.is-selected.is-active {
+  background: var(--green-pale);
+}
+
+.menu-option-check {
+  flex: none;
+  color: var(--green-strong);
+}
+
+@keyframes select-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .select-menu {
+    animation: none;
+  }
 }
 
 .radius-filter .filter-chip.selected {
@@ -740,7 +881,7 @@
 }
 
 .search-field {
-  flex: 1 1 190px;
+  flex: 0 1 460px;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -777,33 +918,6 @@
   color: var(--ink-soft);
   cursor: pointer;
 }
-
-.sort-select {
-  position: relative;
-  display: flex;
-  align-items: center;
-  padding: 0 10px;
-}
-
-.sort-select select {
-  appearance: none;
-  min-height: 36px;
-  padding: 0 18px 0 2px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-md);
-  cursor: pointer;
-}
-
-.sort-select svg {
-  position: absolute;
-  right: 8px;
-  pointer-events: none;
-  color: var(--muted-2);
-}
-
 
 /* ---------------------- Fotografía del hero ------------------------------- */
 /* Estanterías reales (Suzzallo Allen Library, CC BY 4.0; crédito en NOTICE).

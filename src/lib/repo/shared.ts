@@ -103,6 +103,8 @@ export const listingSelect = (distanceExpression = "l.distance_km") => `
 `;
 
 export const VISIBILITY = `l.status <> 'removed'`;
+/** Una ciudad oculta no se puede usar para filtrar ni para facetar. */
+export const CITY_VISIBLE = `(u.city_precision <> 'hidden' OR u.id = @userId)`;
 // Una cuenta suspendida deja de mostrarse en el catálogo público.
 export const OWNER_ACTIVE = `NOT EXISTS (
   SELECT 1 FROM users su WHERE su.id = l.owner_id AND su.is_suspended = 1

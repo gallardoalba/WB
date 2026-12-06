@@ -40,6 +40,7 @@ const TITLES: Record<string, string> = {
   "Nuevo mensaje en tu intercambio": "Neue Nachricht in deinem Tausch",
   "Nuevo mensaje directo": "Neue Direktnachricht",
   "Nueva valoración": "Neue Bewertung",
+  "Tu informe de metadatos se ha revisado": "Deine Metadaten-Meldung wurde geprüft",
   "Un libro que buscas ya está disponible": "Ein gesuchtes Buch ist jetzt verfügbar",
   "Nueva clave de cifrado en tu cuenta": "Neuer Verschlüsselungsschlüssel in deinem Konto",
   "Cambio de clave de cifrado": "Verschlüsselungsschlüssel geändert",

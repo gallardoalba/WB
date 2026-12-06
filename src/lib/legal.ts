@@ -69,7 +69,7 @@ export function legalConfig(env: Record<string, string | undefined> = process.en
 }
 
 /** Fecha de la última revisión del texto. */
-const UPDATED = "2026-11-20";
+const UPDATED = "2026-12-06";
 
 /**
  * Dirección de contacto tal y como se publica: `nombre[at]dominio[dot]tld`.
@@ -166,6 +166,7 @@ export function privacyDocument(locale: Locale, config: LegalConfig): LegalDocum
             "Moderation: Meldungen, Sanktionen mit Grund und Frist sowie Einsprüche samt Name der prüfenden Person, auch wenn sie von außen kommt. Rechtsgrundlage: berechtigtes Interesse am Schutz der Personen und am geordneten Zusammenleben (Art. 6 Abs. 1 lit. f DSGVO).",
             "IP-Adresse: Für Ratenbegrenzung und Schutz vor Passwortangriffen speichert die Anwendungsdatenbank nur ein tagesaktuelles Pseudonym, nicht die Adresse selbst. Server-Zugriffsprotokolle können die IP-Adresse enthalten (siehe Speicherdauer).",
             "E-Mail-Versand: Für Bestätigung, Passwort-Reset und Benachrichtigungen. Die Benachrichtigungen lassen sich im Konto abschalten.",
+            "Newsletter: Wenn du ihn abonnierst, speichern wir E-Mail-Adresse, Status des Abonnements (ausstehend, bestätigt oder abgemeldet) sowie die Zeitpunkte von Anmeldung, Bestätigung und Abmeldung. Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); sie lässt sich jederzeit über den Abmeldelink widerrufen.",
             "Die Angaben sind für die Nutzung erforderlich: Ohne Name, E-Mail-Adresse und Passwort kann kein Konto angelegt werden. Es gibt keine automatisierte Entscheidungsfindung und kein Profiling mit rechtlicher Wirkung.",
           ],
         },
@@ -175,6 +176,7 @@ export function privacyDocument(locale: Locale, config: LegalConfig): LegalDocum
             "Sitzungen: 14 Tage, höchstens 30 Tage ab Anmeldung.",
             "Bestätigungs- und Reset-Links: 24 Stunden bzw. 1 Stunde; sie sind einmalig gültig. Der Einspruchslink: 30 Tage.",
             "E-Mail-Warteschlange: erledigte oder fehlgeschlagene Aufträge bis zu 7 Tage, offene oder laufende bis zu 30 Tage ab Erstellung. Die Aufbewahrung beim E-Mail-Anbieter richtet sich nach dessen Bedingungen.",
+            "Newsletter: unbestätigte Anmeldungen werden 90 Tage nach Ablauf des Bestätigungslinks gelöscht, Abmeldungen ein Jahr nach der Abmeldung; bestätigte Abonnements bleiben bis zur Abmeldung gespeichert.",
             ...(config.webPushEnabled
               ? ["Push-Abonnements: bis zur Abmeldung, Kontolöschung oder bis der Push-Dienst meldet, dass ein Endpunkt nicht mehr existiert; höchstens sechs Geräte je Konto."]
               : []),
@@ -280,6 +282,7 @@ export function privacyDocument(locale: Locale, config: LegalConfig): LegalDocum
           "Moderación: denuncias, sanciones con su motivo y plazo, y apelaciones con el nombre de quien las revisó, aunque venga de fuera. Base jurídica: interés legítimo en proteger a las personas y mantener la convivencia (art. 6.1.f RGPD).",
           "Dirección IP: para limitar peticiones y frenar ataques de contraseña, la base de datos de la aplicación guarda un pseudónimo diario, no la dirección. Los registros de acceso del servidor pueden conservar la IP (véase el plazo de conservación).",
           "Correo electrónico: para confirmar la cuenta, restablecer la contraseña y avisar de actividad. Los avisos se pueden desactivar en la cuenta.",
+          "Boletín: si te suscribes, se guarda tu dirección, el estado de la suscripción (pendiente, confirmada o dada de baja) y las fechas de alta, confirmación y baja. Base jurídica: tu consentimiento (art. 6.1.a RGPD), que puedes retirar con el enlace de baja de cada correo.",
           "Estos datos son necesarios para prestar el servicio: sin nombre, correo y contraseña no se puede crear la cuenta. No hay decisiones automatizadas ni elaboración de perfiles con efectos jurídicos sobre la persona.",
         ],
       },
@@ -289,6 +292,7 @@ export function privacyDocument(locale: Locale, config: LegalConfig): LegalDocum
           "Sesiones: 14 días, con un máximo de 30 desde el acceso.",
           "Enlaces de confirmación y restablecimiento: 24 horas y 1 hora; son de un solo uso. El enlace de apelación: 30 días.",
           "Cola de correo: los trabajos terminados o fallidos se conservan hasta 7 días y los pendientes o en curso hasta 30 días desde su creación. La conservación del mensaje por el proveedor de correo depende de sus propias condiciones.",
+          "Boletín: las altas sin confirmar se borran 90 días después de caducar el enlace de confirmación y las bajas un año después de la baja; las confirmadas se conservan mientras sigas suscrito.",
           ...(config.webPushEnabled
             ? ["Suscripciones Push: hasta que la persona se dé de baja, borre su cuenta o el servicio Push indique que el endpoint ya no existe; máximo seis dispositivos por cuenta."]
             : []),

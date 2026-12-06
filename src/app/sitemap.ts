@@ -45,6 +45,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entry("/projekt", "yearly", 0.4),
     entry("/normas", "yearly", 0.4),
     entry("/techdoc", "monthly", 0.4),
+    entry("/hilfe", "monthly", 0.4),
+    entry("/was-ist-neu", "monthly", 0.3),
+    entry("/barrierefreiheit", "yearly", 0.3),
+    // `/status` se queda fuera: es `noindex` a propósito y solo sirve como
+    // comprobación puntual, no como página que anunciar.
     entry("/datenschutz", "yearly", 0.3),
     entry("/aviso-legal", "yearly", 0.3),
   ];

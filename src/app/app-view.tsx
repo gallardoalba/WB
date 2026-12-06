@@ -1,4 +1,4 @@
-import { after } from "next/server";
+import { after, connection } from "next/server";
 import { redirect } from "next/navigation";
 import WanderbibliothekApp from "@/components/wanderbibliothek-app";
 import { getSessionUser } from "@/lib/auth";
@@ -7,6 +7,7 @@ import { VIEWS, homeCatalogLanguage, type View } from "@/lib/domain";
 import { getLocale } from "@/lib/i18n-server";
 import { publicActivity, publicStats } from "@/lib/public-data";
 import { expireStaleRequestsThrottled, getSnapshot } from "@/lib/repo";
+import { logSearchMiss } from "@/lib/search-misses";
 import { catalogParamsSchema } from "@/lib/validation";
 
 /**
@@ -34,6 +35,11 @@ const primerValor = (value: string | string[] | undefined): string | null =>
   typeof value === "string" ? value : (value?.[0] ?? null);
 
 export async function renderAppView(routeView: View, raw: RawParams, path: string) {
+  // La vista depende de la sesión, los filtros y datos que cambian en cada
+  // petición. `connection()` la marca como request-time: sin él, Next intenta
+  // prerenderizar el cuerpo y avisa de valores inestables como `Date.now()`.
+  await connection();
+
   // La ruta manda; en la portada se acepta `?view=x` por compatibilidad.
   const view: View = routeView === "home" && isView(raw.view) ? raw.view : routeView;
   const locale = await getLocale();
@@ -105,6 +111,18 @@ export async function renderAppView(routeView: View, raw: RawParams, path: strin
         expireStaleRequestsThrottled();
       } catch (error) {
         console.error("[repo] no se pudieron expirar solicitudes", error);
+      }
+    });
+  }
+
+  // Un cero en una búsqueda es una pista de catálogo, no un aviso para quien
+  // busca: se guarda después de responder, sin usuario ni IP.
+  if (view === "discover" && params.page === 1 && params.q.trim() && snapshot.total === 0) {
+    after(async () => {
+      try {
+        logSearchMiss(params.q);
+      } catch (error) {
+        console.error("[search] no se pudo registrar la búsqueda sin resultados", error);
       }
     });
   }

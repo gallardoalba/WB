@@ -5,7 +5,7 @@ import { currentOgCardFiles, ensureMissingOgCards } from "@/lib/og-card";
 import { pruneOgCards } from "@/lib/og-cache";
 import { bearerToken, safeEqual } from "@/lib/ops-auth";
 import { processOutbox, purgeOutbox } from "@/lib/outbox";
-import { runMaintenance } from "@/lib/repo";
+import { processSavedSearches, runMaintenance } from "@/lib/repo";
 import { clientKey, hasClientIp, hit } from "@/lib/throttle";
 import { reportError } from "@/lib/observability";
 import { ensureDailyKeySnapshot, ensureDailySnapshot } from "@/lib/transparency";
@@ -58,6 +58,7 @@ export const POST = route<undefined, "none">(
     const metrics = await run("metrics", () => recordMetricsSample().at);
     const purgedMetrics = await run("purgedMetrics", () => purgeMetricsSamples());
     const maintenance = await run("maintenance", () => runMaintenance());
+    const savedSearches = await run("savedSearches", () => processSavedSearches());
     // Una instantánea firmada del catálogo público al día. Si ya hay una de
     // hoy no se repite: el cron pasa cada quince minutos.
     const transparency = await run(
@@ -90,6 +91,7 @@ export const POST = route<undefined, "none">(
       keys,
       ogCards,
       purgedOgCards,
+      savedSearches,
       ...maintenance,
     });
   },

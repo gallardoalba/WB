@@ -2505,6 +2505,155 @@ function migrateToV79(db: Db) {
   db.pragma("user_version = 79");
 }
 
+function migrateToV80(db: Db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS book_identifiers (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      scheme TEXT NOT NULL,
+      value TEXT NOT NULL,
+      url TEXT,
+      source TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE (scheme, value)
+    );
+    CREATE INDEX IF NOT EXISTS book_identifiers_book ON book_identifiers(book_id);
+
+    CREATE TABLE IF NOT EXISTS entities (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      preferred_name TEXT NOT NULL,
+      sort_name TEXT,
+      wikidata_id TEXT,
+      gnd_id TEXT,
+      orcid TEXT,
+      isni TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS entities_name ON entities(sort_name, preferred_name);
+
+    CREATE TABLE IF NOT EXISTS book_contributors (
+      book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+      role TEXT NOT NULL,
+      position INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (book_id, entity_id, role)
+    );
+    CREATE INDEX IF NOT EXISTS book_contributors_book ON book_contributors(book_id, position);
+
+    CREATE TABLE IF NOT EXISTS saved_searches (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      query_json TEXT NOT NULL,
+      last_run_at TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS saved_searches_user ON saved_searches(user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS metadata_reports (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      reporter_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      reason TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      resolved_by TEXT REFERENCES users(id) ON DELETE SET NULL
+    );
+    CREATE INDEX IF NOT EXISTS metadata_reports_status ON metadata_reports(status, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS newsletter_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      email TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'pending',
+      token_hash TEXT NOT NULL,
+      token_expires_at TEXT NOT NULL,
+      unsubscribe_token_hash TEXT,
+      created_at TEXT NOT NULL,
+      confirmed_at TEXT,
+      unsubscribed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS newsletter_subscriptions_status ON newsletter_subscriptions(status, created_at DESC);
+  `);
+  db.pragma("user_version = 80");
+}
+
+function migrateToV81(db: Db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS search_misses (
+      day TEXT NOT NULL,
+      query_key TEXT NOT NULL,
+      query_text TEXT NOT NULL,
+      hits INTEGER NOT NULL DEFAULT 0,
+      first_seen_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      PRIMARY KEY (day, query_key)
+    );
+    CREATE INDEX IF NOT EXISTS search_misses_day ON search_misses(day);
+  `);
+  db.pragma("user_version = 81");
+}
+
+function migrateToV82(db: Db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS book_identifiers_v82 (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      scheme TEXT NOT NULL,
+      value TEXT NOT NULL,
+      url TEXT,
+      source TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE (book_id, scheme, value)
+    );
+    INSERT OR IGNORE INTO book_identifiers_v82
+      (id, book_id, scheme, value, url, source, created_at)
+      SELECT id, book_id, scheme, value, url, source, created_at FROM book_identifiers;
+    DROP TABLE book_identifiers;
+    ALTER TABLE book_identifiers_v82 RENAME TO book_identifiers;
+    CREATE INDEX IF NOT EXISTS book_identifiers_book ON book_identifiers(book_id);
+  `);
+  db.pragma("user_version = 82");
+}
+
+function migrateToV83(db: Db) {
+  const columns = db.pragma("table_info(saved_searches)") as { name: string }[];
+  if (!columns.some((column) => column.name === "last_run_listing_id")) {
+    db.exec("ALTER TABLE saved_searches ADD COLUMN last_run_listing_id TEXT");
+  }
+  // Facetas y filtros: columnas de baja cardinalidad que se agrupan a menudo.
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS books_category ON books(category);
+    CREATE INDEX IF NOT EXISTS books_language ON books(language);
+    CREATE INDEX IF NOT EXISTS listings_condition_status ON listings(condition, status);
+  `);
+  db.pragma("user_version = 83");
+}
+
+function migrateToV84(db: Db) {
+  // Antes de imponer la unicidad, se conserva el aviso más antiguo de cada
+  // pareja (persona, ejemplar). Así una base con duplicados históricos puede
+  // subir sin bloquearse.
+  db.exec(`
+    DELETE FROM notifications
+     WHERE type = 'want'
+       AND listing_id IS NOT NULL
+       AND rowid NOT IN (
+         SELECT MIN(rowid)
+           FROM notifications
+          WHERE type = 'want' AND listing_id IS NOT NULL
+          GROUP BY user_id, listing_id
+       );
+    CREATE UNIQUE INDEX IF NOT EXISTS notifications_want_listing
+      ON notifications(user_id, listing_id)
+      WHERE type = 'want' AND listing_id IS NOT NULL;
+  `);
+  db.pragma("user_version = 84");
+}
+
 export function migrate(db: Db) {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
@@ -2672,6 +2821,11 @@ export function migrate(db: Db) {
   if (userVersion(db) < 77) db.transaction(() => migrateToV77(db))();
   if (userVersion(db) < 78) db.transaction(() => migrateToV78(db))();
   if (userVersion(db) < 79) db.transaction(() => migrateToV79(db))();
+  if (userVersion(db) < 80) db.transaction(() => migrateToV80(db))();
+  if (userVersion(db) < 81) db.transaction(() => migrateToV81(db))();
+  if (userVersion(db) < 82) db.transaction(() => migrateToV82(db))();
+  if (userVersion(db) < 83) db.transaction(() => migrateToV83(db))();
+  if (userVersion(db) < 84) db.transaction(() => migrateToV84(db))();
 
   backfillSearchKeys(db);
 }

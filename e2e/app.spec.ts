@@ -25,6 +25,45 @@ test("el menú de cuenta se opera con el teclado", async ({ page }) => {
   await expect(trigger).toBeFocused();
 });
 
+test("las búsquedas guardadas viven en el menú de cuenta, no en el pie", async ({ page }) => {
+  // El pie enlaza documentación pública; guardar búsquedas es una función de la
+  // cuenta. Antes solo se llegaba desde el pie, así que al quitarlo del pie la
+  // página se quedaba sin entrada.
+  await loginAsDemo(page);
+  await page.getByRole("button", { name: "Abrir menú de cuenta" }).click();
+  const item = page.getByRole("menuitem", { name: "Búsquedas guardadas" });
+  await expect(item).toBeVisible();
+  await item.click();
+  await expect(page).toHaveURL(/\/cuenta\/busquedas$/);
+  await expect(page.getByRole("heading", { name: "Búsquedas guardadas" })).toBeVisible();
+  await expect(page.locator(".legal-links a", { hasText: "Búsquedas guardadas" })).toHaveCount(0);
+});
+
+test("el pie enlaza la información del proyecto en los dos armazones", async ({ page }) => {
+  // El pie del catálogo y el de las páginas internas estaban duplicados y se
+  // separaron: el del catálogo se quedó sin Ayuda, Barrierefreiheit, Novedades,
+  // Boletín ni Estado del servicio. Ahora los dos montan la misma lista.
+  const esperados = [
+    "Ayuda",
+    "Barrierefreiheit",
+    "Novedades",
+    "Boletín",
+    "Estado del servicio",
+  ];
+  for (const ruta of ["/descubrir", "/hilfe", "/was-ist-neu"]) {
+    await page.goto(ruta);
+    await waitForHydration(page);
+    const pie = page.locator(".page-footer");
+    for (const nombre of esperados) {
+      await expect(pie.getByRole("link", { name: nombre, exact: true })).toHaveCount(1);
+    }
+    // «Descubrir todos los libros» se retiró: duplicaba la navegación.
+    await expect(
+      pie.getByRole("link", { name: "Descubrir todos los libros" }),
+    ).toHaveCount(0);
+  }
+});
+
 test("el catálogo carga y permite buscar", async ({ page }) => {
   await loginAsDemo(page);
   await page.goto("/?view=discover");
@@ -445,7 +484,10 @@ test("sin sesión, «Explorar libros» abre el catálogo público", async ({ pag
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("«Descubrir todos los libros» abre el catálogo por arriba", async ({ page }) => {
+test("«Descubrir» abre el catálogo por arriba", async ({ page }) => {
+  // Con sesión, porque la entrada que queda es la del panel lateral: el enlace
+  // del pie se retiró por redundante.
+  await loginAsDemo(page);
   await page.goto("/");
   await waitForHydration(page);
   // La portada llega en streaming: hasta que el estante no está de verdad
@@ -458,12 +500,13 @@ test("«Descubrir todos los libros» abre el catálogo por arriba", async ({ pag
   // Con la portada desplazada al final, el catálogo se abría a media altura:
   // el desplazamiento a cero se hacía antes de que la vista nueva tuviera su
   // altura definitiva. Ahora lo hace el router al terminar la navegación.
-  // El enlace vive en el pie (el botón suelto bajo el estante se retiró: ahora
-  // se pasa de página con las flechas de la propia fila).
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
 
-  await page.getByRole("link", { name: "Descubrir todos los libros" }).click();
+  await page
+    .getByRole("navigation", { name: "Navegación principal" })
+    .getByRole("button", { name: "Descubrir" })
+    .click();
   await expect(page).toHaveURL(/\/descubrir/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(40);
 });
@@ -700,4 +743,66 @@ test("la administración cierra sesión desde su cuenta sin error de Push", asyn
   const yo = await page.request.get("/api/auth/me");
   expect(yo.status()).toBe(200);
   expect(((await yo.json()) as { user: unknown }).user).toBeNull();
+});
+
+test("las facetas del catálogo filtran y actualizan la URL", async ({ page }) => {
+  await page.goto("/descubrir");
+  await waitForHydration(page);
+
+  const facets = page.locator(".catalog-facets");
+  await expect(facets).toBeVisible();
+  const category = facets.locator("#facet-category");
+  await category.focus();
+  // El anillo de foco va en el contenedor redondeado, no en el botón interno.
+  await expect(category).toHaveCSS("outline-style", "none");
+  await expect(category.locator("xpath=..")).toHaveCSS("outline-style", "solid");
+  const triggerBox = await category.boundingBox();
+  await category.click();
+  const menuBox = await facets.getByRole("listbox").boundingBox();
+  expect(triggerBox).not.toBeNull();
+  expect(menuBox).not.toBeNull();
+  expect(Math.abs((menuBox?.width ?? 0) - (triggerBox?.width ?? 0))).toBeLessThan(1);
+  await facets.getByRole("option", { name: "Humanidades" }).click();
+
+  await expect(page).toHaveURL(/category=Humanidades/);
+  await expect(category).toContainText("Humanidades");
+});
+
+test("la distancia se elige con una barra y actualiza el radio", async ({ page }) => {
+  await loginAsDemo(page);
+  await page.goto("/descubrir");
+  await waitForHydration(page);
+
+  const slider = page.locator("#catalog-radius");
+  await expect(slider).toBeVisible();
+  await slider.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+
+  await expect(page).toHaveURL(/radius=25/, { timeout: 10_000 });
+  await expect(slider).toHaveAttribute("aria-valuetext", "Hasta 25 km");
+  // El radio no debe dejar las facetas a medias: siguen orden, idioma, género y ciudad.
+  await expect(page.locator(".facet-bar > .select-control")).toHaveCount(4);
+});
+
+test("una búsqueda sin resultados ofrece sugerencias", async ({ page }) => {
+  await page.goto("/descubrir?q=marcuse%20zzz&city=Freiburg");
+  await waitForHydration(page);
+
+  const suggestions = page.locator(".zero-results");
+  await expect(suggestions).toBeVisible();
+  await expect(suggestions.locator(".zero-results-works")).toContainText("Marcuse");
+  await expect(suggestions.getByRole("button", { name: "Quitar ciudad" })).toBeVisible();
+});
+
+test("el informe de metadatos solo se ofrece a cuentas lectoras", async ({ page }) => {
+  await page.goto("/werk/bok_1");
+  await waitForHydration(page);
+  const report = page.getByRole("link", { name: "Informar de un error en la ficha" });
+  await expect(report).toHaveCount(0);
+
+  await login(page, "ana@wanderbibliothek.test");
+  await page.goto("/werk/bok_1");
+  await waitForHydration(page);
+  await expect(report).toBeVisible();
 });

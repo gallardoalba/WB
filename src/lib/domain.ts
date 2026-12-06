@@ -30,6 +30,9 @@ export type BookLanguage = (typeof BOOK_LANGUAGES)[number];
 /** Opciones del filtro: «Todos» significa no filtrar. */
 export const CATALOG_LANGUAGES = ["Todos", ...BOOK_LANGUAGES] as const;
 
+/** Distancias ofrecidas por el filtro del catálogo y las búsquedas guardadas. */
+export const RADIUS_OPTIONS = [0, 10, 25, 50, 100] as const;
+
 /**
  * Idioma de los libros que toca enseñar en cada idioma de la interfaz.
  *
@@ -512,6 +515,9 @@ export type AppSnapshot = {
     shelf: "all" | "saved" | "mine";
     feed: "all" | "following";
     tag: string;
+    /** Ciudad y estado del ejemplar, filtros de faceta. */
+    city: string;
+    condition: string;
     /** Pestaña activa del panel de comunidad (se conserva en la URL). */
     tab: CommunityTab;
     /** Si el muro se limita a la ciudad de quien mira. */

@@ -11,7 +11,7 @@
 import { maskContact, type LegalConfig, type LegalDocument } from "./legal";
 
 /** Fecha de la última revisión del texto (la misma que en `legal.ts`). */
-const UPDATED = "2026-11-20";
+const UPDATED = "2026-12-06";
 
 const CONTROLLER_PLACEHOLDER_EN =
   "Not yet configured: set LEGAL_CONTROLLER, LEGAL_ADDRESS and LEGAL_CONTACT_EMAIL in the service environment.";
@@ -70,6 +70,7 @@ export function privacyDocumentEN(config: LegalConfig): LegalDocument {
           "Moderation: reports, sanctions with their reason and time limit, and appeals with the name of the reviewer, including external reviewers. Legal basis: legitimate interest in protecting people and maintaining a safe community (Art. 6(1)(f) GDPR).",
           "IP address: the application database stores only a daily pseudonym, not the address itself, for rate-limiting and protection against password attacks. Server access logs may retain the IP address (see retention periods).",
           "Email: to confirm the account, reset the password and give notice of activity. These notices can be switched off in the account.",
+          "Newsletter: if you subscribe, we store the email address, the subscription status (pending, confirmed or unsubscribed) and the dates of sign-up, confirmation and unsubscription. Legal basis: your consent (Art. 6(1)(a) GDPR), which you can withdraw at any time with the unsubscribe link.",
           "This information is necessary to provide the service: without a name, email address and password no account can be created. There is no automated decision-making and no profiling with legal effects on the person concerned.",
         ],
       },
@@ -79,6 +80,7 @@ export function privacyDocumentEN(config: LegalConfig): LegalDocument {
           "Sessions: 14 days, with a maximum of 30 days from sign-in.",
           "Confirmation and reset links: 24 hours and 1 hour respectively; they are valid only once. The appeal link: 30 days.",
           "Email queue: completed or failed jobs are kept for up to 7 days and pending or running jobs for up to 30 days from creation. The email provider's own retention is governed by its terms.",
+          "Newsletter: unconfirmed sign-ups are deleted 90 days after the confirmation link expires and unsubscriptions one year after unsubscribing; confirmed subscriptions are kept while you remain subscribed.",
           ...(config.webPushEnabled
             ? ["Push subscriptions: until the user unsubscribes, deletes the account, or the push service reports that the endpoint no longer exists; up to six devices per account."]
             : []),

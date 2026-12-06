@@ -373,7 +373,7 @@ what a client needs; the catalogue has no client-side verifier yet.
 That failure is closed on purpose, and an operator should know what it looks
 like: if the instance is restored from a backup older than a snapshot the client
 already used, the client will refuse to continue with that peer and say so
-(`el directorio … no continúa el que ya se comprobó`). The way out is to activate
+(`the directory … does not continue the one already verified`). The way out is to activate
 the device again in that browser, which starts the anchor from scratch — the same
 trust-on-first-use it had the first time.
 
@@ -450,7 +450,7 @@ operation, not an automatic acceptance of the new keys.
 - **The peer changed device or keys.** Sending and receiving fail with a
   verification error, because the pinned `(identity, signing)` pair no longer
   matches. The user compares the new safety number (§7) over another channel;
-  the interface offers «He comparado la nueva huella y quiero continuar», which
+  the interface offers “I have compared the new fingerprint and want to continue”, which
   calls `forgetPeerV2` for that account. That removes the peer's sessions, pins,
   verification marks and `knownDevices` entries, but keeps this browser's own
   identity. The next send pins the new device and establishes a new session.
@@ -461,7 +461,7 @@ operation, not an automatic acceptance of the new keys.
 - **The server publishes different keys for this browser.** Before using the
   device, the client compares the server's own-device list with the local
   identity and signing keys. A mismatch disables v2 for that browser and tells
-  the person to activate it again from «Mi cuenta»; it is not silently accepted.
+  the person to activate it again from “My account”; it is not silently accepted.
 - **Browser data was lost or restored from an old profile.** The private ratchet
   state is gone, so the history that device had decrypted is unreadable. The
   user activates a new device; peers see a new safety number and must compare it.
@@ -654,7 +654,7 @@ Shipped in this release:
 | Account device list: the owner sees their devices and can revoke one; a browser without a device is told in «My account» that it cannot read v2-only messages | `src/components/account-settings.tsx`, `GET /api/account/devices`, `DELETE /api/account/devices/:id` | the static scan in `tests/route.test.ts` |
 | Witness: pins catalogue and key roots, verifies signatures and chains, orders by `itemCount`, `--check` fails on a rewritten root, a forged date or a missing snapshot | `src/lib/witness.ts`, `scripts/witness-roots.ts`, `.github/workflows/testigo.yml` | `tests/witness.test.ts` |
 
-How far the interface goes: activating v2 in «Mi cuenta» publishes the device.
+How far the interface goes: activating v2 in “My account” publishes the device.
 Exchanges and direct messages **prefer v2 and send only v2** when the peer has
 a device, falling back to v1 —one envelope per slot, no ratchet— only while this
 browser has not activated v2 or the peer has none (§10). They decrypt whatever
