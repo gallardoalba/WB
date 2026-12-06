@@ -28,6 +28,9 @@ CACHE_DIR="${WANDERBIBLIOTHEK_HOST_CACHE:-$DATA_DIR/next-cache}"
 RUN_UID="${WANDERBIBLIOTHEK_RUN_UID:-999}"
 RUN_GID="${WANDERBIBLIOTHEK_RUN_GID:-988}"
 PORT="${WANDERBIBLIOTHEK_PORT:-127.0.0.1:3000}"
+# Límite de CPU del contenedor. El sitio es de bajo tráfico; 1,5 vCPU deja
+# margen para picos sin que un bucle pueda acaparar el host.
+CPUS="${WANDERBIBLIOTHEK_CPUS:-1.5}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP_KEY_LIBRARY=/usr/local/lib/wanderbibliothek/backup-key.sh
 if [ ! -r "$BACKUP_KEY_LIBRARY" ]; then BACKUP_KEY_LIBRARY="$SCRIPT_DIR/backup-key.sh"; fi
@@ -70,6 +73,9 @@ printf 'WANDERBIBLIOTHEK_BACKUP_OFFSITE=%s\n' "$BACKUP_OFFSITE" >> "$ENV_RUN"
 # systemd ya paró el cliente y un choque de nombre impediría arrancar.
 "$DOCKER" rm -f "$CONTAINER" >/dev/null 2>&1 || true
 
+# Endurecimiento: rootfs de solo lectura. La app solo escribe en /data, en la
+# caché de Next y en /tmp (HOME apunta al tmpfs). /backups se monta en solo
+# lectura: quien escribe las copias es el servicio de backup, no la app.
 exec "$DOCKER" run --rm --name "$CONTAINER" --init \
   --env-file "$ENV_RUN" \
   -e WANDERBIBLIOTHEK_DB=/data/wanderbibliothek.db \
@@ -77,8 +83,10 @@ exec "$DOCKER" run --rm --name "$CONTAINER" --init \
   -e APP_IMAGE="$WANDERBIBLIOTHEK_IMAGE" \
   -e NODE_OPTIONS=--max-old-space-size=1024 \
   -e TZ=Europe/Berlin \
+  --read-only \
+  -e HOME=/tmp \
   -v "$DATA_DIR:/data" \
-  -v "$BACKUP_DIR:/backups" \
+  -v "$BACKUP_DIR:/backups:ro" \
   -v "$CACHE_DIR:/app/.next/cache" \
   -p "$PORT:3000" \
   --user "$RUN_UID:$RUN_GID" \
@@ -87,6 +95,7 @@ exec "$DOCKER" run --rm --name "$CONTAINER" --init \
   --pids-limit 256 \
   --memory 1500m \
   --memory-swap 1500m \
+  --cpus "$CPUS" \
   --tmpfs /tmp:rw,noexec,nosuid,size=64m \
   --log-driver json-file \
   --log-opt max-size=10m \

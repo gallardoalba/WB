@@ -36,10 +36,12 @@ services:
     cap_drop:
       - ALL
     # Mismos límites de recursos que `deploy/run-container.sh`: un contenedor
-    # sin tope puede agotar la memoria o los procesos del host.
+    # sin tope puede agotar la memoria, la CPU o los procesos del host.
+    read_only: true
     pids_limit: 256
     mem_limit: 1500m
     memswap_limit: 1500m
+    cpus: ${WANDERBIBLIOTHEK_CPUS:-1.5}
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     env_file:
@@ -50,6 +52,8 @@ services:
       WANDERBIBLIOTHEK_DB: /data/wanderbibliothek.db
       WANDERBIBLIOTHEK_BACKUP_DIR: /backups
       NEXT_TELEMETRY_DISABLED: "1"
+      # HOME en el tmpfs: el rootfs es de solo lectura.
+      HOME: /tmp
       # De aquí sale el digest que publica `/api/version` cuando se despliega
       # una imagen fijada por digest (vacío si se construye en local).
       APP_IMAGE: ${WANDERBIBLIOTHEK_IMAGE:-}
@@ -57,7 +61,9 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - wanderbibliothek-data:/data
-      - wanderbibliothek-backups:/backups
+      # La app solo lee la fecha de la última copia; escribir backups es tarea
+      # del servicio de backup, que monta el volumen en lectura-escritura.
+      - wanderbibliothek-backups:/backups:ro
     healthcheck:
       test:
         - CMD

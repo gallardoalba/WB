@@ -558,6 +558,44 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
     ],
     sections: [
       {
+        id: "1-2-2",
+        heading: "1.2.2",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Endurecimiento del contenedor, sin cambios visibles en la interfaz:",
+              "Härtung des Containers, ohne sichtbare Änderungen an der Oberfläche:",
+              "Container hardening, with no visible interface changes:",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "El sistema de ficheros del contenedor pasa a solo lectura: la aplicación solo escribe en el volumen de datos, en la caché de Next y en `/tmp`. Un fallo o una dependencia comprometida no puede modificar el código en ejecución.",
+                "Das Dateisystem des Containers ist jetzt schreibgeschützt: Die Anwendung schreibt nur in das Datenvolume, den Next-Cache und `/tmp`. Ein Fehler oder eine kompromittierte Abhängigkeit kann den laufenden Code nicht verändern.",
+                "The container filesystem is now read-only: the application only writes to the data volume, the Next cache and `/tmp`. A bug or a compromised dependency cannot modify the running code.",
+              ),
+              t(
+                locale,
+                "La carpeta de copias se monta en solo lectura para la aplicación: las copias las sigue generando el servicio de backup dedicado, que la monta en lectura-escritura.",
+                "Der Sicherungsordner wird für die Anwendung schreibgeschützt eingebunden: Die Sicherungen erzeugt weiterhin der eigene Backup-Dienst, der ihn mit Schreibrechten einbindet.",
+                "The backup folder is mounted read-only for the application: backups are still produced by the dedicated backup service, which mounts it read-write.",
+              ),
+              t(
+                locale,
+                "El contenedor tiene un límite de CPU (1,5 vCPU por defecto, configurable con `WANDERBIBLIOTHEK_CPUS`) además de los límites de memoria y procesos que ya tenía.",
+                "Der Container hat jetzt ein CPU-Limit (standardmäßig 1,5 vCPU, konfigurierbar über `WANDERBIBLIOTHEK_CPUS`) zusätzlich zu den bestehenden Speicher- und Prozesslimits.",
+                "The container now has a CPU limit (1.5 vCPU by default, configurable with `WANDERBIBLIOTHEK_CPUS`) in addition to the existing memory and process limits.",
+              ),
+            ],
+          },
+        ],
+      },
+      {
         id: "1-2-1",
         heading: "1.2.1",
         blocks: [

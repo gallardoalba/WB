@@ -11,12 +11,26 @@ test("los scripts de despliegue tienen sintaxis válida", () => {
     "deploy/bootstrap.sh",
     "deploy/deploy.sh",
     "deploy/deploy-image.sh",
+    "deploy/run-container.sh",
     "deploy/watchdog.sh",
     "deploy/backup-pull.sh",
     "deploy/restrict-egress.sh",
   ]) {
     assert.doesNotThrow(() => execFileSync("bash", ["-n", file], { stdio: "ignore" }), file);
   }
+});
+
+test("el contenedor arranca con rootfs de solo lectura, CPU limitada y backups ro", () => {
+  const code = source("deploy/run-container.sh");
+  assert.match(code, /--read-only/);
+  assert.match(code, /--cpus "\$CPUS"/);
+  assert.match(code, /-e HOME=\/tmp/);
+  assert.match(code, /-v "\$BACKUP_DIR:\/backups:ro"/);
+  assert.match(code, /CPUS="\$\{WANDERBIBLIOTHEK_CPUS:-1\.5\}"/);
+  const compose = source("docker-compose.yml");
+  assert.match(compose, /read_only: true/);
+  assert.match(compose, /wanderbibliothek-backups:\/backups:ro/);
+  assert.match(compose, /cpus: \$\{WANDERBIBLIOTHEK_CPUS:-1\.5\}/);
 });
 
 test("el despliegue por imagen hace copia antes de reescribir image.env y reiniciar", () => {
