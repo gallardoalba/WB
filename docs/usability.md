@@ -23,7 +23,7 @@ See `docs/personas.md`. Each round must include at least one person with little 
 
 ## Output
 - Issues with severity (`blocking`, `serious`, `improvement`) and evidence.
-- Summary in `docs/usabilidad.md` with date and version.
+- Summary in `docs/usability.md` with date and version.
 - Accessibility review with axe and keyboard in every round.
 
 ## DIN SPEC 66336 checklist

@@ -35,7 +35,7 @@ Generative AI is explicitly discarded: only deterministic duplicate and tag sugg
 | --- | --- |
 | Catalogue, identifiers, citations, facets, alerts, API and web newsletter | Implemented and covered by automated tests |
 | Metadata administration and reports | Implemented; resolution time is measured with the quality report |
-| Accessibility | Automated axe check; manual review pending per `docs/accesibilidad-manual.md` |
+| Accessibility | Automated axe check; manual review pending per `docs/accessibility-manual.md` |
 | Restore | Reproducible local drill with `npm run simulacro:restauracion` and recorded evidence |
 | Operational security | Runbooks and evidence table in `docs/security-drills.md`; incident drill and real rotation pending |
 | Android app, push and offline cache | Outside this repository; not presented as implemented until verified in the real app |
@@ -323,7 +323,7 @@ CREATE TABLE saved_searches (
 
 **Technical design**
 
-- `docs/personas.md` and `docs/usabilidad.md`.
+- `docs/personas.md` and `docs/usability.md`.
 - `/barrierefreiheit` page with commitment, known limitations and contact.
 - Issue template for usability findings.
 - Review with axe and manual keyboard and screen-reader tests.
@@ -413,7 +413,7 @@ CREATE TABLE saved_searches (
 - Reuse the existing mail queue and notifications.
 - Subscription table with confirmation and unsubscribe token.
 - Email templates without tracking.
-- `docs/comunicacion.md` with pillars, frequency and examples.
+- `docs/communication.md` with pillars, frequency and examples.
 - `docs/change-management.md` with the announcement, testing and adoption process.
 - Reuse the social cards and Mastodon bot texts.
 
@@ -455,7 +455,7 @@ CREATE TABLE saved_searches (
 - `src/app/api/public/openapi.json/route.ts` or a generated static file.
 - `src/app/api/public/export/route.ts` for CSV/JSON.
 - Rate limit per IP and per token if added.
-- Documentation in `docs/api-publica.md` and `docs/partners.md`.
+- Documentation in `docs/public-api.md` and `docs/partners.md`.
 
 **Tests**
 
@@ -743,9 +743,9 @@ docs/technology-radar.md
 docs/service-inventory.md
 docs/exit-strategy.md
 docs/operations-calendar.md
-docs/api-publica.md
+docs/public-api.md
 docs/personas.md
-docs/comunicacion.md
+docs/communication.md
 scripts/calidad-catalogo.ts
 ```
 
