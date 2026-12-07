@@ -31,7 +31,11 @@ export function sessionCookieOptions() {
     sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_TTL_SECONDS,
+    // La cookie dura hasta el tope absoluto, no los 14 días de inactividad: la
+    // renovación deslizante vive en `expires_at`, y si la cookie muriera a los
+    // 14 días el navegador dejaría de enviarla aunque la sesión siguiera viva.
+    // La caducidad efectiva la impone la base: 14 días sin uso o 30 desde el alta.
+    maxAge: SESSION_MAX_SECONDS,
   };
 }
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { z } from "zod";
 
-import { handleApiError, readJson } from "../src/lib/api.ts";
+import { handleApiError, readJson, readLimitedBytes } from "../src/lib/api.ts";
 import { ApiError } from "../src/lib/errors.ts";
 import {
   privacySafePath,
@@ -113,6 +113,44 @@ test("el registro guarda la plantilla, no el id de la persona ni del hilo", () =
   assert.equal(privacySafePath("/api/direct/usr_ana?x=1"), "/api/direct/:userId");
 });
 
+test("en producción el registro se acota a lentas y errores", () => {
+  const lines: string[] = [];
+  const original = {
+    log: console.log,
+    warn: console.warn,
+    nodeEnv: process.env.NODE_ENV,
+    logRequests: process.env.LOG_REQUESTS,
+  };
+  console.log = (line: string) => void lines.push(line);
+  console.warn = (line: string) => void lines.push(line);
+  Object.assign(process.env, { NODE_ENV: "production" });
+  delete process.env.LOG_REQUESTS;
+
+  try {
+    // Una petición normal no escribe: con tráfico alto eso llenaría el journal.
+    recordRequest({ id: "req_1", method: "GET", path: "/api/lists", status: 200, ms: 2 });
+    assert.equal(lines.length, 0);
+
+    // Un 5xx se registra aunque sea rápida, para poder cruzar el fallo.
+    recordRequest({ id: "req_2", method: "GET", path: "/api/lists", status: 500, ms: 2 });
+    // Una lenta también.
+    recordRequest({ id: "req_3", method: "GET", path: "/api/lists", status: 200, ms: 900 });
+    assert.equal(lines.length, 2);
+
+    // El interruptor devuelve el detalle completo para diagnosticar.
+    process.env.LOG_REQUESTS = "1";
+    recordRequest({ id: "req_4", method: "GET", path: "/api/lists", status: 200, ms: 2 });
+    assert.equal(lines.length, 3);
+  } finally {
+    console.log = original.log;
+    console.warn = original.warn;
+    if (original.nodeEnv === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+    else Object.assign(process.env, { NODE_ENV: original.nodeEnv });
+    if (original.logRequests === undefined) delete process.env.LOG_REQUESTS;
+    else process.env.LOG_REQUESTS = original.logRequests;
+  }
+});
+
 test("la línea de registro usa la ruta normalizada", () => {
   const lines: string[] = [];
   const original = { log: console.log, warn: console.warn };
@@ -175,6 +213,48 @@ test("el tope de cuerpo se aplica con y sin content-length", async () => {
     assert.equal(error.status, 413);
     return true;
   });
+});
+
+test("el tope binario corta el streaming en vez de bufferear el cuerpo entero", async () => {
+  const limit = 4 * 1024;
+  let leidos = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      leidos += 1024;
+      controller.enqueue(new Uint8Array(1024));
+      if (leidos > 64 * 1024) controller.close();
+    },
+  });
+  // Sin `content-length`: es el caso que `arrayBuffer()` no podía frenar.
+  const chunked = new Request("http://localhost:3100/api/subida", {
+    method: "PUT",
+    body: stream,
+    duplex: "half",
+  } as RequestInit & { duplex: "half" });
+  await assert.rejects(() => readLimitedBytes(chunked, limit), (error: unknown) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 413);
+    return true;
+  });
+  assert.ok(leidos < 64 * 1024, "se cancela al pasar el tope, no se lee todo");
+
+  // Un `content-length` declarado por encima del tope se rechaza antes de leer.
+  const declared = new Request("http://localhost:3100/api/subida", {
+    method: "PUT",
+    headers: { "content-length": String(limit + 1) },
+    body: new Uint8Array(limit + 1),
+  });
+  await assert.rejects(() => readLimitedBytes(declared, limit), (error: unknown) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 413);
+    return true;
+  });
+
+  const valido = new Request("http://localhost:3100/api/subida", {
+    method: "PUT",
+    body: new Uint8Array([1, 2, 3]),
+  });
+  assert.deepEqual([...(await readLimitedBytes(valido, limit))], [1, 2, 3]);
 });
 
 test("un JSON roto o vacío no llega al manejador", async () => {

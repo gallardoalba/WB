@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { json } from "@/lib/api";
+import { json, readLimitedBytes } from "@/lib/api";
 import { toJpeg } from "@/lib/cover-convert";
 import { uploadedCoverResponse } from "@/lib/cover-response";
 import {
@@ -58,14 +58,11 @@ export const PUT = route<undefined, "user", { bookId: string }>(
     }
     assertVerified(user.id);
 
-    const declared = Number(request.headers.get("content-length") ?? "");
-    if (Number.isFinite(declared) && declared > MAX_BYTES) {
-      throw new ApiError(413, "La imagen pesa demasiado (máximo 4 MB).");
-    }
-    const raw = Buffer.from(await request.arrayBuffer());
-    if (raw.byteLength > MAX_BYTES) {
-      throw new ApiError(413, "La imagen pesa demasiado (máximo 4 MB).");
-    }
+    // Se lee por streaming: un cuerpo `chunked` (sin `content-length` fiable)
+    // no debe llenar la memoria de la instancia antes de rechazarlo.
+    const raw = Buffer.from(
+      await readLimitedBytes(request, MAX_BYTES, "La imagen pesa demasiado (máximo 4 MB)."),
+    );
     // El PNG se convierte aquí; al JPG se le quitan metadatos sin recomprimirlo.
     // Lanza 415/422/413 si no es una imagen admitida o si no se puede leer.
     const data = toJpeg(raw);
