@@ -135,6 +135,11 @@ export function AccountSettings({
   const [keyError, setKeyError] = useState("");
 
   const [alertOn, setAlertOn] = useState(alertsOn);
+  const [profileCity, setProfileCity] = useState(user.city);
+  const [exportPassword, setExportPassword] = useState("");
+  const [revokeTarget, setRevokeTarget] = useState<string | null>(null);
+  const [revokePassword, setRevokePassword] = useState("");
+  const [revokeCode, setRevokeCode] = useState("");
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   const cryptoRef = useRef<HTMLDetailsElement | null>(null);
 
@@ -385,18 +390,24 @@ export function AccountSettings({
    * sirve para nada una vez el servidor ya no la publica, y dejarla sería
    * conservar material que nadie va a usar.
    */
-  async function revokeV2Device(deviceId: string) {
+  async function revokeV2Device(deviceId: string, password = "", code = "") {
     setV2Revoking(deviceId);
     setV2Error("");
     setV2Msg("");
     try {
-      await api(`/api/account/devices/${encodeURIComponent(deviceId)}`, { method: "DELETE" });
+      await api(`/api/account/devices/${encodeURIComponent(deviceId)}`, {
+        method: "DELETE",
+        body: password ? { password, code } : undefined,
+      });
       if (deviceId === myDeviceId) {
         const bridge = await import("@/lib/e2e-v2-chat");
         await bridge.forgetV2Device(user.id);
         setV2Active(false);
         setMyDeviceId(null);
       }
+      setRevokeTarget(null);
+      setRevokePassword("");
+      setRevokeCode("");
       setV2Msg(t("Dispositivo retirado: ya no recibe claves nuevas."));
       await loadV2Devices();
     } catch (caught) {
@@ -406,6 +417,17 @@ export function AccountSettings({
     } finally {
       setV2Revoking(null);
     }
+  }
+
+  /** Con más de un dispositivo activo, retirar exige reautenticación. */
+  function requestRevoke(deviceId: string) {
+    if ((v2Devices?.length ?? 0) > 1) {
+      setRevokeTarget(deviceId);
+      setRevokePassword("");
+      setRevokeCode("");
+      return;
+    }
+    void revokeV2Device(deviceId);
   }
 
   /**
@@ -458,7 +480,7 @@ export function AccountSettings({
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const city = String(data.get("city") ?? user.city);
+    const city = String(data.get("city") ?? profileCity ?? user.city);
     setBusyAccount(true);
     setAccountError("");
     setAccountMsg("");
@@ -473,12 +495,21 @@ export function AccountSettings({
         },
       });
       // El aviso de ciudad forma parte de este formulario: se guarda con el
-      // resto para que dos checkboxes contiguos no tengan dos semánticas.
-      await api("/api/alerts/availability", {
-        method: "POST",
-        body: { city, enabled: alertOn },
-      });
-      setAccountMsg(t("Perfil actualizado."));
+      // resto para que dos checkboxes contiguos no tengan dos semánticas. Si
+      // falla, el perfil ya está guardado y el mensaje debe decirlo.
+      try {
+        await api("/api/alerts/availability", {
+          method: "POST",
+          body: { city, enabled: alertOn },
+        });
+        setAccountMsg(t("Perfil actualizado."));
+      } catch (caught) {
+        setAccountError(
+          t("El perfil se actualizó, pero no se pudo guardar el aviso de ciudad: {reason}", {
+            reason: caught instanceof Error ? caught.message : t("error desconocido"),
+          }),
+        );
+      }
       router.refresh();
     } catch (caught) {
       setAccountError(caught instanceof Error ? caught.message : t("No se pudo guardar el perfil."));
@@ -682,7 +713,7 @@ export function AccountSettings({
     try {
       const data = await api<unknown>("/api/account/export", {
         method: "POST",
-        body: { code: accountCode },
+        body: { password: exportPassword, code: accountCode },
       });
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -691,6 +722,7 @@ export function AccountSettings({
       anchor.download = `wanderbibliothek-${user.id}.json`;
       anchor.click();
       URL.revokeObjectURL(url);
+      setExportPassword("");
       setAccountCode("");
     } catch (caught) {
       setExportError(caught instanceof Error ? caught.message : t("No se pudieron descargar tus datos."));
@@ -712,6 +744,7 @@ export function AccountSettings({
       router.refresh();
     } catch (caught) {
       setAccountError(caught instanceof Error ? caught.message : t("No se pudo eliminar la cuenta."));
+    } finally {
       setBusyAccount(false);
     }
   }
@@ -811,6 +844,7 @@ export function AccountSettings({
               key={user.city}
               defaultValue={user.city}
               required
+              onChange={setProfileCity}
               ariaDescribedBy={accountError ? "account-error" : undefined}
             />
             <label htmlFor="profile-bio">{t("Biografía (opcional)")}</label>
@@ -839,7 +873,9 @@ export function AccountSettings({
                 checked={alertOn}
                 onChange={(event) => setAlertOn(event.target.checked)}
               />
-              {t("Avisarme de nuevos libros en {city}", { city: user.city })}
+              {t("Avisarme de nuevos libros en {city}", {
+                city: profileCity || user.city,
+              })}
             </label>
             <button className="primary-button small" type="submit" disabled={busyAccount}>
               {t("Guardar perfil")}
@@ -1196,17 +1232,78 @@ export function AccountSettings({
                       {device.deviceId === myDeviceId && (
                         <span className="form-hint"> · {t("Este navegador")}</span>
                       )}
-                      {device.deviceId !== myDeviceId && (
-                        <button
-                          type="button"
-                          className="secondary-button small"
-                          aria-label={`${t("Retirar el dispositivo")} ${shortDeviceId(device.deviceId)}`}
-                          disabled={v2Revoking !== null}
-                          onClick={() => void revokeV2Device(device.deviceId)}
-                        >
-                          {v2Revoking === device.deviceId ? t("Retirando…") : t("Retirar dispositivo")}
-                        </button>
-                      )}
+                      {device.deviceId !== myDeviceId &&
+                        (revokeTarget === device.deviceId ? (
+                          <form
+                            className="device-revoke-form"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              void revokeV2Device(device.deviceId, revokePassword, revokeCode);
+                            }}
+                          >
+                            <label htmlFor={`revoke-password-${device.deviceId}`}>
+                              {t("Contraseña actual")}
+                              <input
+                                id={`revoke-password-${device.deviceId}`}
+                                type="password"
+                                autoComplete="current-password"
+                                value={revokePassword}
+                                onChange={(event) => setRevokePassword(event.target.value)}
+                                required
+                              />
+                            </label>
+                            {totp?.enabled && (
+                              <label htmlFor={`revoke-code-${device.deviceId}`}>
+                                {t("Código de verificación o de recuperación")}
+                                <input
+                                  id={`revoke-code-${device.deviceId}`}
+                                  type="text"
+                                  autoComplete="one-time-code"
+                                  value={revokeCode}
+                                  onChange={(event) => setRevokeCode(event.target.value)}
+                                  required
+                                />
+                              </label>
+                            )}
+                            <button
+                              type="submit"
+                              className="secondary-button small"
+                              disabled={
+                                v2Revoking !== null ||
+                                !revokePassword ||
+                                (Boolean(totp?.enabled) && !revokeCode)
+                              }
+                            >
+                              {v2Revoking === device.deviceId
+                                ? t("Retirando…")
+                                : t("Confirmar retirada")}
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary-button small"
+                              disabled={v2Revoking !== null}
+                              onClick={() => {
+                                setRevokeTarget(null);
+                                setRevokePassword("");
+                                setRevokeCode("");
+                              }}
+                            >
+                              {t("Cancelar")}
+                            </button>
+                          </form>
+                        ) : (
+                          <button
+                            type="button"
+                            className="secondary-button small"
+                            aria-label={`${t("Retirar el dispositivo")} ${shortDeviceId(device.deviceId)}`}
+                            disabled={v2Revoking !== null}
+                            onClick={() => requestRevoke(device.deviceId)}
+                          >
+                            {v2Revoking === device.deviceId
+                              ? t("Retirando…")
+                              : t("Retirar dispositivo")}
+                          </button>
+                        ))}
                     </li>
                   ))}
                 </ul>
@@ -1579,6 +1676,15 @@ export function AccountSettings({
             {t("Descarga un archivo JSON con los datos de tu cuenta.")}
           </p>
           <form onSubmit={downloadExport}>
+            <label htmlFor="export-password">{t("Contraseña actual")}</label>
+            <input
+              id="export-password"
+              type="password"
+              autoComplete="current-password"
+              value={exportPassword}
+              onChange={(event) => setExportPassword(event.target.value)}
+              required
+            />
             {totp?.enabled && (
               <>
                 <label htmlFor="export-code">{t("Código de verificación o de recuperación")}</label>
@@ -1597,7 +1703,11 @@ export function AccountSettings({
                 {exportError}
               </p>
             )}
-            <button className="secondary-button small" type="submit" disabled={exportBusy}>
+            <button
+              className="secondary-button small"
+              type="submit"
+              disabled={exportBusy || !exportPassword || (Boolean(totp?.enabled) && !accountCode)}
+            >
               <Download size={14} />{" "}
               {exportBusy ? t("Descargando…") : t("Descargar mis datos")}
             </button>

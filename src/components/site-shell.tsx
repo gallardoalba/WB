@@ -128,7 +128,12 @@ export async function SiteShell({
           {children}
 
           <footer className="page-footer">
-            <span>{t("Hecho para que las historias sigan viajando.")}{" "}</span>
+            <div className="footer-top">
+              <span>{t("Hecho para que las historias sigan viajando.")}{" "}</span>
+              <span>
+                {t("Comunidad abierta")} · {regionName(locale)}
+              </span>
+            </div>
             <SiteFooterNav locale={locale} signedIn={Boolean(user)} />
             {build.commit && build.commitUrl ? (
               <span className="footer-build">
@@ -139,9 +144,6 @@ export async function SiteShell({
                 {"."}{" "}
               </span>
             ) : null}
-            <span>
-              {t("Comunidad abierta")} · {regionName(locale)}
-            </span>
           </footer>
         </div>
       </section>

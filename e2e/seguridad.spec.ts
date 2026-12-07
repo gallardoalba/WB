@@ -145,11 +145,18 @@ test("la exportación exige el segundo factor y ya no se sirve por GET", async (
     await login(request, account.email);
     const secret = await enableTwoFactor(request, account.email);
 
-    expect((await request.get("/api/account/export")).status()).toBe(428);
-    expect((await request.post("/api/account/export", { data: {} })).status()).toBe(403);
+    // El GET session-only se retiró: ahora siempre exige POST con contraseña.
+    expect((await request.get("/api/account/export")).status()).toBe(405);
+    expect((await request.post("/api/account/export", { data: {} })).status()).toBe(422);
+    expect(
+      (await request.post("/api/account/export", { data: { code: codeFor(secret) } })).status(),
+    ).toBe(422);
+    expect(
+      (await request.post("/api/account/export", { data: { password: PASSWORD } })).status(),
+    ).toBe(403);
 
     const response = await request.post("/api/account/export", {
-      data: { code: codeFor(secret) },
+      data: { password: PASSWORD, code: codeFor(secret) },
     });
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("application/json");

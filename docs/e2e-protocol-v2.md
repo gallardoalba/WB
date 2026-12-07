@@ -104,6 +104,12 @@ device key*, not that the person at the keyboard is the account holder. Every
 change other than replenishment raises a security notification, and a change of
 identity also notifies the people who talk to that account.
 
+Removing the only active device does not ask for a password: it is the way out
+for someone who lost the device and can only sign in elsewhere. With more than
+one active device the request is re-authenticated with the password (and the
+2FA code when active), because a stolen session could otherwise revoke every
+device and leave encrypted messaging without keys.
+
 Removing a device marks it revoked and drops its one-time keys. The revocation
 appends a line to the key-directory log and **signs a new snapshot immediately**,
 so the inclusion proof stops saying `revoked:-` the same day. Peers re-check the
@@ -676,6 +682,13 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.2.4** (8 December 2026): no wire-format change. Account export requires
+  the password and, with 2FA, the code; the session-only `GET` was removed.
+  Revoking a device with more than one active re-authenticates, while removing
+  the last device stays available for lost-device recovery. Reader-directory
+  activity is month-level and shared works require mutual follows; list notes
+  are owner-only. Account deletion removes the newsletter, export includes it,
+  and HMAC master keys fail closed in production.
 - **1.1.11** (4 December 2026): no wire-format change. The release workflow
   emits container provenance with `slsa-github-generator`, so `slsa-verifier`
   can validate the published image in addition to cosign.

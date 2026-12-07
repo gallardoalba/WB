@@ -25,6 +25,12 @@ export function ListPicker({
   const { t } = useI18n();
   const router = useRouter();
   const [selected, setSelected] = useState(lists[0]?.id ?? "");
+  // `selected` puede quedarse obsoleto cuando `lists` llega del servidor después
+  // de crear la primera lista (el componente no se remonta). Se resuelve en el
+  // render: si la lista elegida ya no existe, manda la primera disponible.
+  const activeSelected = lists.some((list) => list.id === selected)
+    ? selected
+    : (lists[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [added, setAdded] = useState<string[]>(inLists);
   const [pending, setPending] = useState(false);
@@ -37,7 +43,7 @@ export function ListPicker({
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected) {
+    if (!activeSelected) {
       setError(t("Crea primero una lista."));
       return;
     }
@@ -45,8 +51,8 @@ export function ListPicker({
     setError("");
     setFeedback("");
     try {
-      await api(`/api/lists/${selected}/items`, { method: "POST", body: { bookId } });
-      setAdded((current) => [...current, selected]);
+      await api(`/api/lists/${activeSelected}/items`, { method: "POST", body: { bookId } });
+      setAdded((current) => [...current, activeSelected]);
       setFeedback(t("Añadido a la lista."));
       router.refresh();
     } catch (caught) {
@@ -62,10 +68,11 @@ export function ListPicker({
     setError("");
     setFeedback("");
     try {
-      await api<{ list: ReadingListView }>("/api/lists", {
+      const data = await api<{ list: ReadingListView }>("/api/lists", {
         method: "POST",
         body: { title, description: "" },
       });
+      setSelected(data.list.id);
       setTitle("");
       setFeedback(t("Lista creada. Ya puedes añadir el libro desde el selector."));
       router.refresh();
@@ -89,7 +96,7 @@ export function ListPicker({
             </label>
             <select
               id={`list-${bookId}`}
-              value={selected}
+              value={activeSelected}
               onChange={(event) => setSelected(event.target.value)}
             >
               {lists.map((list) => (
@@ -102,10 +109,10 @@ export function ListPicker({
             <button
               type="submit"
               className="secondary-button small"
-              disabled={pending || alreadyIn(selected)}
-              title={alreadyIn(selected) ? t("Este libro ya está en la lista") : undefined}
+              disabled={pending || alreadyIn(activeSelected)}
+              title={alreadyIn(activeSelected) ? t("Este libro ya está en la lista") : undefined}
             >
-              {alreadyIn(selected) ? t("Ya está") : t("Añadir")}
+              {alreadyIn(activeSelected) ? t("Ya está") : t("Añadir")}
             </button>
           </form>
         ) : (

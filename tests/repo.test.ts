@@ -285,6 +285,31 @@ test("al eliminar la cuenta se borran las notas personales de sus ejemplares", (
   assert.equal(row.value, 0);
 });
 
+test("borrar la cuenta retira el boletín y la exportación lo incluye", () => {
+  const user = repo.createUser({
+    name: "Boletín privado",
+    email: "boletin-baja@wanderbibliothek.test",
+    passwordHash: "scrypt$00$00",
+    city: "Leipzig",
+  });
+  repo.subscribeNewsletter(user.email, user.id);
+  const data = repo.exportAccountData(user.id) as {
+    newsletter: { email: string; status: string }[];
+  };
+  assert.equal(data.newsletter.length, 1);
+  assert.equal(data.newsletter[0]?.email, user.email);
+  assert.equal(data.newsletter[0]?.status, "pending");
+
+  repo.deleteAccount(user.id);
+  const remaining = dbModule
+    .getDb()
+    .prepare(
+      "SELECT COUNT(*) AS value FROM newsletter_subscriptions WHERE user_id = ? OR email = ?",
+    )
+    .get(user.id, user.email) as { value: number };
+  assert.equal(remaining.value, 0, "el boletín no sobrevive al borrado de la cuenta");
+});
+
 test("un libro sin ISBN se publica a mano y se agrupa por título y autoría", () => {
   // Caso real: un libro antiguo o un folleto. No hay ISBN, así que no hay
   // portada de catálogo; la ficha se escribe a mano y dos ejemplares del mismo

@@ -192,6 +192,25 @@ test("una lista anónima no publica quién la firma", () => {
   assert.equal(repo.getReadingList(list.id, null)?.owner.name, "Ana Martínez");
 });
 
+test("las notas de una lista solo las devuelve a su dueño", async () => {
+  const { getDb } = await import("../src/lib/db/index.ts");
+  const list = repo.createReadingList("usr_ana", {
+    title: "Notas privadas",
+    description: "",
+  });
+  repo.addToList("usr_ana", list.id, "bok_1");
+  getDb()
+    .prepare("UPDATE reading_list_items SET note = ? WHERE list_id = ? AND book_id = ?")
+    .run("Lo dejo a nombre de mi madre.", list.id, "bok_1");
+
+  assert.equal(
+    repo.getReadingList(list.id, "usr_ana")!.books[0]?.note,
+    "Lo dejo a nombre de mi madre.",
+  );
+  assert.equal(repo.getReadingList(list.id, "usr_diego")!.books[0]?.note, "");
+  assert.equal(repo.getReadingList(list.id, null)!.books[0]?.note, "");
+});
+
 test("el directorio respeta la visibilidad del perfil", () => {
   const viewers = (viewerId: string) => repo.listReaders({ viewerId });
   repo.setFollow("usr_ana", "usr_lucia", false);

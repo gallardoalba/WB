@@ -50,13 +50,15 @@ export function NotificationsDialog({
   const [readIds, setReadIds] = useState<string[]>([]);
 
   // El servidor manda la primera página; las demás se piden bajo demanda. El
-  // desplazamiento se cuenta sobre lo que ya trajo el servidor, no sobre la
-  // lista filtrada (marcar o borrar no debe repetir ni saltarse avisos).
+  // desplazamiento es el número de avisos *existentes* ya cargados: los borrados
+  // desaparecen del servidor y no deben contar, o la página siguiente se saltaría
+  // uno. `items` ya deduplica y oculta los borrados, así que su longitud es el
+  // desplazamiento correcto.
   const items = [
     ...notifications,
     ...extra.filter((item) => !notifications.some((known) => known.id === item.id)),
   ].filter((item) => !hidden.includes(item.id));
-  const offset = notifications.length + extra.length;
+  const offset = items.length;
 
   async function markOne(notificationId: string) {
     setBusyId(notificationId);

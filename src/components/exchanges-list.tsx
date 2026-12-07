@@ -136,12 +136,6 @@ export function ExchangesList({
   );
   const items =
     tab === "archived" ? archivedRequests : tab === "history" ? historyItems : activeItems;
-  const shownTotal =
-    tab === "archived"
-      ? archivedTotal
-      : tab === "history"
-        ? historyItems.length
-        : activeItems.length;
   const truncated =
     tab === "archived" ? archivedTotal > archivedRequests.length : total > requests.length;
 
@@ -308,13 +302,16 @@ export function ExchangesList({
             <p className="form-hint exchange-truncated" role="status">
               {tab === "archived"
                 ? t("Se muestran los {shown} intercambios archivados más recientes de {total}.", {
-                    shown: items.length,
-                    total: shownTotal,
+                    shown: archivedRequests.length,
+                    total: archivedTotal,
                   })
-                : t("Se muestran los {shown} intercambios más recientes de {total}.", {
-                    shown: items.length,
-                    total: total,
-                  })}
+                : t(
+                    "Hay {total} intercambios sin archivar; se cargan los {shown} más recientes.",
+                    {
+                      total,
+                      shown: requests.length,
+                    },
+                  )}
             </p>
           )}
         </div>

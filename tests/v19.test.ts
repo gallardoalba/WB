@@ -50,9 +50,20 @@ test("el directorio de lectores calcula cercanía y obras en común", () => {
     assert.ok("distanceKm" in reader);
     assert.ok(reader.sharedBooks >= 0);
   }
-  // Ana y Clara comparten bok_1 en sus estanterías del seed.
+  // Ana y Clara comparten bok_1 en sus estanterías del seed y se siguen en las
+  // dos direcciones: ahí sí se puede enseñar el solapamiento.
   const clara = page.readers.find((entry) => entry.user.id === "usr_clara");
   assert.ok(clara);
   assert.ok((clara!.sharedBooks ?? 0) >= 1, "Clara debe compartir al menos un libro con Ana");
+  // Diego lo sigue Ana, pero no al revés: el directorio no revela su catálogo.
+  const diego = page.readers.find((entry) => entry.user.id === "usr_diego");
+  assert.ok(diego);
+  assert.equal(diego!.sharedBooks, 0, "sin seguimiento mutuo no se revela el solapamiento");
+  // La actividad del directorio solo llega al mes, nunca al día.
+  for (const reader of page.readers) {
+    if (reader.lastActiveAt) {
+      assert.match(reader.lastActiveAt, /^\d{4}-\d{2}-01T00:00:00\.000Z$/);
+    }
+  }
 });
 

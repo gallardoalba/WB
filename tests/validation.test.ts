@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  accountDeviceRevokeSchema,
+  accountExportSchema,
   adminActionSchema,
   localeSchema,
   logoutSchema,
@@ -23,6 +25,14 @@ function primerError(resultado: { success: boolean; error?: { issues: { message:
   assert.equal(resultado.success, false, "se esperaba un error de validación");
   return resultado.error?.issues[0]?.message ?? "";
 }
+
+test("la exportación y la retirada de dispositivos exigen contraseña", () => {
+  assert.equal(accountExportSchema.safeParse({}).success, false);
+  assert.equal(accountExportSchema.safeParse({ password: "" }).success, false);
+  assert.equal(accountExportSchema.safeParse({ password: "secreta" }).success, true);
+  assert.equal(accountDeviceRevokeSchema.safeParse({}).success, false);
+  assert.equal(accountDeviceRevokeSchema.safeParse({ password: "secreta" }).success, true);
+});
 
 test("el perfil rellena bio y avisos cuando no se envían", () => {
   const resultado = profileUpdateSchema.safeParse({

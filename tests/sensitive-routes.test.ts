@@ -26,12 +26,14 @@ test("borrar la cuenta y cambiar la contraseña exigen el segundo factor", () =>
   }
 });
 
-test("la exportación exige 2FA por POST y conserva un GET solo sin 2FA", () => {
+test("la exportación exige contraseña por POST y, con 2FA, también el código", () => {
   const code = source("src/app/api/account/export/route.ts");
+  assert.match(code, /verifyPasswordWithLockout/);
   assert.match(code, /verifySecondFactor/);
   assert.match(code, /getTotpState\(user\.id\)\.enabled/);
   assert.match(code, /export const POST/);
-  assert.match(code, /export const GET/);
+  // El GET agregaba toda la cuenta con solo la sesión: ya no existe.
+  assert.doesNotMatch(code, /export const GET/);
 });
 
 test("claves y dispositivos reciben el código del segundo factor", () => {
@@ -40,6 +42,14 @@ test("claves y dispositivos reciben el código del segundo factor", () => {
   const device = source("src/app/api/account/devices/[deviceId]/route.ts");
   assert.match(device, /\{ password, code, \.\.\.bundle \}/);
   assert.match(device, /\{ password, code \}/);
+});
+
+test("retirar un dispositivo con más de uno activo exige reautenticación", () => {
+  const device = source("src/app/api/account/devices/[deviceId]/route.ts");
+  assert.match(device, /listDevices\(user\.id\)\.length > 1/);
+  assert.match(device, /accountDeviceRevokeSchema/);
+  assert.match(device, /verifyPasswordWithLockout/);
+  assert.match(device, /verifySecondFactor/);
 });
 
 test("el listado de dispositivos no es un directorio abierto y permite a su dueño", () => {

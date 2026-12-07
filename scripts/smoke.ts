@@ -83,7 +83,11 @@ async function main() {
       html.includes("next=%2Fadmin") ? "redirección presente" : "sin marca de redirección",
     );
   }
-  await expectStatus("/api/account/export", 401);
+  await expectStatus("/api/account/export", 401, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ password: "lo-que-sea" }),
+  });
 
   // Una mutación sin JSON ni origen debe rechazarse.
   const bad = await fetch(`${BASE}/api/auth/login`, {

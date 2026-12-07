@@ -140,6 +140,19 @@ export function clientIp(request: Request): string {
 let cachedSalt = { day: "", key: "" };
 
 /**
+ * Clave maestra de las subclaves HMAC. En producción no hay caída a un valor
+ * fijo: si falta, el proceso falla en vez de volver a un secreto público.
+ */
+function appMasterKey(): string {
+  const master = process.env.APP_ENCRYPTION_KEY?.trim();
+  if (master) return master;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("APP_ENCRYPTION_KEY es obligatoria en producción.");
+  }
+  return "desarrollo-wanderbibliothek";
+}
+
+/**
  * Clave del limitador, que va a la base de datos: no es la IP, es un pseudónimo
  * con sal que cambia cada día.
  *
@@ -154,8 +167,9 @@ function dailyThrottleKey(): string {
     // La clave maestra no se usa directamente como clave HMAC: se deriva una
     // subclave con su propia etiqueta, para que un uso comprometido (o un
     // oráculo sobre este HMAC) no diga nada del cifrado de secretos.
-    const master = process.env.APP_ENCRYPTION_KEY?.trim() || "desarrollo-wanderbibliothek";
-    const subkey = createHmac("sha256", master).update("wanderbibliothek:throttle:v1").digest();
+    const subkey = createHmac("sha256", appMasterKey())
+      .update("wanderbibliothek:throttle:v1")
+      .digest();
     cachedSalt = {
       day,
       key: createHmac("sha256", subkey).update(`throttle:${day}`).digest("hex"),

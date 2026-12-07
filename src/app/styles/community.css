@@ -308,12 +308,22 @@
   font-size: 13px;
 }
 
-/* La frase de marca y la línea de la comunidad ocupan su propia fila: así los
-   enlaces quedan entre las dos, alineados a la izquierda, sin mezclarse con
-   texto que no es un enlace. */
-.page-footer > span:first-child,
-.page-footer > span:last-child {
-  flex: 1 0 100%;
+/* El lema y la línea de la comunidad comparten la primera fila: el lema a la
+   izquierda y el estado de la comunidad a la derecha. Los enlaces del pie
+   quedan debajo, sin mezclarse con texto que no es un enlace. */
+.footer-top {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 12px;
+  row-gap: 4px;
+}
+
+.footer-top > span:last-child {
+  margin-inline-start: auto;
+  text-align: right;
 }
 
 /* Los dos grupos de enlaces van seguidos, con un hueco algo mayor que el de los

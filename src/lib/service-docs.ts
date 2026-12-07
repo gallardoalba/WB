@@ -2,7 +2,7 @@ import { REPOSITORY } from "./brand";
 import { pick, type Locale } from "./locale";
 import type { TechnicalDocument } from "./technical";
 
-const updated = "2026-12-07";
+const updated = "2026-12-08";
 const t = (locale: Locale, es: string, de: string, en: string) => pick(locale, { es, de, en });
 
 export function helpDocument(locale: Locale): TechnicalDocument {
@@ -557,6 +557,62 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
       ),
     ],
     sections: [
+      {
+        id: "1-2-4",
+        heading: "1.2.4",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Correcciones de seguridad, privacidad y experiencia desde 1.2.3:",
+              "Korrekturen zu Sicherheit, Datenschutz und Bedienung seit 1.2.3:",
+              "Security, privacy and usability fixes since 1.2.3:",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "Seguridad: exportar los datos de la cuenta exige ahora la contraseña y, con 2FA, el código; el antiguo GET que descargaba todo con solo la sesión ya no existe.",
+                "Sicherheit: Der Export der Kontodaten verlangt jetzt das Passwort und bei 2FA den Code; das alte GET, das mit bloßer Sitzung alles herunterlud, gibt es nicht mehr.",
+                "Security: exporting account data now requires the password and, with 2FA, the code; the old GET that downloaded everything with only the session no longer exists.",
+              ),
+              t(
+                locale,
+                "Retirar un dispositivo de cifrado con más de uno activo exige contraseña y, con 2FA, el código; retirar el último sigue disponible para quien perdió el aparato.",
+                "Das Entfernen eines Verschlüsselungsgeräts verlangt bei mehr als einem aktiven Gerät das Passwort und bei 2FA den Code; das letzte Gerät lässt sich weiterhin für verlorene Geräte entfernen.",
+                "Removing an encryption device now requires the password and, with 2FA, the code when more than one device is active; removing the last one stays available for lost-device recovery.",
+              ),
+              t(
+                locale,
+                "Privacidad: el directorio muestra la actividad por mes y las obras en común solo con seguimiento mutuo; las notas de las listas solo se devuelven a su dueño.",
+                "Datenschutz: Das Verzeichnis zeigt Aktivität nur nach Monaten und gemeinsame Werke nur bei gegenseitigem Folgen; Listenhinweise werden nur der Eigentümerin oder dem Eigentümer zurückgegeben.",
+                "Privacy: the directory shows activity by month and shared works only with mutual follows; list notes are returned only to their owner.",
+              ),
+              t(
+                locale,
+                "Borrar la cuenta elimina también la suscripción al boletín, que además aparece en la exportación, y las claves HMAC fallan en producción si falta APP_ENCRYPTION_KEY.",
+                "Das Löschen des Kontos entfernt auch das Newsletter-Abonnement, das nun auch im Export erscheint; HMAC-Schlüssel schlagen in der Produktion fehl, wenn APP_ENCRYPTION_KEY fehlt.",
+                "Deleting the account also removes the newsletter subscription, which now appears in the export; HMAC keys fail in production when APP_ENCRYPTION_KEY is missing.",
+              ),
+              t(
+                locale,
+                "Experiencia: el scroll del catálogo conserva ciudad y estado; crear la primera lista la selecciona; los avisos ya no saltan al paginar; el contador de comentarios incluye respuestas; se limpia la suscripción push huérfana y se distinguen los fallos parciales al guardar el perfil.",
+                "Bedienung: Das Scrollen im Katalog behält Stadt und Zustand; die erste erstellte Liste wird ausgewählt; Hinweise überspringen beim Nachladen nichts mehr; der Kommentarzähler schließt Antworten ein; ein verwaistes Push-Abo wird entfernt und Teilfehler beim Speichern des Profils werden unterschieden.",
+                "Usability: catalogue scrolling keeps city and condition; creating the first list selects it; notifications no longer skip an item when loading more; the comment counter includes replies; orphan push subscriptions are cleaned up and partial profile-save failures are distinguished.",
+              ),
+              t(
+                locale,
+                "El boletín pasa del pie al menú de cuenta, y el lema y el estado de la comunidad comparten fila en el pie.",
+                "Der Newsletter wechselt aus der Fußzeile in das Kontomenü, und Leitsatz und Gemeinschaftsstatus teilen sich eine Zeile in der Fußzeile.",
+                "The newsletter moves from the footer to the account menu, and the tagline and community status share a row in the footer.",
+              ),
+            ],
+          },
+        ],
+      },
       {
         id: "1-2-3",
         heading: "1.2.3",

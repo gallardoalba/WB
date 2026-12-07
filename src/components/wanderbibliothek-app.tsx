@@ -697,6 +697,11 @@ export default function WanderbibliothekApp({
         if (filters.language !== "Todos") query.set("language", filters.language);
         if (filters.radius > 0) query.set("radius", String(filters.radius));
         if (filters.tag) query.set("tag", filters.tag);
+        // La primera página llega filtrada por la URL; las siguientes tienen que
+        // llevar los mismos filtros de faceta o el scroll mezclaría ciudades y
+        // estados (y el desplazamiento se aplicaría al catálogo sin filtrar).
+        if (filters.city) query.set("city", filters.city);
+        if (filters.condition) query.set("condition", filters.condition);
 
         data = await api(`/api/listings?${query.toString()}`);
       }
@@ -726,6 +731,8 @@ export default function WanderbibliothekApp({
     currentMore?.nextPage,
     filterKey,
     filters.category,
+    filters.city,
+    filters.condition,
     filters.language,
     filters.q,
     filters.radius,
@@ -1815,7 +1822,13 @@ export default function WanderbibliothekApp({
           )}
 
           <footer className="page-footer">
-            <span>{t("Hecho para que las historias sigan viajando.")}{" "}</span>
+            <div className="footer-top">
+              <span>{t("Hecho para que las historias sigan viajando.")}{" "}</span>
+              <span>
+                {t("Comunidad abierta")} · {stats.cities}{" "}
+                {t(stats.cities === 1 ? "ciudad de" : "ciudades de")} {REGION}
+              </span>
+            </div>
             <SiteFooterNav locale={locale} signedIn={Boolean(user)} />
             {buildCommit && buildCommitUrl ? (
               <span className="footer-build">
@@ -1826,10 +1839,6 @@ export default function WanderbibliothekApp({
                 {"."}{" "}
               </span>
             ) : null}
-            <span>
-              {t("Comunidad abierta")} · {stats.cities}{" "}
-              {t(stats.cities === 1 ? "ciudad de" : "ciudades de")} {REGION}
-            </span>
           </footer>
         </div>
       </section>

@@ -312,6 +312,18 @@
     flex-direction: column;
   }
 
+  /* En una columna estrecha, el lema y la comunidad se apilan a la izquierda:
+     empujar la segunda línea a la derecha la dejaría lejos del texto. */
+  .footer-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .footer-top > span:last-child {
+    margin-inline-start: 0;
+    text-align: left;
+  }
+
   /* Enlaces del pie: 15 px de alto no son un objetivo táctil cómodo. */
   .page-footer a {
     display: inline-flex;

@@ -481,6 +481,12 @@ export const deleteAccountSchema = z.object({
   code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
 });
 
+/** Retirar un dispositivo con más de uno activo exige reautenticación. */
+export const accountDeviceRevokeSchema = z.object({
+  password: z.string().min(1, "Escribe tu contraseña para confirmar."),
+  code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
+});
+
 export const logoutSchema = z.object({
   // Un navegador sin Push devuelve `null`: no es un error, no hay nada que
   // dar de baja en el servidor.
@@ -545,7 +551,9 @@ export const newsletterTokenSchema = z.object({
 });
 
 export const accountExportSchema = z.object({
-  // Con 2FA activo, la exportación completa exige el segundo factor.
+  // La exportación reúne todos los metadatos de la cuenta: no basta una sesión.
+  password: z.string().min(1, "Escribe tu contraseña para confirmar."),
+  // Con 2FA activo, además exige el segundo factor.
   code: z.string().trim().max(20, "El código es demasiado largo.").optional(),
 });
 

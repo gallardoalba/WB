@@ -190,9 +190,9 @@ test("la cuenta de Mastodon se declara con rel=me en el encabezado", () => {
 test("los dos armazones montan el mismo pie de página", () => {
   // Hay dos armazones: el del catálogo (`wanderbibliothek-app`) y el del resto
   // de páginas (`site-shell`). Mientras cada uno tenía su copia del pie se
-  // separaron: el del catálogo se quedó sin Ayuda, Barrierefreiheit, Novedades,
-  // Boletín ni Estado del servicio, y sin el enlace a Mastodon. Ahora los dos
-  // montan `SiteFooterNav`, y el contenido se comprueba una sola vez.
+  // separaron: el del catálogo se quedó sin Ayuda, Barrierefreiheit, Novedades
+  // ni Estado del servicio, y sin el enlace a Mastodon. Ahora los dos montan
+  // `SiteFooterNav`, y el contenido se comprueba una sola vez.
   for (const file of [
     "src/components/wanderbibliothek-app.tsx",
     "src/components/site-shell.tsx",
@@ -212,9 +212,23 @@ test("los dos armazones montan el mismo pie de página", () => {
   );
   assert.match(footer, /<MastodonLink\s*\/>/, "SiteFooterNav debe incluir <MastodonLink />");
   // Las páginas nuevas del PR tienen que estar en el pie de los dos armazones.
-  for (const ruta of ["/hilfe", "/barrierefreiheit", "/was-ist-neu", "/newsletter", "/status"]) {
+  for (const ruta of ["/hilfe", "/barrierefreiheit", "/was-ist-neu", "/status"]) {
     assert.ok(footer.includes(`"${ruta}"`), `el pie debe enlazar ${ruta}`);
   }
+  // El boletín dejó el pie: solo tiene sentido para quien ya tiene sesión y
+  // ahora se enlaza desde el menú de cuenta.
+  assert.ok(
+    !footer.includes('"/newsletter"'),
+    "el boletín no debe volver al pie",
+  );
+  const accountMenu = readFileSync(
+    path.join(process.cwd(), "src", "components", "account-menu.tsx"),
+    "utf8",
+  );
+  assert.ok(
+    accountMenu.includes('"/newsletter"'),
+    "el menú de cuenta debe enlazar el boletín",
+  );
   // «Descubrir todos los libros» se retiró: duplicaba la entrada del catálogo.
   assert.ok(
     !footer.includes('"/descubrir"'),

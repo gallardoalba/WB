@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { BookOpen, UserCheck, UserPlus } from "lucide-react";
 import { api } from "@/lib/client-api";
 import type { ReaderView } from "@/lib/domain";
-import { formatDistance, formatWhen, initialsOf, toneForId } from "@/lib/text";
+import { formatDistance, formatMonth, initialsOf, toneForId } from "@/lib/text";
 import { useI18n } from "./i18n-provider";
 import { localePath } from "@/lib/locale";
 
@@ -86,7 +86,7 @@ export function ReaderCard({
         )}
         {reader.lastActiveAt && (
           <span className="reader-last-active">
-            {t("Última actividad")}: {formatWhen(reader.lastActiveAt, locale)}
+            {t("Última actividad")}: {formatMonth(reader.lastActiveAt.slice(0, 7), locale)}
           </span>
         )}
         {error && (
