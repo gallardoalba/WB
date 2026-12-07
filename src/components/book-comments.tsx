@@ -234,6 +234,8 @@ export function BookComments({
           item.id === parentId ? { ...item, replies: [...item.replies, data.comment] } : item,
         ),
       );
+      // El total del servidor cuenta raíces y respuestas (`repo/comments.ts`).
+      setCount((current) => current + 1);
       setReplyBody("");
       setReplyTo(null);
       setFeedback(t("Respuesta publicada."));
@@ -258,7 +260,8 @@ export function BookComments({
             )
           : current.filter((item) => item.id !== commentId),
       );
-      if (!parentId) setCount((current) => Math.max(0, current - 1));
+      // También las respuestas entran en el total de la cabecera.
+      setCount((current) => Math.max(0, current - 1));
       setFeedback(t("Comentario borrado."));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t("No se pudo borrar el comentario."));

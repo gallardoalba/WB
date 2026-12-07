@@ -72,6 +72,7 @@ export function PushPanel() {
     setBusy(true);
     setAviso("");
     setError("");
+    let suscripcionLocal: PushSubscription | null = null;
     try {
       const permiso = await Notification.requestPermission();
       if (permiso !== "granted") {
@@ -88,6 +89,7 @@ export function PushPanel() {
         userVisibleOnly: true,
         applicationServerKey: claveBytes(info.publicKey) as BufferSource,
       });
+      suscripcionLocal = suscripcion;
       const json = suscripcion.toJSON() as {
         endpoint?: string;
         keys?: { p256dh?: string; auth?: string };
@@ -102,6 +104,9 @@ export function PushPanel() {
       setEstado("activo");
       setAviso(t("Avisos activados en este dispositivo."));
     } catch {
+      // Si el navegador ya se suscribió pero el servidor no la guardó, hay que
+      // deshacerla: si no, el panel la vería como activa y no llegaría nada.
+      await suscripcionLocal?.unsubscribe().catch(() => false);
       setError(t("No se pudieron activar los avisos."));
     } finally {
       setBusy(false);

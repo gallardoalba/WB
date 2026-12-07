@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { prepareCover } from "@/lib/cover-image";
 import { CATEGORIES, CONDITIONS, BOOK_LANGUAGES, tagsForCategory } from "@/lib/domain";
+import { localePath } from "@/lib/locale";
 import { isValidIsbn, normalizeIsbn } from "@/lib/text";
 import { CityField } from "./city-field";
 import { CoverFilePicker } from "./cover-file-picker";
@@ -83,7 +84,7 @@ export function OfferForm({
   onCreated: (demand: number) => void;
   defaultCity: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [category, setCategory] = useState<string>("");
@@ -576,7 +577,13 @@ export function OfferForm({
 
         {createdListingId && (
           <p className="form-hint">
-            <Link href={`/libro/${createdListingId}`}>{t("Ver la ficha del libro")}</Link>
+            <Link href={localePath(locale, `/libro/${createdListingId}`)}>
+              {t("Ver la ficha del libro")}
+            </Link>
+            {" · "}
+            <button type="button" className="secondary-button small" onClick={resetForm}>
+              {t("Publicar otro libro")}
+            </button>
           </p>
         )}
 

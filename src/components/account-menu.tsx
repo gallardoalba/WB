@@ -11,6 +11,7 @@ import {
   LogIn,
   LogOut,
   MessageCircle,
+  Newspaper,
   Settings,
   ShieldCheck,
   User,
@@ -252,6 +253,14 @@ export function AccountMenu({
             onClick={() => setOpen(false)}
           >
             <Bookmark size={15} /> {t("Búsquedas guardadas")}
+          </Link>
+          <Link
+            className="account-menu-item"
+            role="menuitem"
+            href={localePath(locale, "/newsletter")}
+            onClick={() => setOpen(false)}
+          >
+            <Newspaper size={15} /> {t("Boletín")}
           </Link>
           <Link
             className="account-menu-item"

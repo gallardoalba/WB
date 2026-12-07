@@ -82,6 +82,12 @@ export function deleteAccount(userId: string): void {
     db.prepare("DELETE FROM availability_alerts WHERE user_id = ?").run(userId);
     // Los dispositivos suscritos a los avisos apuntan a esta cuenta: fuera.
     db.prepare("DELETE FROM push_subscriptions WHERE user_id = ?").run(userId);
+    // El boletín es un consentimiento aparte, pero borrar la cuenta lo retira:
+    // no debe quedar la dirección en la tabla de marketing.
+    db.prepare("DELETE FROM newsletter_subscriptions WHERE user_id = ?").run(userId);
+    for (const email of [account?.email, pendingEmail]) {
+      if (email) db.prepare("DELETE FROM newsletter_subscriptions WHERE email = ?").run(email);
+    }
     db.prepare("DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?").run(userId, userId);
     // Conversaciones directas: se van enteras (las dos partes dejan de tenerlas).
     db.prepare(
@@ -485,6 +491,23 @@ export function exportAccountData(userId: string) {
       | undefined
   )?.pending_email ?? null;
 
+  // El boletín tiene su propio consentimiento, pero sus datos también son de la
+  // persona y deben salir en la portabilidad.
+  const newsletter = db
+    .prepare(
+      `SELECT email, status, created_at, confirmed_at, unsubscribed_at
+         FROM newsletter_subscriptions
+        WHERE user_id = ? OR email = ?
+        ORDER BY created_at DESC`,
+    )
+    .all(userId, user.email) as {
+    email: string;
+    status: string;
+    created_at: string;
+    confirmed_at: string | null;
+    unsubscribed_at: string | null;
+  }[];
+
   return {
     exportedAt: nowIso(),
     // Los mensajes cifrados van como sobre (`ciphertext` + `iv`): solo se
@@ -525,6 +548,7 @@ export function exportAccountData(userId: string) {
     directThreads,
     directMessages,
     directEnvelopes,
+    newsletter,
     journey: getReaderJourney(userId),
   };
 }

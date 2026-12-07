@@ -179,7 +179,9 @@ export function getReadingList(
       title: book.title,
       author: book.author,
       coverUrl: book.cover_url,
-      note: book.note,
+      // La nota es texto libre del titular. Las listas son públicas, pero la
+      // nota solo se devuelve a quien puede editarla.
+      note: row.owner_id === viewerId ? book.note : "",
       comments: book.comments,
     })),
   };

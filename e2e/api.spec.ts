@@ -38,7 +38,9 @@ test("el login falla con un mensaje genérico y sin filtrar la cuenta", async ({
 
 test("las rutas privadas piden sesión", async ({ request }) => {
   expect((await request.get("/api/requests")).status()).toBe(401);
-  expect((await request.get("/api/account/export")).status()).toBe(401);
+  expect(
+    (await request.post("/api/account/export", { data: { password: "lo-que-sea" } })).status(),
+  ).toBe(401);
   expect(
     (
       await request.post("/api/metadata-reports", {

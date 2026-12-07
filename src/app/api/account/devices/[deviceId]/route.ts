@@ -1,9 +1,23 @@
-import { json } from "@/lib/api";
+import { json, readJson } from "@/lib/api";
 import { ApiError } from "@/lib/errors";
-import { listConversationPeers, notify, publishDevice, revokeDevice } from "@/lib/repo";
+import {
+  getTotpState,
+  getUserWithPassword,
+  listConversationPeers,
+  listDevices,
+  notify,
+  publishDevice,
+  revokeDevice,
+  verifyPasswordWithLockout,
+  verifySecondFactorWithLockout,
+} from "@/lib/repo";
 import type { PublishChange } from "@/lib/repo";
 import { ensureKeySnapshotForDevice, signingKey } from "@/lib/transparency";
-import { deviceIdSchema, publishDeviceSchema } from "@/lib/validation";
+import {
+  accountDeviceRevokeSchema,
+  deviceIdSchema,
+  publishDeviceSchema,
+} from "@/lib/validation";
 import { route } from "@/lib/route";
 
 /**
@@ -113,14 +127,36 @@ export const PUT = route<typeof publishDeviceSchema, "user", { deviceId: string 
 /**
  * Baja lógica: deja de publicarse y pierde sus claves de un solo uso.
  *
- * No pide contraseña a propósito: quien ha perdido el dispositivo tiene que
- * poder retirarlo desde otro sitio, y retirar no da acceso a nada —al revés,
- * cierra la puerta—. El aviso de seguridad sí se manda.
+ * Retirar el único dispositivo activo no pide contraseña: es la salida de quien
+ * ha perdido el aparato y solo puede entrar desde otro sitio. Con más de uno
+ * activo sí se reautentica, porque una sesión robada podría retirarlos todos y
+ * dejar la mensajería cifrada sin claves. El aviso de seguridad se manda igual.
  */
 export const DELETE = route<undefined, "user", { deviceId: string }>(
   { limit: { bucket: "device:revoke", limit: 30, windowMs: 24 * 60 * 60 * 1000 } },
-  ({ user, params }) => {
+  async ({ user, params, request }) => {
     const deviceId = deviceIdSchema.parse(params.deviceId);
+    // Solo cuentan los activos: retirar el último no exige reautenticación.
+    if (listDevices(user.id).length > 1) {
+      const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
+      if (!contentType.includes("application/json")) {
+        throw new ApiError(428, "Confirma tu contraseña para retirar un dispositivo.");
+      }
+      const { password, code } = accountDeviceRevokeSchema.parse(await readJson(request));
+      const account = getUserWithPassword(user.email);
+      if (
+        !account ||
+        !(await verifyPasswordWithLockout(user.id, account.passwordHash, password))
+      ) {
+        throw new ApiError(401, "La contraseña no es correcta.");
+      }
+      if (
+        getTotpState(user.id).enabled &&
+        !(await verifySecondFactorWithLockout(user.id, code ?? ""))
+      ) {
+        throw new ApiError(403, "El código de verificación no es válido o ha caducado.");
+      }
+    }
     const revoked = revokeDevice(user.id, deviceId);
     // La retirada es un cambio del directorio: sin una instantánea nueva, la
     // prueba que se sirve sigue diciendo `revoked:-`. Se comprueba incluso si

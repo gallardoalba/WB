@@ -41,13 +41,12 @@ test("las búsquedas guardadas viven en el menú de cuenta, no en el pie", async
 
 test("el pie enlaza la información del proyecto en los dos armazones", async ({ page }) => {
   // El pie del catálogo y el de las páginas internas estaban duplicados y se
-  // separaron: el del catálogo se quedó sin Ayuda, Barrierefreiheit, Novedades,
-  // Boletín ni Estado del servicio. Ahora los dos montan la misma lista.
+  // separaron: el del catálogo se quedó sin Ayuda, Barrierefreiheit, Novedades
+  // ni Estado del servicio. Ahora los dos montan la misma lista.
   const esperados = [
     "Ayuda",
     "Barrierefreiheit",
     "Novedades",
-    "Boletín",
     "Estado del servicio",
   ];
   for (const ruta of ["/descubrir", "/hilfe", "/was-ist-neu"]) {
@@ -61,7 +60,35 @@ test("el pie enlaza la información del proyecto en los dos armazones", async ({
     await expect(
       pie.getByRole("link", { name: "Descubrir todos los libros" }),
     ).toHaveCount(0);
+    // El boletín dejó el pie: vive en el menú de cuenta.
+    await expect(pie.getByRole("link", { name: "Boletín", exact: true })).toHaveCount(0);
   }
+
+  // Los dos armazones con pie completo (catálogo y páginas internas) comparten
+  // fila: el lema a la izquierda y el estado de la comunidad a su derecha.
+  for (const ruta of ["/descubrir", "/listas"]) {
+    await page.goto(ruta);
+    await waitForHydration(page);
+    const pie = page.locator(".page-footer");
+    const marca = pie.locator(".footer-top > span").first();
+    const comunidad = pie.locator(".footer-top > span").last();
+    const [cajaMarca, cajaComunidad] = await Promise.all([
+      marca.boundingBox(),
+      comunidad.boundingBox(),
+    ]);
+    expect(cajaMarca).not.toBeNull();
+    expect(cajaComunidad).not.toBeNull();
+    expect(Math.abs((cajaMarca?.y ?? 0) - (cajaComunidad?.y ?? 0))).toBeLessThan(4);
+    expect(cajaComunidad?.x ?? 0).toBeGreaterThan(
+      (cajaMarca?.x ?? 0) + (cajaMarca?.width ?? 0),
+    );
+  }
+
+  await loginAsDemo(page);
+  await page.goto("/descubrir");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: /Abrir menú de cuenta/ }).click();
+  await expect(page.getByRole("menuitem", { name: "Boletín", exact: true })).toBeVisible();
 });
 
 test("el catálogo carga y permite buscar", async ({ page }) => {
@@ -135,6 +162,76 @@ test("la estantería añade libros al desplazarse, sin cambiar de página", asyn
     await page.locator(".catalog-sentinel").scrollIntoViewIfNeeded();
     await expect.poll(() => cards.count(), { timeout: 20_000 }).toBeGreaterThan(firstBatch);
     expect(page.url()).toBe(url);
+  } finally {
+    const cleanup = localDatabase();
+    if (!cleanup) throw new Error("No se pudo volver a abrir la base local para limpiar la prueba.");
+    try {
+      cleanup
+        .prepare(`DELETE FROM listings WHERE id IN (${createdIds.map(() => "?").join(",")})`)
+        .run(...createdIds);
+    } finally {
+      cleanup.close();
+    }
+  }
+});
+
+test("el scroll del catálogo conserva los filtros de ciudad y estado", async ({ page }) => {
+  const database = localDatabase();
+  if (!database) {
+    test.skip(true, "La prueba crea datos y solo se ejecuta contra una base local.");
+    return;
+  }
+  const source = database
+    .prepare(
+      `SELECT l.book_id, l.search_key
+       FROM listings l JOIN books b ON b.id = l.book_id
+       WHERE l.status = 'available' AND b.author <> 'Michail Bakunin'
+       LIMIT 1`,
+    )
+    .get() as { book_id: string; search_key: string } | undefined;
+  if (!source) {
+    database.close();
+    throw new Error("La base local no contiene un libro para preparar la prueba.");
+  }
+
+  const createdIds: string[] = [];
+  const insert = database.prepare(
+    `INSERT INTO listings
+       (id, book_id, owner_id, condition, city, distance_km, status, search_key, created_at)
+     VALUES (?, ?, 'usr_ana', 'Muy buen estado', 'Stuttgart', NULL, 'available', ?, ?)`,
+  );
+  try {
+    database.transaction(() => {
+      for (let index = 0; index < 16; index += 1) {
+        const id = `lst_${randomUUID()}`;
+        createdIds.push(id);
+        insert.run(id, source.book_id, source.search_key, new Date(Date.now() + index).toISOString());
+      }
+    })();
+  } finally {
+    database.close();
+  }
+
+  try {
+    const morePages: URLSearchParams[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === "/api/listings" && url.searchParams.has("offset")) {
+        morePages.push(url.searchParams);
+      }
+    });
+
+    await page.goto("/descubrir?city=Stuttgart&condition=Muy%20buen%20estado");
+    await waitForHydration(page);
+    await page.locator(".catalog-sentinel").scrollIntoViewIfNeeded();
+    await expect.poll(() => morePages.length, { timeout: 20_000 }).toBeGreaterThan(0);
+
+    // La primera página llega del servidor con los filtros de la URL; las
+    // siguientes no pueden perderlos o el scroll mezclaría resultados.
+    for (const params of morePages) {
+      expect(params.get("city")).toBe("Stuttgart");
+      expect(params.get("condition")).toBe("Muy buen estado");
+    }
   } finally {
     const cleanup = localDatabase();
     if (!cleanup) throw new Error("No se pudo volver a abrir la base local para limpiar la prueba.");

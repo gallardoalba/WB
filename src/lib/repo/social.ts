@@ -214,6 +214,10 @@ export function listReaders(options: {
                 SELECT 1 FROM follows f2
                  WHERE f2.follower_id = @viewerId AND f2.followed_id = u.id
               ) THEN 1 ELSE 0 END AS is_following,
+              CASE WHEN EXISTS (
+                SELECT 1 FROM follows f3
+                 WHERE f3.follower_id = u.id AND f3.followed_id = @viewerId
+              ) THEN 1 ELSE 0 END AS is_followed_by,
               ${distanceExpr} AS distance_km,
               (SELECT COUNT(DISTINCT theirs.book_id)
                  FROM listings theirs
@@ -247,6 +251,7 @@ export function listReaders(options: {
     published: number;
     followers: number;
     is_following: number;
+    is_followed_by: number;
     distance_km: number | null;
     shared_books: number;
     last_active: string | null;
@@ -271,8 +276,12 @@ export function listReaders(options: {
       isMe: false,
       // Si la persona oculta su ciudad, la distancia también se oculta.
       distanceKm: restricted || row.city_precision === "hidden" ? null : row.distance_km,
-      sharedBooks: row.shared_books,
-      lastActiveAt: row.last_active ? `${row.last_active.slice(0, 10)}T00:00:00.000Z` : null,
+      // El solapamiento de estanterías solo se enseña con seguimiento mutuo:
+      // sin él delata qué libros tiene una persona que no los ha compartido.
+      sharedBooks:
+        row.is_following && row.is_followed_by ? row.shared_books : 0,
+      // Solo el mes: el día exacto permite reconstruir horarios y ausencias.
+      lastActiveAt: row.last_active ? `${row.last_active.slice(0, 7)}-01T00:00:00.000Z` : null,
       };
     }),
     total,

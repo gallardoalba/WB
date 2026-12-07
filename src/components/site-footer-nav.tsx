@@ -13,8 +13,11 @@ import { MastodonLink } from "./mastodon-link";
  * documentación.
  *
  * Estaban duplicados en los dos armazones y por eso se separaron: el pie del
- * catálogo no tenía Ayuda, Barrierefreiheit, Novedades, Boletín ni Estado del
- * servicio. Con una sola lista, añadir una página es un cambio, no dos.
+ * catálogo no tenía Ayuda, Barrierefreiheit, Novedades ni Estado del servicio.
+ * Con una sola lista, añadir una página es un cambio, no dos.
+ *
+ * El boletín no va aquí: quien lo gestiona ya tiene sesión y lo encuentra en el
+ * menú de cuenta, junto al resto de ajustes personales.
  *
  * «Descubrir todos los libros» no aparece: llevaba al catálogo, que es donde ya
  * se está, y la navegación principal ya tiene su entrada.
@@ -28,7 +31,6 @@ const INFORMATION = [
   ["/hilfe", "Ayuda"],
   ["/barrierefreiheit", "Barrierefreiheit"],
   ["/was-ist-neu", "Novedades"],
-  ["/newsletter", "Boletín"],
   ["/status", "Estado del servicio"],
 ] as const;
 

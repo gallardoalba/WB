@@ -28,10 +28,15 @@ access to messages.
 
 ## Consequences
 
-- A stolen session is no longer enough to read future messages or destroy the
-  account.
-- Export uses `POST` so the code is not placed in the URL; `GET` is kept only for
-  accounts without 2FA.
+- A stolen session is no longer enough to read future messages, export the
+  account or destroy it.
+- Export always uses `POST` with the account password (and the 2FA code when
+  active), so neither the password nor the code is placed in the URL; the old
+  session-only `GET` no longer exists.
+- Revoking a device re-authenticates when more than one device is active, so a
+  stolen session cannot revoke them all and leave encrypted messaging without
+  keys. Revoking the last active device stays available for lost-device
+  recovery.
 - Key and device changes generate security notices.
 
 ## Evidence

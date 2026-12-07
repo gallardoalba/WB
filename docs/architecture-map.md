@@ -13,7 +13,7 @@
 | `/api/account/devices` | GET | JSON | `src/app/api/account/devices/route.ts` |
 | `/api/account/devices/:deviceId` | DELETE, PUT | JSON | `src/app/api/account/devices/[deviceId]/route.ts` |
 | `/api/account/email` | DELETE, GET, PATCH | JSON | `src/app/api/account/email/route.ts` |
-| `/api/account/export` | GET, POST | JSON | `src/app/api/account/export/route.ts` |
+| `/api/account/export` | POST | JSON | `src/app/api/account/export/route.ts` |
 | `/api/account/keys` | GET, PUT | JSON | `src/app/api/account/keys/route.ts` |
 | `/api/account/keys/proof` | GET | JSON | `src/app/api/account/keys/proof/route.ts` |
 | `/api/account/locale` | POST | JSON | `src/app/api/account/locale/route.ts` |

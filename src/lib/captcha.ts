@@ -33,11 +33,15 @@ if (process.env.NODE_ENV === "production" && !process.env.TURNSTILE_SECRET) {
 }
 
 /**
- * Clave del reto de formulario: HMAC de la marca de tiempo. Sin
- * `APP_ENCRYPTION_KEY` (solo desarrollo) se usa una clave fija local.
+ * Clave del reto de formulario: HMAC de la marca de tiempo. En producción no
+ * se cae a una clave fija: si falta `APP_ENCRYPTION_KEY`, falla.
  */
 function challengeKey(): Buffer {
-  const master = process.env.APP_ENCRYPTION_KEY?.trim() || "desarrollo-wanderbibliothek";
+  const configured = process.env.APP_ENCRYPTION_KEY?.trim();
+  if (!configured && process.env.NODE_ENV === "production") {
+    throw new Error("APP_ENCRYPTION_KEY es obligatoria en producción.");
+  }
+  const master = configured || "desarrollo-wanderbibliothek";
   return createHmac("sha256", master).update("wanderbibliothek:captcha:v1").digest();
 }
 
