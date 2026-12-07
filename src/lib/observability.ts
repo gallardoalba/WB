@@ -266,6 +266,20 @@ export function latencySnapshot(): {
 }
 
 /**
+ * ¿Toca escribir en consola una petición que no es lenta ni un error?
+ *
+ * En producción una línea por petición sin muestrear llena el journal y el
+ * disco de la instancia, y hacerlo con tráfico hostil es una vía de agotar
+ * recursos. Por defecto solo se registran las lentas y las que fallan; con
+ * `LOG_REQUESTS=1` se recupera el detalle completo para diagnosticar. En
+ * desarrollo y pruebas se registra todo para no perder visibilidad.
+ */
+function logEveryRequest(): boolean {
+  if (process.env.LOG_REQUESTS === "1") return true;
+  return process.env.NODE_ENV !== "production";
+}
+
+/**
  * Una línea por petición de API, en JSON y con el mismo id que la respuesta.
  * Es lo que permite calcular el p95 por ruta con `jq` sobre journald.
  */
@@ -274,8 +288,12 @@ export function recordRequest(entry: RequestLog): void {
   latencies[latencyIndex] = entry.ms;
   latencyIndex = (latencyIndex + 1) % LATENCY_WINDOW;
   const slow = entry.ms >= SLOW_REQUEST_MS;
+  // Un 5xx también interesa siempre: es el fallo que hay que poder cruzar con
+  // su id aunque la petición haya sido rápida.
+  const warn = slow || entry.status >= 500;
+  if (!warn && !logEveryRequest()) return;
   const line = JSON.stringify({
-    level: slow ? "warn" : "info",
+    level: warn ? "warn" : "info",
     at: new Date().toISOString(),
     id: entry.id,
     method: entry.method,
@@ -287,6 +305,6 @@ export function recordRequest(entry: RequestLog): void {
     ms: Math.round(entry.ms * 10) / 10,
     ...(slow ? { slow: true } : {}),
   });
-  if (slow) console.warn(`[req] ${line}`);
+  if (warn) console.warn(`[req] ${line}`);
   else console.log(`[req] ${line}`);
 }

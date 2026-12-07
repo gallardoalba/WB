@@ -43,7 +43,27 @@ export async function readJson(request: Request): Promise<unknown> {
 
 /** Lee el cuerpo por streaming y corta en cuanto se pasa del tope. */
 async function readLimitedText(request: Request, maxBytes: number): Promise<string> {
-  if (!request.body) return "";
+  return new TextDecoder().decode(await readLimitedBytes(request, maxBytes));
+}
+
+/**
+ * Lee un cuerpo binario por streaming y corta al superar el tope.
+ *
+ * `request.arrayBuffer()` materializa el cuerpo entero antes de poder mirar su
+ * tamaño: con `Transfer-Encoding: chunked`, o con un `content-length` mentido,
+ * un cliente podría hacer que el proceso bufferee gigabytes. Aquí se lee por
+ * trozos y se cancela en cuanto se pasa del límite.
+ */
+export async function readLimitedBytes(
+  request: Request,
+  maxBytes: number,
+  message = "El cuerpo de la petición es demasiado grande.",
+): Promise<Uint8Array> {
+  const declared = Number(request.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new ApiError(413, message);
+  }
+  if (!request.body) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -54,7 +74,7 @@ async function readLimitedText(request: Request, maxBytes: number): Promise<stri
     total += value.byteLength;
     if (total > maxBytes) {
       await reader.cancel().catch(() => undefined);
-      throw new ApiError(413, "El cuerpo de la petición es demasiado grande.");
+      throw new ApiError(413, message);
     }
     chunks.push(value);
   }
@@ -65,7 +85,7 @@ async function readLimitedText(request: Request, maxBytes: number): Promise<stri
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(merged);
+  return merged;
 }
 
 /**

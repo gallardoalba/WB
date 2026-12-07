@@ -80,7 +80,11 @@ test("la cookie de sesión no la puede leer la página", () => {
   assert.equal(options.httpOnly, true);
   assert.equal(options.sameSite, "lax");
   assert.equal(options.path, "/");
-  assert.equal(options.maxAge, 14 * 24 * 60 * 60, "14 días, renovables mientras se use");
+  assert.equal(
+    options.maxAge,
+    30 * 24 * 60 * 60,
+    "la cookie vive hasta el tope absoluto; la inactividad la corta la base a 14 días",
+  );
   // En producción `SESSION_COOKIE` es `__Host-`, que el navegador solo acepta
   // con Secure; en las pruebas (http) no lo exige.
   assert.equal(typeof options.secure, "boolean");

@@ -2,7 +2,7 @@ import { REPOSITORY } from "./brand";
 import { pick, type Locale } from "./locale";
 import type { TechnicalDocument } from "./technical";
 
-const updated = "2026-12-06";
+const updated = "2026-12-07";
 const t = (locale: Locale, es: string, de: string, en: string) => pick(locale, { es, de, en });
 
 export function helpDocument(locale: Locale): TechnicalDocument {
@@ -557,6 +557,44 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
       ),
     ],
     sections: [
+      {
+        id: "1-2-3",
+        heading: "1.2.3",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Correcciones de registro, sesión y subida de portadas desde 1.2.2:",
+              "Korrekturen zu Protokollierung, Sitzung und Titelbild-Upload seit 1.2.2:",
+              "Logging, session and cover-upload fixes since 1.2.2:",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "En producción el registro de peticiones se acota a las lentas y a los errores; `LOG_REQUESTS=1` recupera el detalle completo para diagnosticar, sin que el tráfico alto llene el journal.",
+                "In der Produktion werden nur langsame Anfragen und Fehler protokolliert; `LOG_REQUESTS=1` stellt die vollständigen Details zur Diagnose wieder her, ohne dass hoher Verkehr das Journal füllt.",
+                "In production, request logging is limited to slow requests and errors; `LOG_REQUESTS=1` restores full detail for diagnosis without high traffic filling the journal.",
+              ),
+              t(
+                locale,
+                "La subida de portadas se lee por streaming: un cuerpo sin `content-length` fiable ya no se carga entero en memoria antes de rechazarlo.",
+                "Der Titelbild-Upload wird gestreamt gelesen: Ein Body ohne verlässlichen `content-length` wird nicht mehr vollständig in den Speicher geladen, bevor er abgelehnt wird.",
+                "Cover uploads are read as a stream: a body without a reliable `content-length` is no longer fully buffered in memory before being rejected.",
+              ),
+              t(
+                locale,
+                "La cookie de sesión dura hasta el tope absoluto de 30 días, así la renovación deslizante funciona también en el navegador; la inactividad de 14 días la sigue cortando la base.",
+                "Das Sitzungs-Cookie gilt bis zur absoluten Obergrenze von 30 Tagen, sodass die gleitende Verlängerung auch im Browser funktioniert; 14 Tage Inaktivität beendet die Sitzung weiterhin in der Datenbank.",
+                "The session cookie now lasts up to the 30-day absolute cap, so sliding renewal also works in the browser; 14 days of inactivity still ends the session in the database.",
+              ),
+            ],
+          },
+        ],
+      },
       {
         id: "1-2-2",
         heading: "1.2.2",
