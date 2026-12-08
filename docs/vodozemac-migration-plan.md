@@ -731,8 +731,10 @@ Not green / deliberately unsupported:
 
 C1 is closed. The browser smoke, public reference-vector corpus (A22), bundle
 and one-time-key signature vectors, sealed-record/padding and envelope overhead
-measurements, and the memory/free stress test are recorded in
-[`vodozemac-c1-report.md`](./vodozemac-c1-report.md).
+measurements, key/error contracts, shared-session/replay tests and the
+memory/free lifecycle test are recorded in
+[`vodozemac-c1-report.md`](./vodozemac-c1-report.md). The C1-scope observations
+from the external audit are addressed there; the C2 gates remain open.
 
 ## 10. v3 protocol, if needed
 
@@ -1088,7 +1090,7 @@ C2 is split so a failure can be attributed to a component (A25):
 
 | ID | Package | Depends on | Main files | Acceptance |
 |---|---|---|---|---|
-| C1 | Vodozemac spike, wrapper and reference vectors | ADR-0006 | `src/lib/vodozemac/`, `scripts/vodozemac-{build,interop,smoke,vectors}`, `tests/vodozemac-vectors.test.ts`, corpus | Wire/pickle/continuity report; WASM hashes; browser smoke; independent vectors. |
+| C1 | Vodozemac spike, wrapper and reference vectors | ADR-0006 | `src/lib/vodozemac/`, `scripts/vodozemac-{build,interop,smoke,verify,vectors}`, `tests/vodozemac-vectors.test.ts`, corpus | Wire/pickle/continuity report; WASM hashes; browser smoke; independent vectors. |
 | C2.1 | Backend adapter and runtime | C1 | `e2e-ratchet`, `e2e-libolm`, `e2e-vodozemac`, `vodozemac-runtime` | Contract tests, error taxonomy, memory tests. |
 | C2.2 | Account/session migration and trust semantics | C2.1 | `e2e-migration`, safety/capability, state schema | Continuity evidence, classification, safety number and capabilities. |
 | C2.3 | Persistence, recovery and reconciliation | C2.2 | `e2e-v2-idb`, pending ops, recovery machine, locks | Atomic/retryable migration, recovery matrix, restore detection. |

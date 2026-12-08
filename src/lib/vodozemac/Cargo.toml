@@ -8,9 +8,10 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-sha2 = "0.10"
+js-sys = "0.3"
 vodozemac = { version = "0.12.0", features = ["libolm-compat", "low-level-api", "wasm_js"] }
 wasm-bindgen = "0.2.130"
+zeroize = { version = "1", features = ["alloc"] }
 
 [profile.release]
 codegen-units = 1

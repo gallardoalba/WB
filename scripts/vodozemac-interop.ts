@@ -13,6 +13,7 @@ import path from "node:path";
 
 import * as v2 from "../src/lib/e2e-v2.ts";
 import type { OlmAccount, OlmSession, OlmUtility } from "../src/lib/e2e-v2.ts";
+import { bundleMessage, oneTimeKeyMessage } from "../src/lib/e2e-v2-format.ts";
 
 type LibOlm = {
   init(): Promise<void>;
@@ -33,7 +34,8 @@ type VodSession = {
 
 type VodInbound = {
   session(): VodSession;
-  plaintext(): string;
+  takePlaintext(): string;
+  free(): void;
 };
 
 type VodAccount = {
@@ -84,6 +86,9 @@ if (!existsSync(wrapper)) {
 const Olm = require("@matrix-org/olm") as LibOlm;
 const v = require(wrapper) as VodModule;
 
+const LIBOLM_PICKLE_KEY = "spike-key";
+const NATIVE_PICKLE_KEY = "00112233445566778899aabbccddeeff".repeat(2);
+
 function libAccount(): OlmAccount {
   const account = new Olm.Account();
   account.create();
@@ -126,20 +131,33 @@ function test(name: string, fn: () => void): void {
 }
 
 Olm.init().then(() => {
-  test("identity keys and signatures cross-verify", () => {
+  test("canonical bundle and OTK signatures cross-verify", () => {
     const lib = libAccount();
     const vod = new v.VodAccount();
+    vod.generateOneTimeKeys(1);
     const lk = libKeys(lib);
     const vk = vodKeys(vod);
     assert.match(lk.identityKey, /^[A-Za-z0-9+/]{43}$/);
     assert.match(vk.curve25519, /^[A-Za-z0-9+/]{43}$/);
 
-    const message = "bundle:test";
-    assert.equal(v.verifySignature(lk.signingKey, message, lib.sign(message)), true);
+    const bundle = bundleMessage("c1-device", vk.curve25519, vk.ed25519);
+    const bundleSignature = vod.sign(bundle);
+    assert.equal(v.verifySignature(vk.ed25519, bundle, bundleSignature), true);
+    const [keyId, key] = Object.entries(
+      JSON.parse(vod.oneTimeKeys()) as Record<string, string>,
+    )[0]!;
+    assert.ok(keyId && key, "vodozemac no generó una OTK");
+    const oneTime = oneTimeKeyMessage("c1-device", keyId, key);
+    const oneTimeSignature = vod.sign(oneTime);
 
     const utility = new Olm.Utility();
     try {
-      utility.ed25519_verify(vk.ed25519, message, vod.sign(message));
+      utility.ed25519_verify(vk.ed25519, bundle, bundleSignature);
+      utility.ed25519_verify(vk.ed25519, oneTime, oneTimeSignature);
+      assert.throws(() =>
+        utility.ed25519_verify(vk.ed25519, `${bundle}|alterado`, bundleSignature),
+      );
+      utility.ed25519_verify(lk.signingKey, bundle, lib.sign(bundle));
     } finally {
       utility.free();
       lib.free();
@@ -185,8 +203,8 @@ Olm.init().then(() => {
   test("libolm account pickle imports into vodozemac", () => {
     const lib = libAccount();
     const lk = libKeys(lib);
-    const pickle = lib.pickle("spike-key");
-    const vod = v.VodAccount.fromLibolmPickle(pickle, "spike-key");
+    const pickle = lib.pickle(LIBOLM_PICKLE_KEY);
+    const vod = v.VodAccount.fromLibolmPickle(pickle, LIBOLM_PICKLE_KEY);
     assert.deepEqual(vodKeys(vod), { curve25519: lk.identityKey, ed25519: lk.signingKey });
     assert.equal(vod.sign("same"), lib.sign("same"));
     lib.free();
@@ -195,8 +213,8 @@ Olm.init().then(() => {
   test("libolm one-time keys survive the account import", () => {
     const libRecipient = libAccount();
     const imported = v.VodAccount.fromLibolmPickle(
-      libRecipient.pickle("spike-key"),
-      "spike-key",
+      libRecipient.pickle(LIBOLM_PICKLE_KEY),
+      LIBOLM_PICKLE_KEY,
     );
     assert.equal(imported.storedOneTimeKeyCount(), 5);
 
@@ -205,20 +223,45 @@ Olm.init().then(() => {
     session.create_outbound(libSender, libKeys(libRecipient).identityKey, libOtk(libRecipient));
     const first = session.encrypt("clave importada");
     const inbound = imported.createInboundSession(libKeys(libSender).identityKey, first.body);
-    assert.equal(inbound.plaintext(), "clave importada");
+    assert.equal(inbound.takePlaintext(), "clave importada");
     assert.equal(imported.storedOneTimeKeyCount(), 4);
     session.free();
     libSender.free();
     libRecipient.free();
   });
 
-  test("vodozemac account pickle round-trips", () => {
+  test("vodozemac account pickle round-trips with an explicit key", () => {
     const vod = new v.VodAccount();
     const keys = vodKeys(vod);
-    const pickle = vod.pickle("pickle-key");
-    const restored = v.VodAccount.fromPickle(pickle, "pickle-key");
+    const pickle = vod.pickle(NATIVE_PICKLE_KEY);
+    const restored = v.VodAccount.fromPickle(pickle, NATIVE_PICKLE_KEY);
     assert.deepEqual(vodKeys(restored), keys);
     assert.equal(restored.sign("same"), vod.sign("same"));
+    assert.throws(
+      () => vod.pickle("short"),
+      (error: unknown) => (error as { code?: string }).code === "invalid-key",
+    );
+    assert.throws(
+      () => v.VodAccount.fromPickle(pickle, "short"),
+      (error: unknown) => (error as { code?: string }).code === "invalid-key",
+    );
+  });
+
+  test("the unsafe vodozemac -> libolm export is not exposed", () => {
+    assert.equal("toLibolmPickle" in v.VodAccount, false);
+    assert.equal("toLibolmPickle" in v.VodSession, false);
+  });
+
+  test("one-time-key generation is bounded", () => {
+    const account = new v.VodAccount();
+    assert.equal(account.maxOneTimeKeys(), 50);
+    assert.throws(
+      () => account.generateOneTimeKeys(51),
+      (error: unknown) => (error as { code?: string }).code === "resource-limit",
+    );
+    account.generateOneTimeKeys(50);
+    assert.equal(account.storedOneTimeKeyCount(), 50);
+    account.free();
   });
 
   test("vodozemac inbound consumes the one-time key", () => {
@@ -253,7 +296,7 @@ Olm.init().then(() => {
     assert.equal(first.type, 0);
 
     const inbound = vod.createInboundSession(lk.identityKey, first.body);
-    assert.equal(inbound.plaintext(), "hola desde libolm");
+    assert.equal(inbound.takePlaintext(), "hola desde libolm");
     const vodSession = inbound.session();
     assert.equal(vodSession.sessionId(), session.session_id());
 
@@ -388,8 +431,8 @@ Olm.init().then(() => {
     const bobReply = bobSession.encrypt("hola");
     assert.equal(aliceSession.decrypt(bobReply.type, bobReply.body), "hola");
 
-    const bobPickle = bobSession.pickle("spike-key");
-    const vodBob = v.VodSession.fromLibolmPickle(bobPickle, "spike-key");
+    const bobPickle = bobSession.pickle(LIBOLM_PICKLE_KEY);
+    const vodBob = v.VodSession.fromLibolmPickle(bobPickle, LIBOLM_PICKLE_KEY);
     assert.equal(vodBob.sessionId(), bobSession.session_id());
 
     const message = aliceSession.encrypt("continúa");
@@ -421,8 +464,8 @@ Olm.init().then(() => {
     libSession.create_inbound_from(lib, vk.curve25519, first.body);
     lib.remove_one_time_keys(libSession);
 
-    const pickle = session.pickle("pickle-key");
-    const restored = v.VodSession.fromPickle(pickle, "pickle-key");
+    const pickle = session.pickle(NATIVE_PICKLE_KEY);
+    const restored = v.VodSession.fromPickle(pickle, NATIVE_PICKLE_KEY);
     const message = libSession.encrypt("dos");
     assert.equal(restored.decrypt(message.type, message.body), "dos");
     libSession.free();
@@ -438,6 +481,53 @@ Olm.init().then(() => {
     const dead = new v.VodAccount();
     dead.free();
     assert.throws(() => dead.identityKeys());
+  });
+
+  test("shared session handles survive result.free", () => {
+    const alice = new v.VodAccount();
+    const bob = new v.VodAccount();
+    bob.generateOneTimeKeys(1);
+    const aliceKeys = vodKeys(alice);
+    const bobKeys = vodKeys(bob);
+
+    const session = alice.createOutboundSession(bobKeys.curve25519, vodOtk(bob));
+    const first = JSON.parse(session.encrypt("uno")) as Envelope;
+    const result = bob.createInboundSession(aliceKeys.curve25519, first.body);
+    assert.equal(result.takePlaintext(), "uno");
+    const firstHandle = result.session();
+    const secondHandle = result.session();
+    assert.equal(firstHandle.sessionId(), secondHandle.sessionId());
+    result.free();
+
+    const ack = JSON.parse(firstHandle.encrypt("ack")) as Envelope;
+    assert.equal(session.decrypt(ack.type, ack.body), "ack");
+    const next = JSON.parse(secondHandle.encrypt("siguiente")) as Envelope;
+    assert.equal(session.decrypt(next.type, next.body), "siguiente");
+  });
+
+  test("replay after native session pickle restore is rejected", () => {
+    const alice = new v.VodAccount();
+    const bob = new v.VodAccount();
+    bob.generateOneTimeKeys(1);
+    const aliceKeys = vodKeys(alice);
+    const bobKeys = vodKeys(bob);
+
+    const session = alice.createOutboundSession(bobKeys.curve25519, vodOtk(bob));
+    const first = JSON.parse(session.encrypt("inicio")) as Envelope;
+    const inbound = bob.createInboundSession(aliceKeys.curve25519, first.body);
+    assert.equal(inbound.takePlaintext(), "inicio");
+    const bobSession = inbound.session();
+    const ack = JSON.parse(bobSession.encrypt("ack")) as Envelope;
+    assert.equal(session.decrypt(ack.type, ack.body), "ack");
+
+    const consumed = JSON.parse(session.encrypt("consumido")) as Envelope;
+    assert.equal(bobSession.decrypt(consumed.type, consumed.body), "consumido");
+    const pickle = bobSession.pickle(NATIVE_PICKLE_KEY);
+    const restored = v.VodSession.fromPickle(pickle, NATIVE_PICKLE_KEY);
+    assert.throws(() => restored.decrypt(consumed.type, consumed.body));
+
+    const next = JSON.parse(session.encrypt("posterior")) as Envelope;
+    assert.equal(restored.decrypt(next.type, next.body), "posterior");
   });
 
   test("sealed record, padding and envelope overhead", () => {
@@ -456,7 +546,7 @@ Olm.init().then(() => {
 
     const first = JSON.parse(session.encrypt("establish")) as Envelope;
     const inbound = bob.createInboundSession(aliceKeys.curve25519, first.body);
-    assert.equal(inbound.plaintext(), "establish");
+    assert.equal(inbound.takePlaintext(), "establish");
     const rawBob = inbound.session();
     const ack = JSON.parse(rawBob.encrypt("ack")) as Envelope;
     assert.equal(session.decrypt(ack.type, ack.body), "ack");

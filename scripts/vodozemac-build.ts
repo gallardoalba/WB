@@ -3,10 +3,12 @@
  *
  * El artefacto del navegador se genera en `pkg-web`; el de Node, que usan las
  * pruebas de interoperabilidad, en `pkg-node`. Los dos se derivan del mismo
- * `.wasm` y no se versionan.
+ * `.wasm` y no se versionan. El build no usa un optimizador opcional: así el
+ * hash depende solo de la toolchain fijada en `rust-toolchain.toml`, la
+ * dependencia y el código.
  */
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 
@@ -19,8 +21,8 @@ function run(command: string, args: string[]): void {
   execFileSync(command, args, { cwd: crate, stdio: "inherit" });
 }
 
-function has(command: string): boolean {
-  return spawnSync(command, ["--version"], { stdio: "ignore" }).status === 0;
+function version(command: string, args: string[]): string {
+  return execFileSync(command, args, { cwd: crate, encoding: "utf8" }).trim();
 }
 
 run("cargo", ["build", "--release", "--target", target]);
@@ -34,17 +36,25 @@ for (const [targetName, directory] of [
 }
 
 const output = path.join(crate, "pkg-web", "vodozemac_wrapper_bg.wasm");
-if (has("wasm-opt")) {
-  const optimized = path.join(crate, "pkg-web", "vodozemac_wrapper_bg.opt.wasm");
-  run("wasm-opt", ["-Oz", "-o", optimized, output]);
-  renameSync(optimized, output);
-} else {
-  console.warn("wasm-opt no está instalado; el WASM se publica sin optimizar.");
-}
-
 const digest = createHash("sha256").update(readFileSync(output)).digest("hex");
 writeFileSync(
   path.join(crate, "pkg-web", "integrity.json"),
   `${JSON.stringify({ files: { "vodozemac_wrapper_bg.wasm": { sha256: digest } } }, null, 2)}\n`,
+);
+writeFileSync(
+  path.join(crate, "pkg-web", "build-manifest.json"),
+  `${JSON.stringify(
+    {
+      artifact: "vodozemac_wrapper_bg.wasm",
+      sha256: digest,
+      target,
+      rustc: version("rustc", ["--version"]),
+      cargo: version("cargo", ["--version"]),
+      wasmBindgen: version(bindgen, ["--version"]),
+      optimized: false,
+    },
+    null,
+    2,
+  )}\n`,
 );
 console.log(`vodozemac wrapper: ${digest}`);

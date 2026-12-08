@@ -129,17 +129,20 @@ jobs:
       - name: Interoperabilidad con libolm
         run: npm run vodozemac:interop
 
-      - name: Caché de Chromium
+      - name: Caché de navegadores
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
-      - name: Instalar Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Instalar Chromium, Firefox y WebKit
+        run: npx playwright install --with-deps chromium firefox webkit
 
-      - name: Humo del artefacto web
+      - name: Humo del artefacto web en los tres motores
         run: npm run vodozemac:smoke
+
+      - name: Verificar el hash de referencia
+        run: npm run vodozemac:verify
 
       - name: Guardar hash y WASM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -148,6 +151,7 @@ jobs:
           path: |
             src/lib/vodozemac/pkg-web/vodozemac_wrapper_bg.wasm
             src/lib/vodozemac/pkg-web/integrity.json
+            src/lib/vodozemac/pkg-web/build-manifest.json
           retention-days: 30
           if-no-files-found: error
 

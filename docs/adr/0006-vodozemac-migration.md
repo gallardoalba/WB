@@ -1,8 +1,8 @@
 # ADR-0006: Migrate the E2E ratchet from libolm to vodozemac
 
-- **Status:** proposed; C1 is closed (see
-  [`vodozemac-c1-report.md`](../vodozemac-c1-report.md)). Ratification and C2
-  still require the external audit.
+- **Status:** proposed; C1 is closed and its audit observations are addressed
+  (see [`vodozemac-c1-report.md`](../vodozemac-c1-report.md)). Ratification and
+  C2 still require the external audit.
 - **Date:** 2026-12-08
 
 ## Context
@@ -92,6 +92,6 @@ The detailed implementation plan is
   because the exported libolm account produces invalid signatures; the wrapper
   does not expose it.
 - C1 is closed: browser smoke, public reference vectors, bundle/OTK signature
-  vectors, sealed-record padding, envelope overhead and WASM memory/free stress
-  are recorded in `docs/vodozemac-c1-report.md`. The external audit is still
-  required before C2 acceptance.
+  vectors, sealed-record padding, envelope overhead, key/error contracts and
+  WASM lifecycle tests are recorded in `docs/vodozemac-c1-report.md`. The
+  external audit is still required before C2 acceptance.

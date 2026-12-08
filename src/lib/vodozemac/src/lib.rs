@@ -2,15 +2,55 @@ use std::cell::RefCell;
 use std::fmt::{Display, Write};
 use std::rc::Rc;
 
-use sha2::{Digest, Sha256};
+use js_sys::{Error as JsError, Reflect};
 use vodozemac::olm::{
     Account, AccountPickle, OlmMessage, PreKeyMessage, Session, SessionConfig, SessionPickle,
 };
 use vodozemac::{Curve25519PublicKey, Ed25519PublicKey, Ed25519Signature};
 use wasm_bindgen::prelude::*;
+use zeroize::Zeroize;
 
-fn js_err(error: impl Display) -> JsValue {
-    JsValue::from_str(&error.to_string())
+fn js_error(code: &str, recoverable: bool, error: impl Display) -> JsValue {
+    let error = JsError::new(&error.to_string());
+    let _ = Reflect::set(
+        error.as_ref(),
+        &JsValue::from_str("code"),
+        &JsValue::from_str(code),
+    );
+    let _ = Reflect::set(
+        error.as_ref(),
+        &JsValue::from_str("recoverable"),
+        &JsValue::from_bool(recoverable),
+    );
+    error.into()
+}
+
+fn invalid_key(error: impl Display) -> JsValue {
+    js_error("invalid-key", false, error)
+}
+
+fn invalid_pickle(error: impl Display) -> JsValue {
+    js_error("invalid-pickle", false, error)
+}
+
+fn invalid_message(error: impl Display) -> JsValue {
+    js_error("invalid-message", false, error)
+}
+
+fn invalid_plaintext(error: impl Display) -> JsValue {
+    js_error("invalid-plaintext", false, error)
+}
+
+fn invalid_signature(error: impl Display) -> JsValue {
+    js_error("invalid-signature", false, error)
+}
+
+fn resource_limit(error: impl Display) -> JsValue {
+    js_error("resource-limit", true, error)
+}
+
+fn session_error(error: impl Display) -> JsValue {
+    js_error("session-error", true, error)
 }
 
 fn json_string(value: &str) -> String {
@@ -33,23 +73,36 @@ fn json_string(value: &str) -> String {
     out
 }
 
-fn pickle_key_32(key: &str) -> [u8; 32] {
-    if key.len() == 64 && key.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        let mut out = [0u8; 32];
-        for (index, chunk) in key.as_bytes().chunks_exact(2).enumerate() {
-            let byte = u8::from_str_radix(std::str::from_utf8(chunk).unwrap_or("00"), 16)
-                .unwrap_or_default();
-            out[index] = byte;
-        }
-        return out;
+fn hex_nibble(byte: u8) -> Result<u8, JsValue> {
+    match byte {
+        b'0'..=b'9' => Ok(byte - b'0'),
+        b'a'..=b'f' => Ok(byte - b'a' + 10),
+        b'A'..=b'F' => Ok(byte - b'A' + 10),
+        _ => Err(invalid_key(
+            "La clave de pickle debe ser hexadecimal de 64 caracteres.",
+        )),
     }
+}
 
-    Sha256::digest(key.as_bytes()).into()
+fn pickle_key_32(key: &str) -> Result<[u8; 32], JsValue> {
+    if key.len() != 64 {
+        return Err(invalid_key(
+            "La clave de pickle debe tener exactamente 64 caracteres hexadecimales.",
+        ));
+    }
+    let bytes = key.as_bytes();
+    let mut out = [0u8; 32];
+    for (index, slot) in out.iter_mut().enumerate() {
+        let high = hex_nibble(bytes[index * 2])?;
+        let low = hex_nibble(bytes[index * 2 + 1])?;
+        *slot = (high << 4) | low;
+    }
+    Ok(out)
 }
 
 fn message_from(type_: usize, body: &str) -> Result<OlmMessage, JsValue> {
-    let bytes = vodozemac::base64_decode(body).map_err(js_err)?;
-    OlmMessage::from_parts(type_, &bytes).map_err(js_err)
+    let bytes = vodozemac::base64_decode(body).map_err(invalid_message)?;
+    OlmMessage::from_parts(type_, &bytes).map_err(invalid_message)
 }
 
 fn message_json(message: OlmMessage) -> String {
@@ -89,8 +142,15 @@ impl VodAccount {
     }
 
     #[wasm_bindgen(js_name = generateOneTimeKeys)]
-    pub fn generate_one_time_keys(&mut self, count: usize) {
+    pub fn generate_one_time_keys(&mut self, count: usize) -> Result<(), JsValue> {
+        let maximum = self.inner.max_number_of_one_time_keys();
+        if count > maximum {
+            return Err(resource_limit(format!(
+                "No se pueden generar {count} claves de un solo uso; el máximo es {maximum}."
+            )));
+        }
         self.inner.generate_one_time_keys(count);
+        Ok(())
     }
 
     #[wasm_bindgen(js_name = oneTimeKeys)]
@@ -125,13 +185,14 @@ impl VodAccount {
         self.inner.stored_one_time_key_count()
     }
 
-    pub fn pickle(&self, key: &str) -> String {
-        self.inner.pickle().encrypt(&pickle_key_32(key))
+    pub fn pickle(&self, key: &str) -> Result<String, JsValue> {
+        Ok(self.inner.pickle().encrypt(&pickle_key_32(key)?))
     }
 
     #[wasm_bindgen(js_name = fromPickle)]
     pub fn from_pickle(pickle: &str, key: &str) -> Result<VodAccount, JsValue> {
-        let pickle = AccountPickle::from_encrypted(pickle, &pickle_key_32(key)).map_err(js_err)?;
+        let pickle =
+            AccountPickle::from_encrypted(pickle, &pickle_key_32(key)?).map_err(invalid_pickle)?;
         Ok(VodAccount {
             inner: Account::from_pickle(pickle),
         })
@@ -139,7 +200,7 @@ impl VodAccount {
 
     #[wasm_bindgen(js_name = fromLibolmPickle)]
     pub fn from_libolm_pickle(pickle: &str, key: &str) -> Result<VodAccount, JsValue> {
-        let inner = Account::from_libolm_pickle(pickle, key.as_bytes()).map_err(js_err)?;
+        let inner = Account::from_libolm_pickle(pickle, key.as_bytes()).map_err(invalid_pickle)?;
         Ok(VodAccount { inner })
     }
 
@@ -149,12 +210,12 @@ impl VodAccount {
         identity_key: &str,
         one_time_key: &str,
     ) -> Result<VodSession, JsValue> {
-        let identity_key = Curve25519PublicKey::from_base64(identity_key).map_err(js_err)?;
-        let one_time_key = Curve25519PublicKey::from_base64(one_time_key).map_err(js_err)?;
+        let identity_key = Curve25519PublicKey::from_base64(identity_key).map_err(invalid_key)?;
+        let one_time_key = Curve25519PublicKey::from_base64(one_time_key).map_err(invalid_key)?;
         let session = self
             .inner
             .create_outbound_session(SessionConfig::version_1(), identity_key, one_time_key)
-            .map_err(js_err)?;
+            .map_err(session_error)?;
         Ok(VodSession::new(session))
     }
 
@@ -164,13 +225,13 @@ impl VodAccount {
         identity_key: &str,
         pre_key: &str,
     ) -> Result<InboundResult, JsValue> {
-        let identity_key = Curve25519PublicKey::from_base64(identity_key).map_err(js_err)?;
-        let pre_key = PreKeyMessage::from_base64(pre_key).map_err(js_err)?;
+        let identity_key = Curve25519PublicKey::from_base64(identity_key).map_err(invalid_key)?;
+        let pre_key = PreKeyMessage::from_base64(pre_key).map_err(invalid_message)?;
         let result = self
             .inner
             .create_inbound_session(SessionConfig::version_1(), identity_key, &pre_key)
-            .map_err(js_err)?;
-        let plaintext = String::from_utf8(result.plaintext).map_err(js_err)?;
+            .map_err(session_error)?;
+        let plaintext = String::from_utf8(result.plaintext).map_err(invalid_plaintext)?;
         Ok(InboundResult {
             session: VodSession::new(result.session),
             plaintext,
@@ -222,29 +283,34 @@ impl VodSession {
             .inner
             .borrow_mut()
             .encrypt(plaintext.as_bytes())
-            .map_err(js_err)?;
+            .map_err(session_error)?;
         Ok(message_json(message))
     }
 
     pub fn decrypt(&self, type_: usize, body: &str) -> Result<String, JsValue> {
         let message = message_from(type_, body)?;
-        let plaintext = self.inner.borrow_mut().decrypt(&message).map_err(js_err)?;
-        String::from_utf8(plaintext).map_err(js_err)
+        let plaintext = self
+            .inner
+            .borrow_mut()
+            .decrypt(&message)
+            .map_err(session_error)?;
+        String::from_utf8(plaintext).map_err(invalid_plaintext)
     }
 
-    pub fn pickle(&self, key: &str) -> String {
-        self.inner.borrow().pickle().encrypt(&pickle_key_32(key))
+    pub fn pickle(&self, key: &str) -> Result<String, JsValue> {
+        Ok(self.inner.borrow().pickle().encrypt(&pickle_key_32(key)?))
     }
 
     #[wasm_bindgen(js_name = fromPickle)]
     pub fn from_pickle(pickle: &str, key: &str) -> Result<VodSession, JsValue> {
-        let pickle = SessionPickle::from_encrypted(pickle, &pickle_key_32(key)).map_err(js_err)?;
+        let pickle =
+            SessionPickle::from_encrypted(pickle, &pickle_key_32(key)?).map_err(invalid_pickle)?;
         Ok(VodSession::new(Session::from_pickle(pickle)))
     }
 
     #[wasm_bindgen(js_name = fromLibolmPickle)]
     pub fn from_libolm_pickle(pickle: &str, key: &str) -> Result<VodSession, JsValue> {
-        let inner = Session::from_libolm_pickle(pickle, key.as_bytes()).map_err(js_err)?;
+        let inner = Session::from_libolm_pickle(pickle, key.as_bytes()).map_err(invalid_pickle)?;
         Ok(VodSession::new(inner))
     }
 }
@@ -261,8 +327,17 @@ impl InboundResult {
         self.session.clone()
     }
 
-    pub fn plaintext(&self) -> String {
-        self.plaintext.clone()
+    /// Consume el plaintext del resultado. Las copias que ya estén en strings
+    /// de JavaScript no se pueden borrar de forma segura.
+    #[wasm_bindgen(js_name = takePlaintext)]
+    pub fn take_plaintext(&mut self) -> String {
+        std::mem::take(&mut self.plaintext)
+    }
+}
+
+impl Drop for InboundResult {
+    fn drop(&mut self) {
+        self.plaintext.zeroize();
     }
 }
 
@@ -272,7 +347,7 @@ pub fn verify_signature(
     message: &str,
     signature: &str,
 ) -> Result<bool, JsValue> {
-    let signing_key = Ed25519PublicKey::from_base64(signing_key).map_err(js_err)?;
-    let signature = Ed25519Signature::from_base64(signature).map_err(js_err)?;
+    let signing_key = Ed25519PublicKey::from_base64(signing_key).map_err(invalid_key)?;
+    let signature = Ed25519Signature::from_base64(signature).map_err(invalid_signature)?;
     Ok(signing_key.verify(message.as_bytes(), &signature).is_ok())
 }
