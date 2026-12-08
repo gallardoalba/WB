@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "source": "libolm 3.2.15 (@matrix-org/olm)",
+  "note": "Vectores públicos de formato; no contienen claves privadas.",
+  "bundle": {
+    "deviceId": "c1-vector-device",
+    "identityKey": "NWeE4klDfPKXQebYk9+DkXqQIp9tIRlO/EkBwXr5B0s",
+    "signingKey": "ZNBvr9RwM6A6mykBWi/M9uQCJrXEjdfZAv7oePIvWYU",
+    "message": "wanderbibliothek:v2:bundle|c1-vector-device|NWeE4klDfPKXQebYk9+DkXqQIp9tIRlO/EkBwXr5B0s|ZNBvr9RwM6A6mykBWi/M9uQCJrXEjdfZAv7oePIvWYU",
+    "signature": "fFbMhuYxE510iqalOsa5ERLgozR+DhWbx43XW7HZZyytJL5LWtqUQ88T9my+Pte6D1IbKMeOwJjqFWO5FXDoAw"
+  },
+  "oneTimeKey": {
+    "deviceId": "c1-vector-device",
+    "keyId": "AAAAAQ",
+    "key": "xaZwyR3g2JCxjxPyscpwU0OiMFHUZnJ+x3HN37qH/UY",
+    "message": "wanderbibliothek:v2:otk|c1-vector-device|AAAAAQ|xaZwyR3g2JCxjxPyscpwU0OiMFHUZnJ+x3HN37qH/UY",
+    "signature": "bY+l1SP/BO00hCZW34/ZOJaQnE+LNDwiHKPEEOcyepeFkL6I780fAibZ/IGezj4uwLAbI1hmtnhykoXeoul8AA"
+  }
+}

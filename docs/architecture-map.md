@@ -212,7 +212,7 @@ src/lib/repo/works.ts
 
 ## Tests
 
-- Unit/integration: 160 files in `tests/`.
+- Unit/integration: 161 files in `tests/`.
 - Browser: 14 files in `e2e/`.
 
 ### Unit
@@ -374,6 +374,7 @@ tests/v8.test.ts
 tests/v9.test.ts
 tests/validation.test.ts
 tests/version-api.test.ts
+tests/vodozemac-vectors.test.ts
 tests/watchdog.test.ts
 tests/witness.test.ts
 tests/work-summary.test.ts

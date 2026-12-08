@@ -80,6 +80,77 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
+  vodozemac:
+    # C1: la envoltura Rust/WASM se compila y se prueba aparte del resto. El
+    # corpus público se valida en `npm test`; aquí se añaden la interoperabilidad
+    # real con libolm, el humo del artefacto web y el hash del WASM.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar Rust y el target WASM
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.97.1
+          rustup component add rustfmt clippy --toolchain 1.97.1
+          rustc --version
+          cargo --version
+
+      - name: Caché de Cargo y wasm-bindgen
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/wasm-bindgen
+            src/lib/vodozemac/target
+          key: vodozemac-${{ runner.os }}-${{ hashFiles('src/lib/vodozemac/Cargo.lock', 'scripts/vodozemac-build.ts') }}
+          restore-keys: vodozemac-${{ runner.os }}-
+
+      - name: Instalar wasm-bindgen
+        run: |
+          if ! command -v wasm-bindgen >/dev/null; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
+
+      - name: Formato y clippy
+        run: |
+          cargo fmt --check --manifest-path src/lib/vodozemac/Cargo.toml
+          cargo clippy --manifest-path src/lib/vodozemac/Cargo.toml --all-targets -- -D warnings
+
+      - name: Interoperabilidad con libolm
+        run: npm run vodozemac:interop
+
+      - name: Caché de Chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Humo del artefacto web
+        run: npm run vodozemac:smoke
+
+      - name: Guardar hash y WASM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vodozemac-c1
+          path: |
+            src/lib/vodozemac/pkg-web/vodozemac_wrapper_bg.wasm
+            src/lib/vodozemac/pkg-web/integrity.json
+          retention-days: 30
+          if-no-files-found: error
+
   e2e:
     runs-on: ubuntu-latest
     steps:
