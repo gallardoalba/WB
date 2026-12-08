@@ -66,5 +66,7 @@ AGENTS.md
 
 # libolm servido en tiempo de ejecución (lo copia scripts/olm-assets.ts)
 /public/olm/
+# vodozemac servido en tiempo de ejecución (C2; lo copia scripts/vodozemac-assets.ts)
+/public/vodozemac/
 # Raíces apuntadas por el testigo de transparencia: se guardan fuera.
 /witness/

@@ -1,7 +1,9 @@
 # Vodozemac migration plan: libolm to maintained ratchet
 
 - **Status:** draft for review; C1 is closed with the report in
-  [`vodozemac-c1-report.md`](./vodozemac-c1-report.md). C2.1 has not started.
+  [`vodozemac-c1-report.md`](./vodozemac-c1-report.md). C2.1 backend adapter and
+  runtime are implemented; see
+  [`vodozemac-c2.1-report.md`](./vodozemac-c2.1-report.md). C2.2 has not started.
 - **Document order:** 1 of 2 — this migration starts the update; the federation
   plan is the second document.
 - **Date:** 2026-12-08
@@ -288,12 +290,15 @@ both libraries can coexist during the transition:
 ```ts
 export type RatchetLib = "libolm" | "vodozemac";
 
+export type RatchetOneTimeKey = { keyId: string; key: string };
+
 export type RatchetAccount = {
   lib: RatchetLib;
   free(): void;
   identityKeys(): { identityKey: string; signingKey: string };
   sign(message: string): string;
-  oneTimeKeys(): SignedOneTimeKey[];
+  /** Claves sin firmar: el protocolo v2 las firma al publicarlas. */
+  oneTimeKeys(): RatchetOneTimeKey[];
   generateOneTimeKeys(count: number): void;
   markKeysAsPublished(): void;
   removeOneTimeKeys(session: RatchetSession): void;
@@ -309,6 +314,12 @@ export type RatchetSession = {
   free(): void;
 };
 
+export type RatchetInbound = {
+  session: RatchetSession;
+  /** Primer plaintext ya descifrado; vodozemac no permite repetir ese decrypt. */
+  plaintext: string;
+};
+
 export type RatchetBackend = {
   lib: RatchetLib;
   createAccount(oneTimeKeys: number): Promise<RatchetAccount>;
@@ -318,7 +329,7 @@ export type RatchetBackend = {
     account: RatchetAccount,
     senderIdentityKey: string,
     prekey: Envelope,
-  ): Promise<RatchetSession>;
+  ): Promise<RatchetInbound>;
   unpickleSession(pickle: string, key: string): Promise<RatchetSession>;
   oneTimeKeyCapacity(): Promise<number>;
   verify(message: string, signature: string, signingKey: string): Promise<boolean>;
@@ -328,6 +339,8 @@ export type RatchetBackend = {
 The adapter maps the actual vodozemac names to these methods. The spike confirms
 whether vodozemac exposes the raw `Account`/`Session` primitives; if it does not,
 this interface is the boundary where the project adapts its own wrapper.
+`startInbound` returns the first plaintext because vodozemac consumes that
+message while creating the session; the caller must not decrypt it again.
 
 ### 6.1 Contract guarantees (A12)
 

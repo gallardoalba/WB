@@ -212,7 +212,7 @@ src/lib/repo/works.ts
 
 ## Tests
 
-- Unit/integration: 161 files in `tests/`.
+- Unit/integration: 162 files in `tests/`.
 - Browser: 14 files in `e2e/`.
 
 ### Unit
@@ -248,6 +248,7 @@ tests/dnb-marc.test.ts
 tests/docs-version.test.ts
 tests/e2e-identity.test.ts
 tests/e2e-property.test.ts
+tests/e2e-ratchet.test.ts
 tests/e2e-v2-chat-store.test.ts
 tests/e2e-v2-chat.test.ts
 tests/e2e-v2-device.test.ts
