@@ -1474,6 +1474,11 @@ export const DE = {
   "Escribe el código de 6 dígitos de tu aplicación o uno de los códigos de recuperación que guardaste.": "Gib den 6-stelligen Code deiner App ein oder einen der Wiederherstellungscodes, die du gespeichert hast.",
   "Abre tu aplicación de autenticación y escribe el código de 6 dígitos, o uno de tus códigos de recuperación.": "Öffne deine Authentifizierungs-App und gib den 6-stelligen Code ein oder einen deiner Wiederherstellungscodes.",
 
+  "Algunas sesiones antiguas solo pueden recibir; los mensajes nuevos abrirán una sesión nueva.": "Einige alte Sitzungen können nur empfangen; neue Nachrichten öffnen eine neue Sitzung.",
+  "Algunas sesiones migradas no se han podido probar con el otro extremo; si fallan, se abrirá una nueva.": "Einige migrierte Sitzungen konnten nicht mit der Gegenseite geprüft werden; wenn sie fehlschlagen, wird eine neue geöffnet.",
+  "El dispositivo se migró, pero no se pudieron reponer sus claves de un solo uso. Se reintentará.": "Das Gerät wurde migriert, aber seine Einmal-Schlüssel konnten nicht erneuert werden. Es wird erneut versucht.",
+  Entendido: "Verstanden",
+
 } satisfies Dictionary;
 
 /**
@@ -2922,6 +2927,11 @@ export const EN = {
   "Tu cuenta usa ahora {email}. A partir de ahora entra con esa dirección.": "Your account now uses {email}. From now on, sign in with that address.",
   "Escribe el código de 6 dígitos de tu aplicación o uno de los códigos de recuperación que guardaste.": "Enter the 6-digit code from your app or one of the recovery codes you saved.",
   "Abre tu aplicación de autenticación y escribe el código de 6 dígitos, o uno de tus códigos de recuperación.": "Open your authenticator app and enter the 6-digit code, or one of your recovery codes.",
+
+  "Algunas sesiones antiguas solo pueden recibir; los mensajes nuevos abrirán una sesión nueva.": "Some old sessions can only receive; new messages will open a new session.",
+  "Algunas sesiones migradas no se han podido probar con el otro extremo; si fallan, se abrirá una nueva.": "Some migrated sessions could not be tested with the other side; if they fail, a new one will be opened.",
+  "El dispositivo se migró, pero no se pudieron reponer sus claves de un solo uso. Se reintentará.": "The device was migrated, but its one-time keys could not be replenished. It will be retried.",
+  Entendido: "Got it",
 
 } satisfies Dictionary;
 

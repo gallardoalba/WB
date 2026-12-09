@@ -162,6 +162,32 @@ async function module(): Promise<VodozemacModule> {
   return initVodozemac();
 }
 
+/** Importa una cuenta libolm existente conservando identidad y OTK. */
+export async function importLibolmAccount(
+  pickle: string,
+  key: string,
+): Promise<RatchetAccount> {
+  try {
+    const loaded = await module();
+    return new VodozemacAccount(loaded.VodAccount.fromLibolmPickle(pickle, key));
+  } catch (error) {
+    throw ratchetError(error, "invalid-input");
+  }
+}
+
+/** Importa una sesión libolm; si no se puede, el llamador la deja legacy. */
+export async function importLibolmSession(
+  pickle: string,
+  key: string,
+): Promise<RatchetSession> {
+  try {
+    const loaded = await module();
+    return new VodozemacSession(loaded.VodSession.fromLibolmPickle(pickle, key));
+  } catch (error) {
+    throw ratchetError(error, "invalid-input");
+  }
+}
+
 export const vodozemacBackend: RatchetBackend = {
   lib: "vodozemac",
 

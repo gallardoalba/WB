@@ -10,8 +10,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { forgetDevice, indexedDbStore } from "../src/lib/e2e-v2-idb.ts";
+import {
+  forgetDevice,
+  indexedDbStore,
+  indexedDbV2Store,
+  StateRestoreError,
+  StateVersionError,
+} from "../src/lib/e2e-v2-idb.ts";
 import type { DeviceState } from "../src/lib/e2e-v2-device.ts";
+import type { DeviceStateV2 } from "../src/lib/e2e-migration.ts";
 
 type Handler = (() => void) | null;
 
@@ -32,20 +39,23 @@ class FakeTransaction {
   onabort: Handler = null;
 
   constructor(
-    private readonly store: FakeStore,
+    private readonly stores: Map<string, FakeStore>,
+    private readonly names: string[],
     private readonly abort = false,
   ) {}
 
-  objectStore() {
+  objectStore(name: string) {
+    if (!this.names.includes(name)) throw new Error(`Almacén fuera de la transacción: ${name}`);
+    const store = this.stores.get(name)!;
     return {
-      get: (key: string) => this.#run((request) => (request.result = this.store.entries.get(key)), false),
+      get: (key: string) => this.#run(store, (request) => (request.result = store.entries.get(key)), false),
       put: (value: unknown, key: string) =>
-        this.#run(() => this.store.entries.set(key, value), true),
-      delete: (key: string) => this.#run(() => this.store.entries.delete(key), true),
+        this.#run(store, () => store.entries.set(key, value), true),
+      delete: (key: string) => this.#run(store, () => store.entries.delete(key), true),
     };
   }
 
-  #run(apply: (request: FakeRequest) => void, write: boolean): FakeRequest {
+  #run(store: FakeStore, apply: (request: FakeRequest) => void, write: boolean): FakeRequest {
     const request = new FakeRequest();
     queueMicrotask(() => {
       if (!this.abort || !write) apply(request);
@@ -70,10 +80,12 @@ class FakeDatabase {
     return {};
   }
 
-  transaction(name: string) {
-    const store = this.stores.get(name);
-    if (!store) throw new Error(`No existe el almacén ${name}`);
-    return new FakeTransaction(store, this.abort);
+  transaction(name: string | string[]) {
+    const names = Array.isArray(name) ? name : [name];
+    for (const candidate of names) {
+      if (!this.stores.has(candidate)) throw new Error(`No existe el almacén ${candidate}`);
+    }
+    return new FakeTransaction(this.stores, names, this.abort);
   }
 }
 
@@ -104,6 +116,125 @@ const estado = (userId: string): DeviceState => ({
   sessions: { "otro-dispositivo-01": '{"sesion":"secreto"}' },
   pins: { "otro-dispositivo-01": { identityKey: "a".repeat(43), signingKey: "b".repeat(43) } },
   pickleKey: "c".repeat(64),
+});
+
+const estadoV2 = (userId: string, generation = 1): DeviceStateV2 => ({
+  stateVersion: 2,
+  stateGeneration: generation,
+  userId,
+  deviceId: "dispositivo-de-prueba-01",
+  accounts: {
+    libolm: '{"pickle":"legado"}',
+    vodozemac: '{"pickle":"nuevo"}',
+  },
+  sessions: {
+    "otro-dispositivo-01": { lib: "vodozemac", protocol: 2, pickle: '{"sesion":"secreto"}' },
+  },
+  pins: { "otro-dispositivo-01": { identityKey: "a".repeat(43), signingKey: "b".repeat(43) } },
+  pickleKey: "c".repeat(64),
+});
+
+test("el estado v2 se guarda con su generación", async () => {
+  await withFakeIndexedDb(async (db) => {
+    const store = indexedDbV2Store();
+    await store.save(estadoV2("usr_ana", 2));
+    assert.deepEqual(await store.load("usr_ana"), estadoV2("usr_ana", 2));
+    assert.deepEqual(db.stores.get("device-meta-v2")!.entries.get("usr_ana"), { generation: 2 });
+  });
+});
+
+test("una generación anterior no sobrescribe la marca", async () => {
+  await withFakeIndexedDb(async () => {
+    const store = indexedDbV2Store();
+    await store.save(estadoV2("usr_ana", 2));
+    await assert.rejects(
+      () => store.save(estadoV2("usr_ana", 1)),
+      (error: unknown) => error instanceof StateRestoreError,
+    );
+    assert.equal((await store.load("usr_ana"))?.stateGeneration, 2);
+  });
+});
+
+test("la generación debe avanzar en cada escritura", async () => {
+  await withFakeIndexedDb(async () => {
+    const store = indexedDbV2Store();
+    await store.save(estadoV2("usr_ana", 2));
+    await assert.rejects(
+      () => store.save(estadoV2("usr_ana", 2)),
+      (error: unknown) => error instanceof StateRestoreError,
+    );
+  });
+});
+
+test("una restauración vieja se detecta frente a la marca", async () => {
+  await withFakeIndexedDb(async (db) => {
+    const store = indexedDbV2Store();
+    await store.save(estadoV2("usr_ana", 2));
+    db.stores.get("device-meta-v2")!.entries.set("usr_ana", { generation: 3 });
+    await assert.rejects(
+      () => store.load("usr_ana"),
+      (error: unknown) => error instanceof StateRestoreError,
+    );
+  });
+});
+
+test("la migración v1 -> v2 es atómica y deja la cuenta libolm", async () => {
+  await withFakeIndexedDb(async () => {
+    const v1 = indexedDbStore();
+    await v1.save(estado("usr_ana"));
+    const v2 = indexedDbV2Store();
+    const migrado = await v2.migrate("usr_ana", async (old) => {
+      assert.equal(old.account, estado("usr_ana").account);
+      return {
+        ...estadoV2("usr_ana", 1),
+        accounts: { libolm: old.account, vodozemac: '{"pickle":"nuevo"}' },
+      };
+    });
+    assert.equal(migrado?.stateVersion, 2);
+    assert.equal(migrado?.accounts.libolm, estado("usr_ana").account);
+    assert.deepEqual(await v2.load("usr_ana"), {
+      ...estadoV2("usr_ana", 1),
+      accounts: { libolm: estado("usr_ana").account, vodozemac: '{"pickle":"nuevo"}' },
+    });
+    await assert.rejects(
+      () => v1.load("usr_ana"),
+      (error: unknown) => error instanceof StateVersionError,
+    );
+  });
+});
+
+test("un fallo de migración conserva el estado v1", async () => {
+  await withFakeIndexedDb(async () => {
+    const v1 = indexedDbStore();
+    await v1.save(estado("usr_ana"));
+    const v2 = indexedDbV2Store();
+    await assert.rejects(() =>
+      v2.migrate("usr_ana", async () => {
+        throw new Error("migración rota");
+      }),
+    );
+    assert.deepEqual(await v1.load("usr_ana"), estado("usr_ana"));
+  });
+});
+
+test("una transacción v2 abortada no deja estado ni marca", async () => {
+  await withFakeIndexedDb(async (db) => {
+    db.abort = true;
+    const store = indexedDbV2Store();
+    await assert.rejects(() => store.save(estadoV2("usr_ana", 1)), /abort/i);
+    assert.equal(db.stores.get("device-v2")!.entries.size, 0);
+    assert.equal(db.stores.get("device-meta-v2")!.entries.size, 0);
+  });
+});
+
+test("olvidar el dispositivo borra también la marca de generación", async () => {
+  await withFakeIndexedDb(async (db) => {
+    const store = indexedDbV2Store();
+    await store.save(estadoV2("usr_ana", 1));
+    await forgetDevice("usr_ana");
+    assert.equal(await store.load("usr_ana"), null);
+    assert.equal(db.stores.get("device-meta-v2")!.entries.has("usr_ana"), false);
+  });
 });
 
 test("el estado se guarda cifrado y vuelve igual", async () => {

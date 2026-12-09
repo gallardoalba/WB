@@ -38,6 +38,11 @@ type AccountEmail = {
  * diálogo: son formularios largos, con contraseñas y verificación en dos
  * pasos, y así se pueden enlazar, recargar y leer con calma.
  */
+type MigrationNoticeView = {
+  kind: "receive-only" | "sessions-unverified" | "otk-pending" | "recovery-needed";
+  message: string;
+};
+
 type OwnDevice = {
   deviceId: string;
   identityKey?: string;
@@ -129,6 +134,7 @@ export function AccountSettings({
   const [v2Msg, setV2Msg] = useState("");
   const [v2Error, setV2Error] = useState("");
   const [v2Devices, setV2Devices] = useState<OwnDevice[] | null>(null);
+  const [migrationNotices, setMigrationNotices] = useState<MigrationNoticeView[]>([]);
   const [myDeviceId, setMyDeviceId] = useState<string | null>(null);
   const [v2Revoking, setV2Revoking] = useState<string | null>(null);
   const [keyMsg, setKeyMsg] = useState("");
@@ -153,9 +159,13 @@ export function AccountSettings({
       const active = bridge ? await bridge.hasV2Device(user.id).catch(() => false) : false;
       const mine = bridge ? await bridge.deviceIdFor(user.id).catch(() => null) : null;
       const localKeys = bridge ? await bridge.deviceKeysFor(user.id).catch(() => null) : null;
+      const pendingNotices = bridge
+        ? await bridge.migrationNotices(user.id).catch(() => [])
+        : [];
       if (!cancelled) {
         setV2Active(active);
         setMyDeviceId(mine);
+        setMigrationNotices(pendingNotices);
       }
       // La lista se pide dentro del efecto: así no depende de una función que
       // cambia en cada render.
@@ -420,6 +430,12 @@ export function AccountSettings({
   }
 
   /** Con más de un dispositivo activo, retirar exige reautenticación. */
+  async function dismissMigrationNotice() {
+    const bridge = await import("@/lib/e2e-v2-chat").catch(() => null);
+    await bridge?.dismissMigrationNotices(user.id).catch(() => undefined);
+    setMigrationNotices([]);
+  }
+
   function requestRevoke(deviceId: string) {
     if ((v2Devices?.length ?? 0) > 1) {
       setRevokeTarget(deviceId);
@@ -1221,6 +1237,22 @@ export function AccountSettings({
               <p className="action-feedback" role="status">
                 {v2Msg}
               </p>
+            )}
+            {migrationNotices.length > 0 && (
+              <div className="form-note" role="status">
+                <ul>
+                  {migrationNotices.map((notice) => (
+                    <li key={`${notice.kind}:${notice.message}`}>{t(notice.message)}</li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="secondary-button small"
+                  onClick={() => void dismissMigrationNotice()}
+                >
+                  {t("Entendido")}
+                </button>
+              </div>
             )}
             {v2Devices && v2Devices.length > 0 && (
               <div className="v2-devices">

@@ -2,8 +2,17 @@
 
 - **Status:** draft for review; C1 is closed with the report in
   [`vodozemac-c1-report.md`](./vodozemac-c1-report.md). C2.1 backend adapter and
-  runtime are implemented; see
-  [`vodozemac-c2.1-report.md`](./vodozemac-c2.1-report.md). C2.2 has not started.
+  runtime, C2.2 account/session migration/trust and C2.3 persistence/recovery
+  are implemented. See [`vodozemac-c2.1-report.md`](./vodozemac-c2.1-report.md),
+  [`vodozemac-c2.2-report.md`](./vodozemac-c2.2-report.md),
+  [`vodozemac-c2.3-report.md`](./vodozemac-c2.3-report.md),
+  [`vodozemac-c2.4-report.md`](./vodozemac-c2.4-report.md) and
+  [`vodozemac-c2.5-report.md`](./vodozemac-c2.5-report.md). C2.4 deja la
+  integración y el camino de mensajes v2; C2.5 está cerrado con flags, runbook,
+  cohortes y drill de rollback. C2.6 está en revisión y **no aprobado**; ver
+  [`vodozemac-c2.6-report.md`](./vodozemac-c2.6-report.md),
+  [`vodozemac-c2.6-audit-package.md`](./vodozemac-c2.6-audit-package.md) y
+  [`vodozemac-closure-matrix.md`](./vodozemac-closure-matrix.md).
 - **Document order:** 1 of 2 — this migration starts the update; the federation
   plan is the second document.
 - **Date:** 2026-12-08

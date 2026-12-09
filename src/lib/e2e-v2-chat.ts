@@ -11,7 +11,6 @@
  * actualizar tarde, y el día que no queden ranuras v1 se quita la mitad vieja
  * sin tocar la interfaz.
  */
-import { api } from "./client-api";
 import * as v2 from "./e2e-v2";
 import {
   decryptThread,
@@ -22,75 +21,33 @@ import {
   rememberPlaintext,
   replenishIfLow,
   VerificationError,
-  type DeviceApi,
   type OutgoingEnvelope,
   type Session,
   type ThreadMessage,
 } from "./e2e-v2-device";
-import { forgetDevice, indexedDbStore, isSupported } from "./e2e-v2-idb";
+import { forgetDevice, indexedDbStore, indexedDbV2Store, isSupported } from "./e2e-v2-idb";
+import { withLock } from "./e2e-locks";
+import { deviceApi as httpApi } from "./e2e-v2-server";
+import { libolmBackend } from "./e2e-libolm";
+import { importLibolmAccount, importLibolmSession, vodozemacBackend } from "./e2e-vodozemac";
+import {
+  migrateClientDevice,
+  recoverClientDevice,
+  type ClientMigrationResult,
+} from "./e2e-v2-migrate";
+import { canMigrateToVodozemac, VODOZEMAC_MESSAGE_PATH_READY } from "./e2e-rollout";
+import type { MigrationNotice } from "./e2e-migration";
+import {
+  decryptThreadV2,
+  encryptForDevicesV2,
+  type SessionV2,
+} from "./e2e-v2-device-v2";
 import { formatSafetyNumber, v2SafetyNumber } from "./e2e-v2-safety";
 
-/** La API real, tal y como la ven las rutas. */
-const httpApi: DeviceApi = {
-  async publish(input) {
-    const response = await api<{ device: { oneTimeKeys: number } }>(
-      `/api/account/devices/${encodeURIComponent(input.deviceId)}`,
-      { method: "PUT", body: input },
-    );
-    return { oneTimeKeys: response.device.oneTimeKeys };
-  },
-  async listDevices(userId) {
-    const response = await api<{
-      devices: {
-        deviceId: string;
-        identityKey: string;
-        signingKey: string;
-        bundleSignature: string;
-      }[];
-    }>(`/api/users/${encodeURIComponent(userId)}/devices`);
-    return response.devices;
-  },
-  async deviceProof(userId, deviceId) {
-    return api<{
-      proof: import("./e2e-v2-directory").DeviceProof;
-      snapshot: import("./e2e-v2-directory").KeySnapshotHeader;
-    }>(
-      `/api/users/${encodeURIComponent(userId)}/devices/${encodeURIComponent(deviceId)}/proof`,
-    );
-  },
-  async ownDevices() {
-    const response = await api<{
-      devices: {
-        deviceId: string;
-        identityKey: string;
-        signingKey: string;
-        bundleSignature: string;
-        oneTimeKeys: number;
-      }[];
-    }>("/api/account/devices");
-    return response.devices.map((device) => ({
-      deviceId: device.deviceId,
-      identityKey: device.identityKey,
-      signingKey: device.signingKey,
-      bundleSignature: device.bundleSignature,
-      oneTimeKeys: device.oneTimeKeys,
-    }));
-  },
-  async consistencyProof(fromId, toId) {
-    return api(
-      `/api/transparency/keys/consistency?from=${encodeURIComponent(fromId)}&to=${encodeURIComponent(toId)}`,
-    );
-  },
-  async claim(userId, deviceId) {
-    const response = await api<{ bundle: Awaited<ReturnType<DeviceApi["claim"]>> }>(
-      `/api/users/${encodeURIComponent(userId)}/devices/${encodeURIComponent(deviceId)}/claim`,
-      { method: "POST" },
-    );
-    return response.bundle;
-  },
-};
+
 
 const store = typeof window === "undefined" ? null : indexedDbStore();
+const v2Store = typeof window === "undefined" ? null : indexedDbV2Store();
 
 /** Sesión abierta en esta pestaña. Se intenta una vez por carga. */
 let session: Session | null = null;
@@ -115,15 +72,7 @@ export function v2Supported(): boolean {
  * muda, y eso es peor que decir que este navegador no puede. La interfaz lo
  * consulta antes con `v2Supported()`.
  */
-export async function withLock<T>(userId: string, run: () => Promise<T>): Promise<T> {
-  const locks = (navigator as Navigator & { locks?: LockManager }).locks;
-  if (!locks?.request) {
-    throw new Error(
-      "Este navegador no puede bloquear el estado del cifrado entre pestañas; actualízalo para usar el cifrado v2.",
-    );
-  }
-  return locks.request(`wanderbibliothek:e2e-v2:${userId}`, run);
-}
+export { withLock };
 
 /**
  * Ejecuta una operación con el estado **más reciente** del almacén y lo guarda
@@ -154,6 +103,39 @@ async function withSession<T>(userId: string, run: (session: Session) => Promise
       // aquí para que la próxima lectura la recargue.
       v2.freeAccount(account);
       freeCachedSession();
+    }
+  });
+}
+
+async function hasV2State(userId: string): Promise<boolean> {
+  if (!v2Store) return false;
+  return (await v2Store.load(userId).catch(() => null)) !== null;
+}
+
+/**
+ * Estado v2 + vodozemac bajo el mismo lock. Si la operación falla no se guarda
+ * el ratchet mutado (A03).
+ */
+async function withV2Session<T>(
+  userId: string,
+  run: (session: SessionV2) => Promise<T>,
+): Promise<T> {
+  if (!v2Store) throw new Error("Sin almacén de dispositivo v2.");
+  return withLock(userId, async () => {
+    const state = await v2Store.load(userId);
+    if (!state) throw new NoDeviceError("No hay dispositivo v2 en este navegador.");
+    const pickle = state.accounts.vodozemac;
+    if (!pickle) throw new Error("El estado v2 no tiene cuenta vodozemac.");
+    const account = await vodozemacBackend.unpickleAccount(pickle, state.pickleKey);
+    try {
+      const current: SessionV2 = { state, account, backend: vodozemacBackend };
+      const result = await run(current);
+      state.stateGeneration += 1;
+      state.accounts.vodozemac = account.pickle(state.pickleKey);
+      await v2Store.save(state);
+      return result;
+    } finally {
+      account.free();
     }
   });
 }
@@ -198,7 +180,8 @@ export async function loadV2Session(userId: string): Promise<Session | null> {
 /** ¿Hay dispositivo v2 en este navegador? Sin abrirlo ni publicar nada. */
 export async function hasV2Device(userId: string): Promise<boolean> {
   if (!v2Supported() || !store) return false;
-  return (await store.load(userId)) !== null;
+  if (await hasV2State(userId)) return true;
+  return (await store.load(userId).catch(() => null)) !== null;
 }
 
 /**
@@ -219,6 +202,113 @@ export async function activateV2(userId: string, password?: string, code?: strin
   if (session && session !== created) v2.freeAccount(session.account);
   session = created;
   return created;
+}
+
+/**
+ * Migra este dispositivo de libolm a vodozemac y reconcilia las OTK.
+ *
+ * La activación en la interfaz sigue siendo una decisión explícita; C2.5
+ * decidirá cuándo llamar a esta función desde «Mi cuenta».
+ */
+export async function migrateV2Device(
+  userId: string,
+  password?: string,
+  code?: string,
+): Promise<ClientMigrationResult> {
+  if (!v2Supported() || !v2Store) {
+    return {
+      ok: false,
+      reason: "storage",
+      error: "Este navegador no puede guardar el estado de cifrado.",
+    };
+  }
+  if (!VODOZEMAC_MESSAGE_PATH_READY) {
+    return {
+      ok: false,
+      reason: "message-path-unavailable",
+      error:
+        "La migración a vodozemac aún no puede activarse: falta el camino de envío/recepción para el estado v2.",
+    };
+  }
+  if (!canMigrateToVodozemac(userId)) {
+    return {
+      ok: false,
+      reason: "rollout-disabled",
+      error: "La migración a vodozemac todavía no está habilitada para esta cuenta.",
+    };
+  }
+  return migrateClientDevice({
+    userId,
+    store: v2Store,
+    api: httpApi,
+    backends: {
+      libolm: libolmBackend,
+      vodozemac: {
+        importAccount: importLibolmAccount,
+        importSession: importLibolmSession,
+        unpickleAccount: vodozemacBackend.unpickleAccount.bind(vodozemacBackend),
+        unpickleSession: vodozemacBackend.unpickleSession.bind(vodozemacBackend),
+      },
+    },
+    password,
+    code,
+  });
+}
+
+/**
+ * Recupera el dispositivo si la migración no pudo conservar la identidad.
+ * Publica la identidad nueva antes de revocar la anterior.
+ */
+export async function recoverV2Device(
+  userId: string,
+  password?: string,
+  code?: string,
+): Promise<ClientMigrationResult> {
+  if (!v2Supported() || !v2Store) {
+    return {
+      ok: false,
+      reason: "storage",
+      error: "Este navegador no puede guardar el estado de cifrado.",
+    };
+  }
+  return recoverClientDevice({
+    userId,
+    store: v2Store,
+    api: httpApi,
+    backends: {
+      libolm: libolmBackend,
+      vodozemac: {
+        importAccount: importLibolmAccount,
+        importSession: importLibolmSession,
+        unpickleAccount: vodozemacBackend.unpickleAccount.bind(vodozemacBackend),
+        unpickleSession: vodozemacBackend.unpickleSession.bind(vodozemacBackend),
+      },
+    },
+    createAccount: () => vodozemacBackend.createAccount(20),
+    password,
+    code,
+  });
+}
+
+/** Avisos de migración pendientes de mostrar en la interfaz. */
+export async function migrationNotices(userId: string): Promise<MigrationNotice[]> {
+  if (!v2Supported() || !v2Store) return [];
+  const state = await v2Store.load(userId).catch(() => null);
+  return state?.notices ?? [];
+}
+
+/** Marca los avisos como vistos y persiste la nueva generación. */
+export async function dismissMigrationNotices(userId: string): Promise<void> {
+  if (!v2Supported() || !v2Store) return;
+  await withLock(userId, async () => {
+    const state = await v2Store.load(userId).catch(() => null);
+    if (!state?.notices?.length) return;
+    await v2Store.save({
+      ...state,
+      notices: undefined,
+      stateGeneration: state.stateGeneration + 1,
+    });
+  });
 }
 
 export type V2SendPayload = { senderDeviceId: string; envelopes: OutgoingEnvelope[] };
@@ -243,6 +333,32 @@ export async function encryptV2(input: {
   conversation: string;
   text: string;
 }): Promise<V2EncryptResult> {
+  if (!v2.fitsInEnvelope(input.conversation, input.text)) {
+    return {
+      status: "error",
+      message: "El mensaje es demasiado largo para el cifrado v2: acórtalo.",
+    };
+  }
+  if (await hasV2State(input.userId)) {
+    try {
+      const payload = await withV2Session(input.userId, (fresh) =>
+        encryptForDevicesV2({
+          session: fresh,
+          api: httpApi,
+          conversation: input.conversation,
+          text: input.text,
+          peerUserId: input.peerUserId,
+        }),
+      );
+      return { status: "ok", payload };
+    } catch (error) {
+      if (error instanceof NoDeviceError) return { status: "no-device" };
+      return {
+        status: "error",
+        message: error instanceof Error ? error.message : "No se pudo cifrar el mensaje.",
+      };
+    }
+  }
   let current: Session | null;
   try {
     current = await loadV2Session(input.userId);
@@ -259,15 +375,6 @@ export async function encryptV2(input: {
     };
   }
   if (!current) return { status: "no-device" };
-  // Antes de tocar el ratchet: un mensaje que no cabe en un sobre se rechaza
-  // ahora, con un motivo, en vez de después de cifrar para cada aparato y
-  // comerse un 422 del servidor.
-  if (!v2.fitsInEnvelope(input.conversation, input.text)) {
-    return {
-      status: "error",
-      message: "El mensaje es demasiado largo para el cifrado v2: acórtalo.",
-    };
-  }
   try {
     // El cerrojo relee y guarda: las sesiones y las claves fijadas sobreviven a
     // la recarga y a la otra pestaña.
@@ -304,6 +411,12 @@ export async function rememberSentV2(
   text: string,
 ): Promise<void> {
   try {
+    if (await hasV2State(userId)) {
+      await withV2Session(userId, async (fresh) => {
+        rememberPlaintext(fresh.state as unknown as import("./e2e-v2-device").DeviceState, conversation, messageId, text);
+      });
+      return;
+    }
     await withSession(userId, async (fresh) => {
       rememberPlaintext(fresh.state, conversation, messageId, text);
     });
@@ -344,6 +457,29 @@ export async function decryptV2(input: {
   conversation: string;
   messages: ThreadMessage[];
 }): Promise<V2DecodeResult> {
+  if (await hasV2State(input.userId)) {
+    if (input.messages.length === 0) return { texts: {}, failed: 0 };
+    try {
+      const decoded = await withV2Session(input.userId, (fresh) =>
+        decryptThreadV2({
+          session: fresh,
+          api: httpApi,
+          conversation: input.conversation,
+          peerUserId: input.peerUserId,
+          messages: input.messages,
+        }),
+      );
+      return {
+        texts: Object.fromEntries(decoded.messages.map((item) => [item.messageId, item.text])),
+        failed: decoded.failures.length,
+      };
+    } catch (error) {
+      if (error instanceof VerificationError) {
+        return { texts: {}, failed: 0, blocked: error.message };
+      }
+      return { texts: {}, failed: 1 };
+    }
+  }
   let current: Session | null;
   try {
     current = await loadV2Session(input.userId);
@@ -461,6 +597,12 @@ export async function forgetV2Device(userId: string): Promise<void> {
  * dispositivo con la huella que se haya comprobado.
  */
 export async function forgetPeerV2(userId: string, peerUserId: string): Promise<void> {
+  if (await hasV2State(userId)) {
+    await withV2Session(userId, async (fresh) => {
+      forgetPeerState(fresh.state as unknown as import("./e2e-v2-device").DeviceState, peerUserId);
+    });
+    return;
+  }
   await withSession(userId, async (fresh) => {
     forgetPeerState(fresh.state, peerUserId);
   });
@@ -469,6 +611,8 @@ export async function forgetPeerV2(userId: string, peerUserId: string): Promise<
 /** Identificador del dispositivo de esta cuenta en este navegador, si existe. */
 export async function deviceIdFor(userId: string): Promise<string | null> {
   if (!v2Supported() || !store) return null;
+  const migrated = await v2Store?.load(userId).catch(() => null);
+  if (migrated) return migrated.deviceId;
   const state = await store.load(userId).catch(() => null);
   return state?.deviceId ?? null;
 }
@@ -478,6 +622,17 @@ export async function deviceKeysFor(
   userId: string,
 ): Promise<{ identityKey: string; signingKey: string } | null> {
   if (!store) return null;
+  const migrated = await v2Store?.load(userId).catch(() => null);
+  if (migrated) {
+    const pickle = migrated.accounts.vodozemac;
+    if (!pickle) return null;
+    const account = await vodozemacBackend.unpickleAccount(pickle, migrated.pickleKey);
+    try {
+      return account.identityKeys();
+    } finally {
+      account.free();
+    }
+  }
   const state = await store.load(userId).catch(() => null);
   if (!state) return null;
   const account = await v2.unpickleAccount(state.account, state.pickleKey);

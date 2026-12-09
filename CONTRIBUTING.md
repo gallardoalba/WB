@@ -18,7 +18,7 @@ CI runs lint, typecheck, tests, coverage, build, dependency audit and the browse
 ```bash
 npm run typecheck   # next typegen + tsc
 npm run lint
-npm test            # 1194 unit and integration tests (162 files)
+npm test            # 1212 unit and integration tests (165 files)
 npm run build
 npm run test:e2e    # Playwright: 94 cases in 14 files (Chromium); first time:
                     # npx playwright install chromium
@@ -47,7 +47,7 @@ directory).
   El servidor lo comprobaba, pero la interfaz seguía mostrando «Aceptar»
   hasta que llegaba el 409.
 
-  Validado: tsc, eslint, 1194 pruebas unitarias y de integración (162 ficheros),
+  Validado: tsc, eslint, 1212 pruebas unitarias y de integración (165 ficheros),
   build y 94 casos E2E en Chromium, con los omitidos que correspondan, y el humo en Firefox/WebKit.
   ```
 

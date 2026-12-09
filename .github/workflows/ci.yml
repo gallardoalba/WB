@@ -132,6 +132,15 @@ jobs:
       - name: Contrato del backend vodozemac
         run: npm run vodozemac:contract
 
+      - name: Migración C2.2 y clasificación de sesiones
+        run: npm run vodozemac:migration
+
+      - name: Integración cliente/servidor C2.4
+        run: npm run vodozemac:client-migration
+
+      - name: Mensajes v2 con vodozemac
+        run: npm run vodozemac:v2-message
+
       - name: Preparar assets del runtime
         run: npm run vodozemac:assets
 
@@ -146,6 +155,11 @@ jobs:
 
       - name: Humo del artefacto web en los tres motores
         run: npm run vodozemac:smoke
+
+      - name: Simulacro de cohortes y rollback
+        run: |
+          npm run vodozemac:rollout-check
+          npm run vodozemac:rollback-drill
 
       - name: Verificar el hash de referencia
         run: npm run vodozemac:verify

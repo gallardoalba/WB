@@ -66,7 +66,12 @@ export function hasSeenPeer(state: DeviceState, peerUserId: string): boolean {
 }
 
 /** Marca un dispositivo como visto, para el bloqueo anti-degradación. */
-function rememberDevice(state: DeviceState, key: string): void {
+type TrustState = Pick<
+  DeviceState,
+  "directoryKey" | "lastSnapshot" | "pins" | "knownDevices" | "verified"
+>;
+
+function rememberDevice(state: Pick<DeviceState, "knownDevices">, key: string): void {
   (state.knownDevices ??= {})[key] = true;
 }
 
@@ -459,8 +464,8 @@ async function readDeviceProof(
  * dice que el dispositivo está retirado; en ese caso el llamador decide si lo
  * poda (envío) o lo rechaza (recepción).
  */
-async function verifyDirectoryAnswer(
-  session: Session,
+export async function verifyDirectoryAnswer(
+  session: { state: TrustState },
   api: DeviceApi,
   peerUserId: string,
   device: { deviceId: string; identityKey: string; signingKey: string },
@@ -544,8 +549,8 @@ async function verifyDirectoryAnswer(
  * cambia de clave, la comprobación se repite: darla por buena para siempre
  * dejaba pasar un paquete nuevo sin volver a mirar el directorio.
  */
-async function assertInDirectory(
-  session: Session,
+export async function assertInDirectory(
+  session: { state: TrustState },
   api: DeviceApi,
   peerUserId: string,
   device: { deviceId: string; identityKey: string; signingKey: string },

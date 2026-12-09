@@ -324,6 +324,10 @@ function seal(content: MessageContent): string {
   return json + " ".repeat(size - bytes);
 }
 
+export function openSealedRecord(plaintext: string, conversation: string): string {
+  return unseal(plaintext, conversation);
+}
+
 function unseal(plaintext: string, conversation: string): string {
   let parsed: unknown;
   try {
