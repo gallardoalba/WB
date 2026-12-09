@@ -116,14 +116,14 @@ async function loadBrowser(): Promise<VodozemacModule> {
     throw new RatchetError("El artefacto de vodozemac no coincide con integrity.json.", "integrity");
   }
   let loadedModule: VodozemacModule;
-  let moduleUrl: string | null = null;
   try {
-    moduleUrl = URL.createObjectURL(new Blob([script], { type: "text/javascript" }));
-    loadedModule = (await import(/* webpackIgnore: true */ moduleUrl)) as VodozemacModule;
+    // La CSP de producción no permite `blob:` en script-src. Se verifica el
+    // contenido y se importa la URL del mismo origen con cache-buster.
+    loadedModule = (await import(
+      /* webpackIgnore: true */ `${ASSET_BASE}/${JS_FILE}?sha256=${scriptHash}`
+    )) as VodozemacModule;
   } catch (error) {
     throw ratchetError(error, "wasm");
-  } finally {
-    if (moduleUrl) URL.revokeObjectURL(moduleUrl);
   }
   if (typeof loadedModule.default !== "function") {
     throw new RatchetError("El módulo vodozemac no expone init().", "wasm");

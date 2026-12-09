@@ -35,26 +35,40 @@ import {
 } from "./e2e-v2-idb";
 import { withLock } from "./e2e-locks";
 import { deviceApi as httpApi } from "./e2e-v2-server";
-import { libolmBackend } from "./e2e-libolm";
-import { importLibolmAccount, importLibolmSession, vodozemacBackend } from "./e2e-vodozemac";
-import {
-  migrateClientDevice,
-  recoverClientDevice,
-  type ClientMigrationResult,
-} from "./e2e-v2-migrate";
 import { canMigrateToVodozemac, VODOZEMAC_MESSAGE_PATH_READY } from "./e2e-rollout";
 import type { MigrationNotice } from "./e2e-migration";
-import {
-  decryptThreadV2,
-  encryptForDevicesV2,
-  type SessionV2,
-} from "./e2e-v2-device-v2";
+import type { ClientMigrationResult } from "./e2e-v2-migrate";
+import type { SessionV2 } from "./e2e-v2-device-v2";
 import { formatSafetyNumber, v2SafetyNumber } from "./e2e-v2-safety";
 
 
 
 const store = typeof window === "undefined" ? null : indexedDbStore();
 const v2Store = typeof window === "undefined" ? null : indexedDbV2Store();
+
+async function loadVodozemac() {
+  return (await import("./e2e-vodozemac")).vodozemacBackend;
+}
+
+async function loadMigrationBackends() {
+  const [libolm, vodozemac] = await Promise.all([
+    import("./e2e-libolm"),
+    import("./e2e-vodozemac"),
+  ]);
+  return {
+    libolm: libolm.libolmBackend,
+    vodozemac: {
+      importAccount: vodozemac.importLibolmAccount,
+      importSession: vodozemac.importLibolmSession,
+      unpickleAccount: vodozemac.vodozemacBackend.unpickleAccount.bind(
+        vodozemac.vodozemacBackend,
+      ),
+      unpickleSession: vodozemac.vodozemacBackend.unpickleSession.bind(
+        vodozemac.vodozemacBackend,
+      ),
+    },
+  };
+}
 
 /** Sesión abierta en esta pestaña. Se intenta una vez por carga. */
 let session: Session | null = null;
@@ -148,9 +162,10 @@ async function withV2Session<T>(
     if (!state) throw new NoDeviceError("No hay dispositivo v2 en este navegador.");
     const pickle = state.accounts.vodozemac;
     if (!pickle) throw new Error("El estado v2 no tiene cuenta vodozemac.");
-    const account = await vodozemacBackend.unpickleAccount(pickle, state.pickleKey);
+    const vodozemac = await loadVodozemac();
+    const account = await vodozemac.unpickleAccount(pickle, state.pickleKey);
     try {
-      const current: SessionV2 = { state, account, backend: vodozemacBackend };
+      const current: SessionV2 = { state, account, backend: vodozemac };
       const result = await run(current);
       state.stateGeneration += 1;
       state.accounts.vodozemac = account.pickle(state.pickleKey);
@@ -259,19 +274,15 @@ export async function migrateV2Device(
       error: "La migración a vodozemac todavía no está habilitada para esta cuenta.",
     };
   }
+  const [{ migrateClientDevice }, backends] = await Promise.all([
+    import("./e2e-v2-migrate"),
+    loadMigrationBackends(),
+  ]);
   return migrateClientDevice({
     userId,
     store: v2Store,
     api: httpApi,
-    backends: {
-      libolm: libolmBackend,
-      vodozemac: {
-        importAccount: importLibolmAccount,
-        importSession: importLibolmSession,
-        unpickleAccount: vodozemacBackend.unpickleAccount.bind(vodozemacBackend),
-        unpickleSession: vodozemacBackend.unpickleSession.bind(vodozemacBackend),
-      },
-    },
+    backends,
     password,
     code,
   });
@@ -293,20 +304,17 @@ export async function recoverV2Device(
       error: "Este navegador no puede guardar el estado de cifrado.",
     };
   }
+  const [{ recoverClientDevice }, backends, vodozemac] = await Promise.all([
+    import("./e2e-v2-migrate"),
+    loadMigrationBackends(),
+    loadVodozemac(),
+  ]);
   return recoverClientDevice({
     userId,
     store: v2Store,
     api: httpApi,
-    backends: {
-      libolm: libolmBackend,
-      vodozemac: {
-        importAccount: importLibolmAccount,
-        importSession: importLibolmSession,
-        unpickleAccount: vodozemacBackend.unpickleAccount.bind(vodozemacBackend),
-        unpickleSession: vodozemacBackend.unpickleSession.bind(vodozemacBackend),
-      },
-    },
-    createAccount: () => vodozemacBackend.createAccount(20),
+    backends,
+    createAccount: () => vodozemac.createAccount(20),
     password,
     code,
   });
@@ -375,6 +383,7 @@ export async function encryptV2(input: {
   }
   if (usesV2) {
     try {
+      const { encryptForDevicesV2 } = await import("./e2e-v2-device-v2");
       const payload = await withV2Session(input.userId, (fresh) =>
         encryptForDevicesV2({
           session: fresh,
@@ -503,6 +512,7 @@ export async function decryptV2(input: {
   if (usesV2) {
     if (input.messages.length === 0) return { texts: {}, failed: 0 };
     try {
+      const { decryptThreadV2 } = await import("./e2e-v2-device-v2");
       const decoded = await withV2Session(input.userId, (fresh) =>
         decryptThreadV2({
           session: fresh,
@@ -672,7 +682,8 @@ export async function deviceKeysFor(
     if (!migrated) return null;
     const pickle = migrated.accounts.vodozemac;
     if (!pickle) return null;
-    const account = await vodozemacBackend.unpickleAccount(pickle, migrated.pickleKey);
+    const vodozemac = await loadVodozemac();
+    const account = await vodozemac.unpickleAccount(pickle, migrated.pickleKey);
     try {
       return account.identityKeys();
     } finally {

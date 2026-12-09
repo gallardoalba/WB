@@ -27,7 +27,7 @@ import {
   type RecoveryState,
 } from "./e2e-migration";
 import type { DeviceApi } from "./e2e-v2-device";
-import type { DeviceStoreV2 } from "./e2e-v2-idb";
+import { StateRestoreError, type DeviceStoreV2 } from "./e2e-v2-idb";
 import { bundleMessage, oneTimeKeyMessage } from "./e2e-v2-format";
 import type { RatchetAccount, SignedOneTimeKey } from "./e2e-ratchet";
 
@@ -230,6 +230,9 @@ async function reconcileOneTimeKeys(input: {
 }): Promise<DeviceStateV2> {
   const devices = await input.api.ownDevices(input.state.userId);
   const mine = devices.find((device) => device.deviceId === input.state.deviceId);
+  if (mine?.stateGeneration !== undefined && mine.stateGeneration > input.state.stateGeneration) {
+    throw new StateRestoreError("El servidor tiene una generación más nueva que la local.");
+  }
   const pickle = input.state.accounts.vodozemac;
   if (!pickle) return input.state;
   const account = await input.backends.vodozemac.unpickleAccount(pickle, input.state.pickleKey);
@@ -240,7 +243,16 @@ async function reconcileOneTimeKeys(input: {
       // Si el servidor ya tiene claves, la publicación anterior llegó: se
       // descartan las locales sin republicarlas y se confirma la operación.
       account.markKeysAsPublished();
-      if (mine && mine.oneTimeKeys > 0) {
+      let pendingIds: string[] = [];
+      try {
+        pendingIds = JSON.parse(previous.payload) as string[];
+      } catch {
+        pendingIds = [];
+      }
+      const available = new Set(mine?.oneTimeKeyIds ?? []);
+      const used = new Set(mine?.usedOneTimeKeyIds ?? []);
+      const applied = pendingIds.some((keyId) => available.has(keyId) || used.has(keyId));
+      if (applied) {
         state = {
           ...state,
           pendingOps: state.pendingOps?.filter((operation) => operation !== previous),
@@ -292,6 +304,7 @@ async function reconcileOneTimeKeys(input: {
         signingKey: identity.signingKey,
         signature,
         oneTimeKeys,
+        stateGeneration: state.stateGeneration,
         password: input.password,
         code: input.code,
       });
@@ -351,7 +364,12 @@ export async function recoverClientDevice(input: {
   const lock = input.lock ?? withLock;
   try {
     return await lock(input.userId, async () => {
-      const v1 = await input.store.loadV1(input.userId).catch(() => null);
+      let v1: DeviceStateV1 | null;
+      try {
+        v1 = await input.store.loadV1(input.userId);
+      } catch (error) {
+        return failure(error, "storage");
+      }
       if (!v1) return { ok: false as const, reason: "no-device" as const };
       let account: RatchetAccount | null = null;
       const { account: legacyAccount, sessions: legacySessions, ...rest } = v1;
@@ -405,6 +423,7 @@ export async function recoverClientDevice(input: {
             signingKey: identity.signingKey,
             signature,
             oneTimeKeys,
+            stateGeneration: state.stateGeneration,
             password: input.password,
             code: input.code,
           });

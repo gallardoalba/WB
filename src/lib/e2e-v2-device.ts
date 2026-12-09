@@ -205,6 +205,7 @@ export type DeviceApi = {
     signingKey: string;
     signature: string;
     oneTimeKeys: v2.SignedOneTimeKey[];
+    stateGeneration?: number;
     password?: string;
     code?: string;
   }): Promise<{ oneTimeKeys: number }>;
@@ -223,6 +224,9 @@ export type DeviceApi = {
       signingKey: string;
       bundleSignature: string;
       oneTimeKeys: number;
+      stateGeneration?: number;
+      oneTimeKeyIds?: string[];
+      usedOneTimeKeyIds?: string[];
     }[]
   >;
   /**

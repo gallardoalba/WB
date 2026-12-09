@@ -256,6 +256,21 @@ test("el estado se guarda cifrado y vuelve igual", async () => {
   });
 });
 
+test("una versión de registro desconocida no entra por la ruta legacy", async () => {
+  await withFakeIndexedDb(async (db) => {
+    const store = indexedDbStore();
+    await store.save(estado("usr_ana"));
+    const registro = db.stores.get("device-v2")!.entries.get("usr_ana") as {
+      v?: number;
+    };
+    db.stores.get("device-v2")!.entries.set("usr_ana", { ...registro, v: 3 });
+    await assert.rejects(
+      () => store.load("usr_ana"),
+      (error: unknown) => error instanceof StateVersionError,
+    );
+  });
+});
+
 test("el ciphertext está atado al userId aunque se copie el registro", async () => {
   await withFakeIndexedDb(async (db) => {
     const store = indexedDbStore();

@@ -55,6 +55,7 @@ export type DeviceKey = {
   updatedAt: string;
   revokedAt: string | null;
   oneTimeKeys: number;
+  stateGeneration: number;
 };
 
 export type OneTimeKey = { keyId: string; key: string; signature: string };
@@ -83,7 +84,7 @@ export type PublishChange = "keys" | "initial" | "another" | "identity" | "react
 export type PublishDeviceResult = { device: DeviceKey; change: PublishChange };
 
 const SELECT_DEVICE = `SELECT d.user_id, d.device_id, d.identity_key, d.signing_key,
-  d.bundle_signature, d.created_at, d.updated_at, d.revoked_at,
+  d.bundle_signature, d.created_at, d.updated_at, d.revoked_at, d.state_generation,
   (SELECT COUNT(*) FROM device_one_time_keys k
     WHERE k.user_id = d.user_id AND k.device_id = d.device_id) AS one_time_keys
   FROM device_keys d`;
@@ -98,6 +99,7 @@ type DeviceRow = {
   updated_at: string;
   revoked_at: string | null;
   one_time_keys: number;
+  state_generation: number;
 };
 
 function toDevice(row: DeviceRow): DeviceKey {
@@ -110,7 +112,40 @@ function toDevice(row: DeviceRow): DeviceKey {
     updatedAt: row.updated_at,
     revokedAt: row.revoked_at,
     oneTimeKeys: row.one_time_keys,
+    stateGeneration: row.state_generation,
   };
+}
+
+/** IDs de claves de un solo uso publicadas y aún no reclamadas. */
+export function listOneTimeKeyIds(
+  userId: string,
+  deviceId: string,
+  db: Db = getDb(),
+): string[] {
+  return (
+    db
+      .prepare(
+        `SELECT key_id FROM device_one_time_keys
+          WHERE user_id = ? AND device_id = ? ORDER BY key_id`,
+      )
+      .all(userId, deviceId) as { key_id: string }[]
+  ).map((row) => row.key_id);
+}
+
+/** IDs ya reclamados; sirven de tombstone para no revivir una clave. */
+export function listUsedOneTimeKeyIds(
+  userId: string,
+  deviceId: string,
+  db: Db = getDb(),
+): string[] {
+  return (
+    db
+      .prepare(
+        `SELECT key_id FROM device_one_time_keys_used
+          WHERE user_id = ? AND device_id = ? ORDER BY key_id`,
+      )
+      .all(userId, deviceId) as { key_id: string }[]
+  ).map((row) => row.key_id);
 }
 
 export type PublishDeviceInput = {
@@ -119,6 +154,8 @@ export type PublishDeviceInput = {
   signingKey: string;
   signature: string;
   oneTimeKeys: OneTimeKey[];
+  /** Checkpoint monotónico del estado local; nunca puede retroceder. */
+  stateGeneration?: number;
 };
 
 /**
@@ -277,13 +314,14 @@ export async function publishDevice(
     db.prepare(
       `INSERT INTO device_keys
          (user_id, device_id, identity_key, signing_key, bundle_signature,
-          created_at, updated_at, revoked_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+          created_at, updated_at, revoked_at, state_generation)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)
        ON CONFLICT(user_id, device_id) DO UPDATE SET
          identity_key = excluded.identity_key,
          signing_key = excluded.signing_key,
          bundle_signature = excluded.bundle_signature,
          updated_at = excluded.updated_at,
+         state_generation = MAX(device_keys.state_generation, excluded.state_generation),
          -- Solo una reactivación (con contraseña) devuelve el dispositivo a la
          -- vida. Si la retirada se confirma entre la lectura y la escritura,
          -- este CASE impide que una reposición la deshaga sin contraseña.
@@ -296,6 +334,7 @@ export async function publishDevice(
       input.signature,
       now,
       now,
+      input.stateGeneration ?? 0,
       currentChange === "reactivation" ? 1 : 0,
     );
     // El directorio es un registro: cada cambio que importa deja su línea. El

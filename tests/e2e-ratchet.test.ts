@@ -9,7 +9,7 @@ import "./olm-setup.ts";
 import { test } from "node:test";
 
 import { libolmBackend } from "../src/lib/e2e-libolm.ts";
-import { runRatchetContract } from "./ratchet-contract.ts";
+import { runRatchetContract } from "../scripts/ratchet-contract.ts";
 
 test("el backend libolm cumple el contrato del ratchet", async () => {
   const checks = await runRatchetContract(libolmBackend);

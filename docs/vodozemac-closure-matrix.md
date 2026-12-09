@@ -12,7 +12,7 @@
 | A01 | Parcial | Continuidad en `vodozemac:migration`; camino de mensajes v2 probado en `vodozemac:v2-message`. |
 | A02 | Parcial | `recoverClientDevice` cablea publish-before-revoke, persistencia y test. |
 | A03 | Parcial | Prueba de continuación sobre copia; descifrado dual de producción pendiente. |
-| A04 | Parcial | OTK persiste pending op antes de publicar; falta reconciliación de tombstones. |
+| A04 | Parcial | OTK persiste pending op y confirma por keyId con disponibles/reclamadas; falta API idempotente explícita. |
 | A05 | Cerrado | Safety number solo por identidades; test C2.2. |
 | A06 | Parcial | Capacidades persistidas y anti-ocultación; binding firmado de bundle queda C2.4/C2.6. |
 | A07 | Parcial | Semántica receive-only en estado; camino de recepción legacy pendiente. |
@@ -32,12 +32,13 @@
 | A21 | Parcial | Pruebas existentes de identidad/directorio + C1; regresiones nuevas pendientes. |
 | A22 | Cerrado | Corpus versionado y CI. |
 | A23 | Parcial | Smoke mide init/encrypt/decrypt p95; faltan presupuestos formales y WebKit. |
+| H-03/H-07 | Parcial | Versiones desconocidas rechazadas; registros legacy sin AAD sólo por migración explícita. |
 | A24 | Cerrado | ADR-0006 decide v2/import/forward-only. |
 | A25 | Cerrado | C2 dividido en C2.1–C2.6. |
 | A26 | En revisión | Esta matriz; falta auditoría externa. |
 | A27 | Cerrado | Matriz de recuperabilidad en §14. |
 | A28 | Cerrado | Rol de contraseña documentado. |
-| A29 | Cerrado | `stateGeneration` y `StateRestoreError` con tests. |
+| A29 | Parcial | `stateGeneration` local + checkpoint del servidor; falta prueba de restauración completa. |
 
 ## Puertas G1–G8
 

@@ -377,3 +377,18 @@ test("reactivar un dispositivo también cuenta para el tope", async () => {
       error.status === 409 && /como mucho/.test(error.message ?? ""),
   );
 });
+
+test("el checkpoint de estado no retrocede y las claves pendientes se listan", async () => {
+  const usuario = cuenta("Sara Checkpoint");
+  const real = await device(DEVICE_ID, 3);
+  const first = await repo.publishDevice(usuario, { ...real.input, stateGeneration: 5 });
+  assert.equal(first.device.stateGeneration, 5);
+  assert.equal(repo.listOneTimeKeyIds(usuario, DEVICE_ID).length, 3);
+
+  const stale = await repo.publishDevice(usuario, { ...real.input, stateGeneration: 2 });
+  assert.equal(stale.device.stateGeneration, 5, "un checkpoint viejo no retrocede");
+
+  const claimed = repo.claimOneTimeKey(usuario, DEVICE_ID)!;
+  assert.equal(repo.listOneTimeKeyIds(usuario, DEVICE_ID).length, 2);
+  assert.deepEqual(repo.listUsedOneTimeKeyIds(usuario, DEVICE_ID), [claimed.oneTimeKey!.keyId]);
+});

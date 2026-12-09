@@ -809,6 +809,7 @@ export const publishDeviceSchema = z.object({
    * uno existente o reactivar uno retirado. No hace falta para reponer claves
    * de un solo uso, que es la operación corriente.
    */
+  stateGeneration: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   password: z.string().max(200, "La contraseña es demasiado larga.").optional(),
   /** Segundo factor cuando la cuenta lo tiene activo. */
   code: z.string().trim().max(20, "El código es demasiado largo.").optional(),

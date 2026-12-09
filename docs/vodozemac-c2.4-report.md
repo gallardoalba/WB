@@ -63,7 +63,7 @@ descifrado v2 con sesiones vodozemac:
 
 - `npm run vodozemac:v2-message`: envío/descifrado real con sesiones vodozemac.
 - UI de avisos en «Mi cuenta» con descarte persistente.
-- `npm test`: 1213 pruebas.
+- `npm test`: 1215 pruebas.
 - `npm run vodozemac:client-migration`.
 - typecheck, lint, cobertura, docs map y pruebas C1/C2.1–C2.3.
 

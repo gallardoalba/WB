@@ -3,9 +3,9 @@
 - **Estado:** C2.6 **en revisión**. No es una aprobación ni una certificación.
   La auditoría externa todavía no se ha realizado.
 - **Fecha:** 2026-12-08.
-- **Código auditado:** `feature/vodozemac-c1`, HEAD `7b0f3b6` más los cambios
-  C2.6 de este PR pendientes de commit. Para la auditoría final hay que fijar y
-  publicar el commit definitivo y regenerar este paquete sobre ese SHA.
+- **Código auditado:** `feature/vodozemac-c1`, HEAD `5f347e7` más los cambios
+  C2.6 de esta revisión pendientes de commit. Para la auditoría final hay que
+  fijar y publicar el commit definitivo y regenerar este paquete sobre ese SHA.
 - **Alcance:** wrapper WASM, contrato de backends, migración de estado,
   IndexedDB/generación, recuperación, integración cliente/servidor, flags de
   cohorte y documentación.
@@ -14,7 +14,7 @@
 
 | Elemento | Valor |
 |---|---|
-| Commit base | `7b0f3b6` + cambios C2.6 pendientes de commit |
+| Commit base | `5f347e7` + cambios C2.6 pendientes de commit |
 | WASM web | `51af03c54b46ecd6887254e30ded58e780b67a98b77820b09ce759e1ba78bdc8` |
 | Corpus de vectores | `c7f76df5aebba8f3c913640656004b3f69fd7dc2262cac01da51e44c8843cd78` |
 | Toolchain | `rustc/cargo 1.97.1`, `wasm-bindgen-cli 0.2.130`, target `wasm32-unknown-unknown` |
@@ -25,7 +25,7 @@
 ## Evidencia reproducible
 
 ```bash
-npm test                 # 1213 unit/integration
+npm test                 # 1215 unit/integration
 npm run test:coverage
 npm run typecheck
 npm run lint
@@ -61,8 +61,10 @@ incompleta**, no de fuga de claves:
 | REV-Medium | Generación igual permitida. | Corregido: la generación debe avanzar y hay test. |
 | SEC-Low/REV-Low | Validación de `stateGeneration` corrupto. | Corregido en `isV2`/escritura. |
 | H-07 | `hasV2State` ocultaba errores de IndexedDB. | Corregido: distingue v1/v2/ninguno y propaga corrupción/restore. |
+| H-03/H-07b | Registros legacy y versiones desconocidas. | Los `v=2` usan AAD; los legacy sin `v` se aceptan sólo como legado; cualquier otra versión se rechaza. |
+| H-02/H-05 | Checkpoint y evidencia OTK. | `device_keys.state_generation` monotónico y listas de OTK disponibles/reclamadas para confirmar por keyId. |
 | H-06b | Sin AAD en IndexedDB. | Corregido: AES-GCM ata `userId`, versión y propósito; los registros antiguos sin AAD siguen siendo legibles. |
-| H-06 | Manifiesto de integridad en el mismo origen. | Mitigado: se verifican WASM **y JS**; el JS se importa desde un blob ya verificado. `wasm.sha256` versionado; falta raíz firmada independiente. |
+| H-06 | Manifiesto de integridad en el mismo origen. | Mitigado: se verifican WASM **y JS**; el import usa la URL del mismo origen para no romper CSP. `wasm.sha256` versionado; falta raíz firmada independiente. |
 | REV-Low | Test de número de seguridad tautológico. | **Abierto**: la evidencia real está en C1/C2.2 CI; pendiente test unitario con migración real. |
 
 ## Bloqueos para aprobar C2.6
@@ -70,10 +72,11 @@ incompleta**, no de fuga de claves:
 1. **OTK A04/A09**: reconciliar tombstones/servidor y probar publish-ok/save-fail.
 2. **Auditoría externa**: revisar wrapper/WASM, cadena de integridad, migración,
    recuperación, downgrade, directorio y ausencia de secretos.
-3. **Presupuestos A23**: el smoke ya mide p95 en navegador; referencia local
+3. **CSP real**: el runtime ya evita `blob:`; falta probar la carga con la CSP de producción en WebKit/Firefox.
+4. **Presupuestos A23**: el smoke ya mide p95 en navegador; referencia local
    Chromium init ~6 ms/encrypt p95 0,5 ms/decrypt p95 0,4 ms y Firefox
    init ~7–9 ms/encrypt p95 2 ms. Falta fijar presupuestos formales y WebKit.
-4. **Canario real**: no hay ninguno ejecutado; C2.5 queda preparado.
+5. **Canario real**: no hay ninguno ejecutado; C2.5 queda preparado.
 
 ## Decisión
 

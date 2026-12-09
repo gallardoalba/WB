@@ -1,5 +1,5 @@
 import { json } from "@/lib/api";
-import { listDevices } from "@/lib/repo";
+import { listDevices, listOneTimeKeyIds, listUsedOneTimeKeyIds } from "@/lib/repo";
 import { route } from "@/lib/route";
 
 /**
@@ -19,6 +19,9 @@ export const GET = route<undefined, "user">({}, ({ user }) =>
       createdAt: device.createdAt,
       updatedAt: device.updatedAt,
       oneTimeKeys: device.oneTimeKeys,
+      stateGeneration: device.stateGeneration,
+      oneTimeKeyIds: listOneTimeKeyIds(user.id, device.deviceId),
+      usedOneTimeKeyIds: listUsedOneTimeKeyIds(user.id, device.deviceId),
     })),
   }),
 );

@@ -40,6 +40,9 @@ export const deviceApi: DeviceApi = {
         signingKey: string;
         bundleSignature: string;
         oneTimeKeys: number;
+        stateGeneration?: number;
+        oneTimeKeyIds?: string[];
+        usedOneTimeKeyIds?: string[];
       }[];
     }>("/api/account/devices");
     return response.devices.map((device) => ({
@@ -48,6 +51,9 @@ export const deviceApi: DeviceApi = {
       signingKey: device.signingKey,
       bundleSignature: device.bundleSignature,
       oneTimeKeys: device.oneTimeKeys,
+      stateGeneration: device.stateGeneration,
+      oneTimeKeyIds: device.oneTimeKeyIds,
+      usedOneTimeKeyIds: device.usedOneTimeKeyIds,
     }));
   },
   async consistencyProof(fromId, toId) {

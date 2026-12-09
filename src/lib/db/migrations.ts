@@ -2861,6 +2861,28 @@ export function migrate(db: Db) {
   if (userVersion(db) < 83) db.transaction(() => migrateToV83(db))();
   if (userVersion(db) < 84) db.transaction(() => migrateToV84(db))();
   if (userVersion(db) < 85) db.transaction(() => migrateToV85(db))();
+  if (userVersion(db) < 86) db.transaction(() => migrateToV86(db))();
 
   backfillSearchKeys(db);
+}
+
+
+/**
+ * v86: checkpoint monotónico del estado v2 por dispositivo.
+ *
+ * El servidor guarda el mayor `stateGeneration` publicado. El cliente compara
+ * ese valor al cargar; un estado local anterior no se acepta silenciosamente.
+ * No sustituye a una raíz externa de confianza, pero detecta restauraciones
+ * locales frente al servidor.
+ */
+function migrateToV86(db: Db) {
+  const columnas = (db.pragma("table_info(device_keys)") as { name: string }[]).map(
+    (columna) => columna.name,
+  );
+  if (columnas.length > 0 && !columnas.includes("state_generation")) {
+    db.exec(
+      "ALTER TABLE device_keys ADD COLUMN state_generation INTEGER NOT NULL DEFAULT 0",
+    );
+  }
+  db.pragma("user_version = 86");
 }

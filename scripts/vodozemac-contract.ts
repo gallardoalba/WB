@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 
 import { setVodozemac, type VodozemacModule } from "../src/lib/vodozemac-runtime.ts";
 import { vodozemacBackend } from "../src/lib/e2e-vodozemac.ts";
-import { runRatchetContract } from "../tests/ratchet-contract.ts";
+import { runRatchetContract } from "./ratchet-contract.ts";
 
 const require = createRequire(import.meta.url);
 const wrapper = require("../src/lib/vodozemac/pkg-node/vodozemac_wrapper.js") as VodozemacModule;

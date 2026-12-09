@@ -141,6 +141,9 @@ async function readRecord(db: IDBDatabase, userId: string): Promise<StoredRecord
 }
 
 async function decryptState<T>(record: StoredRecord, key: CryptoKey, userId: string): Promise<T> {
+  if (record.v !== undefined && record.v !== 2) {
+    throw new StateVersionError(`Versión de registro desconocida: ${String(record.v)}.`);
+  }
   const additionalData = record.v === 2 ? aad(userId) : undefined;
   const plain = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: record.iv, ...(additionalData ? { additionalData } : {}) },
