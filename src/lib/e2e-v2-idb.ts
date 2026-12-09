@@ -33,7 +33,11 @@ export class StateRestoreError extends Error {
   }
 }
 
-type StoredRecord = { iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer };
+type StoredRecord = { iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer; v?: 2 };
+
+function aad(userId: string): Uint8Array<ArrayBuffer> {
+  return new TextEncoder().encode(`wanderbibliothek-e2e-v2|device|${userId}|2`);
+}
 type MetaRecord = { generation: number };
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
@@ -136,26 +140,35 @@ async function readRecord(db: IDBDatabase, userId: string): Promise<StoredRecord
   )) as StoredRecord | undefined;
 }
 
-async function decryptState<T>(record: StoredRecord, key: CryptoKey): Promise<T> {
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: record.iv }, key, record.data);
+async function decryptState<T>(record: StoredRecord, key: CryptoKey, userId: string): Promise<T> {
+  const additionalData = record.v === 2 ? aad(userId) : undefined;
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: record.iv, ...(additionalData ? { additionalData } : {}) },
+    key,
+    record.data,
+  );
   return JSON.parse(new TextDecoder().decode(plain)) as T;
 }
 
-async function encryptState(state: unknown, key: CryptoKey): Promise<StoredRecord> {
+async function encryptState(
+  state: unknown,
+  key: CryptoKey,
+  userId: string,
+): Promise<StoredRecord> {
   const iv = crypto.getRandomValues(new Uint8Array(12) as Uint8Array<ArrayBuffer>);
   const data = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv },
+    { name: "AES-GCM", iv, additionalData: aad(userId) },
     key,
     new TextEncoder().encode(JSON.stringify(state)),
   );
-  return { iv, data };
+  return { iv, data, v: 2 };
 }
 
 async function loadAny(db: IDBDatabase, userId: string): Promise<DeviceState | DeviceStateV2 | null> {
   const key = await localKey(db);
   const record = await readRecord(db, userId);
   if (!record) return null;
-  const state = await decryptState<DeviceState | DeviceStateV2>(record, key);
+  const state = await decryptState<DeviceState | DeviceStateV2>(record, key, userId);
   assertUserId(state, userId);
   return state;
 }
@@ -183,7 +196,7 @@ async function writeV2(
   if (state.stateGeneration <= previous && previous > 0) {
     throw new StateRestoreError("La generación debe avanzar en cada escritura.");
   }
-  const record = await encryptState(state, key);
+  const record = await encryptState(state, key, userId);
   const tx = db.transaction([DEVICE_STORE, META_STORE], "readwrite");
   const done = transactionDone(tx);
   const meta = tx.objectStore(META_STORE);
@@ -224,7 +237,7 @@ export function indexedDbStore(): DeviceStore {
       if (typeof state.userId !== "string" || !state.userId) {
         throw new Error("El estado no tiene cuenta.");
       }
-      const record = await encryptState(state, key);
+      const record = await encryptState(state, key, state.userId);
       const tx = connection.transaction(DEVICE_STORE, "readwrite");
       const done = transactionDone(tx);
       tx.objectStore(DEVICE_STORE).put(record, state.userId);

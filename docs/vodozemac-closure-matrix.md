@@ -31,7 +31,7 @@
 | A20 | **Abierto** | No hay test de dos pestañas migrando con lock real. |
 | A21 | Parcial | Pruebas existentes de identidad/directorio + C1; regresiones nuevas pendientes. |
 | A22 | Cerrado | Corpus versionado y CI. |
-| A23 | **Abierto** | Sin p95 de carga/init/encrypt/decrypt/migración/recuperación. |
+| A23 | Parcial | Smoke mide init/encrypt/decrypt p95; faltan presupuestos formales y WebKit. |
 | A24 | Cerrado | ADR-0006 decide v2/import/forward-only. |
 | A25 | Cerrado | C2 dividido en C2.1–C2.6. |
 | A26 | En revisión | Esta matriz; falta auditoría externa. |

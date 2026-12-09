@@ -10,8 +10,13 @@ La revisión interna `wb-security` + `wb-reviewer` no encontró fugas de claves,
 plaintext, autenticación ni CSRF/IDOR. Encontró bloqueos de integración:
 
 - recuperación cableada y probada (A02/G2);
-- OTK con pendingOps y regeneración en reintento (A04/A09 parcial);
-- sin canario real ni presupuestos p95 (A23);
+- OTK con pendingOps, reconciliación por recuento del servidor y regeneración
+  en reintento (A04/A09 parcial);
+- AAD de IndexedDB para atar usuario/versión/propósito;
+- hash y carga verificada del JS del wrapper, no solo del WASM;
+- sin canario real; p95 de navegador medido pero sin presupuestos formales (A23);
+- falta prueba real de dos pestañas/IndexedDB nativo;
+- falta raíz firmada independiente para el WASM/JS y checkpoint anti-rollback;
 - auditoría externa no realizada.
 
 ## Decisión

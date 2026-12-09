@@ -25,7 +25,14 @@ import {
   type Session,
   type ThreadMessage,
 } from "./e2e-v2-device";
-import { forgetDevice, indexedDbStore, indexedDbV2Store, isSupported } from "./e2e-v2-idb";
+import {
+  forgetDevice,
+  indexedDbStore,
+  indexedDbV2Store,
+  isSupported,
+  StateRestoreError,
+  StateVersionError,
+} from "./e2e-v2-idb";
 import { withLock } from "./e2e-locks";
 import { deviceApi as httpApi } from "./e2e-v2-server";
 import { libolmBackend } from "./e2e-libolm";
@@ -107,9 +114,24 @@ async function withSession<T>(userId: string, run: (session: Session) => Promise
   });
 }
 
+type V2Lookup = "none" | "v1" | "v2";
+
+/**
+ * Distingue «no hay estado», «v1», «v2» y fallos reales (corrupción/restore).
+ * Un fallo de IndexedDB no puede convertirse en una caída silenciosa a v1.
+ */
+async function v2StateKind(userId: string): Promise<V2Lookup> {
+  if (!v2Store) return "none";
+  try {
+    return (await v2Store.load(userId)) ? "v2" : "none";
+  } catch (error) {
+    if (error instanceof StateVersionError) return "v1";
+    throw error;
+  }
+}
+
 async function hasV2State(userId: string): Promise<boolean> {
-  if (!v2Store) return false;
-  return (await v2Store.load(userId).catch(() => null)) !== null;
+  return (await v2StateKind(userId)) === "v2";
 }
 
 /**
@@ -339,7 +361,19 @@ export async function encryptV2(input: {
       message: "El mensaje es demasiado largo para el cifrado v2: acórtalo.",
     };
   }
-  if (await hasV2State(input.userId)) {
+  let usesV2: boolean;
+  try {
+    usesV2 = await hasV2State(input.userId);
+  } catch (error) {
+    return {
+      status: "error",
+      message:
+        error instanceof StateRestoreError
+          ? "El estado de cifrado es más antiguo que el ya guardado; no se usa."
+          : "No se pudo abrir el dispositivo de cifrado de este navegador: no se pudo leer el estado.",
+    };
+  }
+  if (usesV2) {
     try {
       const payload = await withV2Session(input.userId, (fresh) =>
         encryptForDevicesV2({
@@ -457,7 +491,16 @@ export async function decryptV2(input: {
   conversation: string;
   messages: ThreadMessage[];
 }): Promise<V2DecodeResult> {
-  if (await hasV2State(input.userId)) {
+  let usesV2: boolean;
+  try {
+    usesV2 = await hasV2State(input.userId);
+  } catch (error) {
+    if (error instanceof StateRestoreError) {
+      return { texts: {}, failed: 1, blocked: "El estado de cifrado es más antiguo que el ya guardado." };
+    }
+    return { texts: {}, failed: 1 };
+  }
+  if (usesV2) {
     if (input.messages.length === 0) return { texts: {}, failed: 0 };
     try {
       const decoded = await withV2Session(input.userId, (fresh) =>
@@ -611,8 +654,10 @@ export async function forgetPeerV2(userId: string, peerUserId: string): Promise<
 /** Identificador del dispositivo de esta cuenta en este navegador, si existe. */
 export async function deviceIdFor(userId: string): Promise<string | null> {
   if (!v2Supported() || !store) return null;
-  const migrated = await v2Store?.load(userId).catch(() => null);
-  if (migrated) return migrated.deviceId;
+  if ((await v2StateKind(userId)) === "v2") {
+    const migrated = await v2Store?.load(userId);
+    return migrated?.deviceId ?? null;
+  }
   const state = await store.load(userId).catch(() => null);
   return state?.deviceId ?? null;
 }
@@ -622,8 +667,9 @@ export async function deviceKeysFor(
   userId: string,
 ): Promise<{ identityKey: string; signingKey: string } | null> {
   if (!store) return null;
-  const migrated = await v2Store?.load(userId).catch(() => null);
-  if (migrated) {
+  if ((await v2StateKind(userId)) === "v2") {
+    const migrated = await v2Store?.load(userId);
+    if (!migrated) return null;
     const pickle = migrated.accounts.vodozemac;
     if (!pickle) return null;
     const account = await vodozemacBackend.unpickleAccount(pickle, migrated.pickleKey);

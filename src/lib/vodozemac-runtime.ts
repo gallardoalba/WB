@@ -59,6 +59,7 @@ export type VodozemacModule = {
 
 const ASSET_BASE = "/vodozemac";
 const WASM_FILE = "vodozemac_wrapper_bg.wasm";
+const JS_FILE = "vodozemac_wrapper.js";
 let injected: VodozemacModule | null = null;
 let ready: Promise<VodozemacModule> | null = null;
 
@@ -82,31 +83,47 @@ async function loadBrowser(): Promise<VodozemacModule> {
   }
   let manifest: { files?: Record<string, { sha256?: string }> };
   let wasm: ArrayBuffer;
+  let script: string;
   try {
     const integrity = await fetch(`${ASSET_BASE}/integrity.json`, { cache: "no-cache" });
     if (!integrity.ok) throw new Error(`integrity.json: ${integrity.status}`);
     manifest = (await integrity.json()) as typeof manifest;
-    const response = await fetch(`${ASSET_BASE}/${WASM_FILE}`, { cache: "no-cache" });
-    if (!response.ok) throw new Error(`${WASM_FILE}: ${response.status}`);
-    wasm = await response.arrayBuffer();
+    const [wasmResponse, scriptResponse] = await Promise.all([
+      fetch(`${ASSET_BASE}/${WASM_FILE}`, { cache: "no-cache" }),
+      fetch(`${ASSET_BASE}/${JS_FILE}`, { cache: "no-cache" }),
+    ]);
+    if (!wasmResponse.ok) throw new Error(`${WASM_FILE}: ${wasmResponse.status}`);
+    if (!scriptResponse.ok) throw new Error(`${JS_FILE}: ${scriptResponse.status}`);
+    wasm = await wasmResponse.arrayBuffer();
+    script = await scriptResponse.text();
   } catch (error) {
     throw ratchetError(error, "integrity");
   }
-  const expected = manifest.files?.[WASM_FILE]?.sha256;
-  let actual: string;
+  let wasmHash: string;
+  let scriptHash: string;
   try {
-    actual = await sha256Hex(wasm);
+    [wasmHash, scriptHash] = await Promise.all([
+      sha256Hex(wasm),
+      sha256Hex(new TextEncoder().encode(script)),
+    ]);
   } catch (error) {
     throw ratchetError(error, "integrity");
   }
-  if (!expected || expected !== actual) {
-    throw new RatchetError("El WASM de vodozemac no coincide con integrity.json.", "integrity");
+  if (
+    manifest.files?.[WASM_FILE]?.sha256 !== wasmHash ||
+    manifest.files?.[JS_FILE]?.sha256 !== scriptHash
+  ) {
+    throw new RatchetError("El artefacto de vodozemac no coincide con integrity.json.", "integrity");
   }
   let loadedModule: VodozemacModule;
+  let moduleUrl: string | null = null;
   try {
-    loadedModule = (await import(/* webpackIgnore: true */ `${ASSET_BASE}/vodozemac_wrapper.js`)) as VodozemacModule;
+    moduleUrl = URL.createObjectURL(new Blob([script], { type: "text/javascript" }));
+    loadedModule = (await import(/* webpackIgnore: true */ moduleUrl)) as VodozemacModule;
   } catch (error) {
     throw ratchetError(error, "wasm");
+  } finally {
+    if (moduleUrl) URL.revokeObjectURL(moduleUrl);
   }
   if (typeof loadedModule.default !== "function") {
     throw new RatchetError("El módulo vodozemac no expone init().", "wasm");

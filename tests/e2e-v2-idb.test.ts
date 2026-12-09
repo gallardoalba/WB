@@ -256,6 +256,16 @@ test("el estado se guarda cifrado y vuelve igual", async () => {
   });
 });
 
+test("el ciphertext está atado al userId aunque se copie el registro", async () => {
+  await withFakeIndexedDb(async (db) => {
+    const store = indexedDbStore();
+    await store.save(estado("usr_ana"));
+    const registro = db.stores.get("device-v2")!.entries.get("usr_ana");
+    db.stores.get("device-v2")!.entries.set("usr_bruno", registro);
+    await assert.rejects(() => store.load("usr_bruno"));
+  });
+});
+
 test("la clave local no se puede exportar y no se comparte entre almacenes", async () => {
   await withFakeIndexedDb(async (db) => {
     const store = indexedDbStore();

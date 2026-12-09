@@ -230,23 +230,35 @@ async function reconcileOneTimeKeys(input: {
 }): Promise<DeviceStateV2> {
   const devices = await input.api.ownDevices(input.state.userId);
   const mine = devices.find((device) => device.deviceId === input.state.deviceId);
-  if (!mine || mine.oneTimeKeys > 5) return input.state;
   const pickle = input.state.accounts.vodozemac;
   if (!pickle) return input.state;
-
   const account = await input.backends.vodozemac.unpickleAccount(pickle, input.state.pickleKey);
   let state = input.state;
   try {
     const previous = state.pendingOps?.find((operation) => operation.kind === "publish-otk");
     if (previous) {
-      // Pudo llegar al servidor o no. Nunca se republican las mismas OTK:
-      // se descartan y se publica un lote nuevo.
+      // Si el servidor ya tiene claves, la publicación anterior llegó: se
+      // descartan las locales sin republicarlas y se confirma la operación.
       account.markKeysAsPublished();
+      if (mine && mine.oneTimeKeys > 0) {
+        state = {
+          ...state,
+          pendingOps: state.pendingOps?.filter((operation) => operation !== previous),
+          stateGeneration: state.stateGeneration + 1,
+          accounts: {
+            ...state.accounts,
+            vodozemac: account.pickle(state.pickleKey),
+          },
+        };
+        await input.store.save(state);
+        return state;
+      }
       state = {
         ...state,
         pendingOps: state.pendingOps?.filter((operation) => operation !== previous),
       };
     }
+    if (!mine || mine.oneTimeKeys > 5) return state;
     if (account.oneTimeKeys().length === 0) account.generateOneTimeKeys(20);
     const keys = account.oneTimeKeys();
     if (keys.length === 0) return state;

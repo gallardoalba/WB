@@ -36,7 +36,7 @@ runbook incluye el simulacro con `off`, `canary` al 0 %, contrato y migración.
 
 ## Verificación
 
-- `npm test`: 1212 pruebas, incluidas cohortes estable/inválida.
+- `npm test`: 1213 pruebas, incluidas cohortes estable/inválida.
 - typecheck, lint, cobertura y docs map.
 - `vodozemac:client-migration`, `vodozemac:contract`, `vodozemac:migration`.
 - `vodozemac:rollout-check` y `vodozemac:rollback-drill`.

@@ -41,16 +41,30 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <title>vodozemac C1 smoke</title>
 <script type="module">
-  import init, { VodAccount, verifySignature } from "/vodozemac_wrapper.js";
   try {
+    const sha256 = async (bytes) => {
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    };
     const manifest = await (await fetch("/integrity.json")).json();
     const wasm = await (await fetch("/vodozemac_wrapper_bg.wasm")).arrayBuffer();
-    const digest = await crypto.subtle.digest("SHA-256", wasm);
-    const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-    if (hash !== manifest.files["vodozemac_wrapper_bg.wasm"].sha256) {
+    const jsText = await (await fetch("/vodozemac_wrapper.js")).text();
+    if ((await sha256(wasm)) !== manifest.files["vodozemac_wrapper_bg.wasm"].sha256) {
       throw new Error("integridad del WASM");
     }
+    if ((await sha256(new TextEncoder().encode(jsText))) !== manifest.files["vodozemac_wrapper.js"].sha256) {
+      throw new Error("integridad del JS");
+    }
+    const moduleUrl = URL.createObjectURL(new Blob([jsText], { type: "text/javascript" }));
+    const module = await import(moduleUrl);
+    URL.revokeObjectURL(moduleUrl);
+    const init = module.default;
+    const VodAccount = module.VodAccount;
+    const verifySignature = module.verifySignature;
+    const timings = {};
+    const t0 = performance.now();
     await init(wasm);
+    timings.initMs = performance.now() - t0;
     const alice = new VodAccount();
     const bob = new VodAccount();
     bob.generateOneTimeKeys(1);
@@ -67,19 +81,40 @@ const html = `<!doctype html>
       if (error.code !== "resource-limit") throw error;
     }
     const session = alice.createOutboundSession(bobKeys.curve25519, otk);
+    const tEncrypt = performance.now();
     const first = JSON.parse(session.encrypt("hola"));
+    timings.encryptMs = performance.now() - tEncrypt;
     if (first.type !== 0) throw new Error("pre-key esperado");
     const inbound = bob.createInboundSession(aliceKeys.curve25519, first.body);
     if (inbound.takePlaintext() !== "hola") throw new Error("plaintext");
-    const reply = JSON.parse(inbound.session().encrypt("respuesta"));
+    const bobSession = inbound.session();
+    const reply = JSON.parse(bobSession.encrypt("respuesta"));
+    const tDecrypt = performance.now();
     if (session.decrypt(reply.type, reply.body) !== "respuesta") throw new Error("respuesta");
+    timings.decryptMs = performance.now() - tDecrypt;
+    const encryptSamples = [];
+    const decryptSamples = [];
+    for (let i = 0; i < 20; i += 1) {
+      const startEncrypt = performance.now();
+      const normal = JSON.parse(session.encrypt("m" + i));
+      encryptSamples.push(performance.now() - startEncrypt);
+      const startDecrypt = performance.now();
+      if (bobSession.decrypt(normal.type, normal.body) !== "m" + i) throw new Error("normal");
+      decryptSamples.push(performance.now() - startDecrypt);
+    }
+    const p95 = (values) => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+    };
+    timings.encryptP95Ms = p95(encryptSamples);
+    timings.decryptP95Ms = p95(decryptSamples);
     const pickle = alice.pickle("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff");
     const restored = VodAccount.fromPickle(
       pickle,
       "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
     );
     if (restored.identityKeys() !== alice.identityKeys()) throw new Error("pickle");
-    globalThis.__vodozemacSmoke = { ok: true };
+    globalThis.__vodozemacSmoke = { ok: true, timings };
   } catch (error) {
     globalThis.__vodozemacSmoke = { ok: false, error: String(error) };
   }
@@ -98,8 +133,15 @@ async function smoke(name: Engine, browserType: BrowserType, url: string): Promi
           }
         ).__vodozemacSmoke,
     );
-    const result = (await handle.jsonValue()) as { ok: boolean; error?: string };
+    const result = (await handle.jsonValue()) as {
+      ok: boolean;
+      error?: string;
+      timings?: Record<string, number>;
+    };
     if (!result.ok) throw new Error(`${name}: ${result.error ?? "humo falló"}`);
+    if (result.timings) {
+      console.log(`ok - timings ${name}`, result.timings);
+    }
   } finally {
     await browser.close();
   }
