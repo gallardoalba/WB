@@ -28,6 +28,12 @@
  * cifrado (`pickle`) en su propio almacén. El servidor solo ve el paquete
  * público.
  */
+import type {
+  DeviceBundle,
+  DeviceKeys,
+  Envelope,
+  SignedOneTimeKey,
+} from "./e2e-ratchet";
 import { bundleMessage, oneTimeKeyMessage } from "./e2e-v2-format";
 import { getOlm, verifyOlmAssets, type OlmFactory } from "./olm-runtime";
 import {
@@ -83,32 +89,7 @@ export type OlmUtility = {
   free(): void;
 };
 
-/** Clave pública de un dispositivo, con su firma de posesión. */
-export type DeviceKeys = {
-  deviceId: string;
-  identityKey: string;
-  signingKey: string;
-  /** Firma Ed25519 del paquete con la clave del propio dispositivo. */
-  signature: string;
-};
-
-/** Clave de un solo uso firmada por el dispositivo que la generó. */
-export type SignedOneTimeKey = {
-  keyId: string;
-  key: string;
-  signature: string;
-};
-
-/** Paquete completo que se publica en el servidor. */
-export type DeviceBundle = DeviceKeys & {
-  oneTimeKey: SignedOneTimeKey;
-};
-
-/**
- * Sobre de mensaje. `type` 0 es un mensaje de pre-clave: abre la sesión al
- * receptor. `type` 1 es un mensaje normal del ratchet.
- */
-export type Envelope = { type: number; body: string };
+export type { DeviceBundle, DeviceKeys, Envelope, SignedOneTimeKey } from "./e2e-ratchet";
 
 /** Texto en claro que se cifra: el hilo va dentro, no al lado. */
 export type MessageContent = { conversation: string; text: string };
@@ -244,6 +225,11 @@ export type PinnedDevice = { identityKey: string; signingKey: string };
  * demuestra que alguien tiene *una* clave privada.
  */
 export async function verifyBundle(bundle: DeviceBundle, pinned?: PinnedDevice): Promise<void> {
+  if (!bundle.oneTimeKey) {
+    throw new Error(
+      "El dispositivo no tiene claves de un solo uso disponibles; espera a que reponga.",
+    );
+  }
   if (
     pinned &&
     (bundle.identityKey !== pinned.identityKey || bundle.signingKey !== pinned.signingKey)
@@ -341,6 +327,10 @@ function seal(content: MessageContent): string {
   const bytes = new TextEncoder().encode(json).length;
   const size = Math.ceil((bytes + 1) / PADDING_BLOCK) * PADDING_BLOCK;
   return json + " ".repeat(size - bytes);
+}
+
+export function openSealedRecord(plaintext: string, conversation: string): string {
+  return unseal(plaintext, conversation);
 }
 
 function unseal(plaintext: string, conversation: string): string {

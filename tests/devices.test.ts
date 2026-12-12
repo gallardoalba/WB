@@ -25,6 +25,7 @@ process.env.WANDERBIBLIOTHEK_DB = ":memory:";
 import "./olm-setup.ts";
 
 import * as v2 from "../src/lib/e2e-v2.ts";
+import { stateGenerationMessage } from "../src/lib/e2e-v2-format.ts";
 import { hashPasswordSync } from "../src/lib/password.ts";
 import { publishDeviceSchema } from "../src/lib/validation.ts";
 
@@ -376,4 +377,72 @@ test("reactivar un dispositivo también cuenta para el tope", async () => {
     (error: { status?: number; message?: string }) =>
       error.status === 409 && /como mucho/.test(error.message ?? ""),
   );
+});
+
+test("el checkpoint de estado no retrocede y las claves pendientes se listan", async () => {
+  const usuario = cuenta("Sara Checkpoint");
+  const real = await device(DEVICE_ID, 3);
+  const signed = (generation: number) => ({
+    ...real.input,
+    stateGeneration: generation,
+    stateSignature: v2.sign(real.account, stateGenerationMessage(DEVICE_ID, generation)),
+  });
+  const first = await repo.publishDevice(usuario, signed(5));
+  assert.equal(first.device.stateGeneration, 5);
+  assert.equal(repo.listOneTimeKeyIds(usuario, DEVICE_ID).length, 3);
+
+  const stale = await repo.publishDevice(usuario, signed(2));
+  assert.equal(stale.device.stateGeneration, 5, "un checkpoint viejo no retrocede");
+
+  await assert.rejects(
+    () => repo.publishDevice(usuario, { ...real.input, stateGeneration: 9 }),
+    (error: { status?: number; message?: string }) =>
+      error.status === 422 && /checkpoint/i.test(error.message ?? ""),
+  );
+  await assert.rejects(
+    () =>
+      repo.publishDevice(usuario, {
+        ...real.input,
+        stateGeneration: 9,
+        stateSignature: v2.sign(real.account, stateGenerationMessage(DEVICE_ID, 8)),
+      }),
+    (error: { status?: number; message?: string }) =>
+      error.status === 422 && /checkpoint/i.test(error.message ?? ""),
+  );
+
+  const claimed = repo.claimOneTimeKey(usuario, DEVICE_ID)!;
+  assert.equal(repo.listOneTimeKeyIds(usuario, DEVICE_ID).length, 2);
+  assert.deepEqual(repo.listUsedOneTimeKeyIds(usuario, DEVICE_ID), [claimed.oneTimeKey!.keyId]);
+  assert.deepEqual(
+    repo.listUsedOneTimeKeyIds(usuario, DEVICE_ID, { keyIds: [claimed.oneTimeKey!.keyId] }),
+    [claimed.oneTimeKey!.keyId],
+    "la consulta filtrada devuelve solo lo pedido",
+  );
+  assert.deepEqual(
+    repo.listUsedOneTimeKeyIds(usuario, DEVICE_ID, { keyIds: [] }),
+    [],
+    "sin IDs que comprobar no se devuelve el historial entero",
+  );
+});
+
+test("cambiar la identidad reinicia los tombstones de OTK del dispositivo", async () => {
+  const usuario = cuenta("Tomás Tombstone");
+  const viejo = await device(DEVICE_ID, 3);
+  await repo.publishDevice(usuario, viejo.input);
+  const claimed = repo.claimOneTimeKey(usuario, DEVICE_ID)!;
+  assert.deepEqual(repo.listUsedOneTimeKeyIds(usuario, DEVICE_ID), [
+    claimed.oneTimeKey!.keyId,
+  ]);
+
+  // La identidad nueva vuelve a empezar en el mismo contador de keyIds; sin
+  // limpiar los tombstones, el servidor descartaría sus claves como usadas.
+  const nuevo = await device(DEVICE_ID, 1);
+  await repo.publishDevice(usuario, nuevo.input, { password: PASSWORD });
+  assert.deepEqual(repo.listUsedOneTimeKeyIds(usuario, DEVICE_ID), []);
+  assert.deepEqual(
+    repo.listOneTimeKeyIds(usuario, DEVICE_ID),
+    nuevo.input.oneTimeKeys.map((key) => key.keyId),
+  );
+  const reclamada = repo.claimOneTimeKey(usuario, DEVICE_ID)!;
+  assert.equal(reclamada.oneTimeKey?.keyId, nuevo.input.oneTimeKeys[0]!.keyId);
 });

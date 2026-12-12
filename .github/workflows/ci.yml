@@ -80,6 +80,114 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
+  vodozemac:
+    # C1: la envoltura Rust/WASM se compila y se prueba aparte del resto. El
+    # corpus público se valida en `npm test`; aquí se añaden la interoperabilidad
+    # real con libolm, el humo del artefacto web y el hash del WASM.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar Rust y el target WASM
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.97.1
+          rustup component add rustfmt clippy --toolchain 1.97.1
+          rustc --version
+          cargo --version
+
+      - name: Caché de Cargo y wasm-bindgen
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/wasm-bindgen
+            src/lib/vodozemac/target
+          key: vodozemac-${{ runner.os }}-${{ hashFiles('src/lib/vodozemac/Cargo.lock', 'scripts/vodozemac-build.ts') }}
+          restore-keys: vodozemac-${{ runner.os }}-
+
+      - name: Instalar wasm-bindgen
+        run: |
+          if ! wasm-bindgen --version 2>/dev/null | grep -q "0.2.130"; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked --force
+          fi
+
+      - name: Formato y clippy
+        run: |
+          cargo fmt --check --manifest-path src/lib/vodozemac/Cargo.toml
+          cargo clippy --manifest-path src/lib/vodozemac/Cargo.toml --all-targets -- -D warnings
+
+      - name: Interoperabilidad con libolm
+        run: npm run vodozemac:interop
+
+      - name: Contrato del backend vodozemac
+        run: npm run vodozemac:contract
+
+      - name: Migración C2.2 y clasificación de sesiones
+        run: npm run vodozemac:migration
+
+      - name: Integración cliente/servidor C2.4
+        run: npm run vodozemac:client-migration
+
+      - name: Mensajes v2 con vodozemac
+        run: npm run vodozemac:v2-message
+
+      - name: Preparar assets del runtime
+        run: npm run vodozemac:assets
+
+      - name: Caché de navegadores
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar Chromium, Firefox y WebKit
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Build de producción con rollout de vodozemac
+        env:
+          NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT: all
+          NEXT_PUBLIC_E2E_VODOZEMAC_CANARY: "100"
+        run: npm run build
+
+      - name: Migración en dos pestañas (Chromium)
+        env:
+          CI: "1"
+          E2E_VODOZEMAC_MIGRATION: "1"
+          WANDERBIBLIOTHEK_DB: /tmp/wb-vodozemac-e2e.db
+        run: npx playwright test e2e/vodozemac-migration.spec.ts --project=chromium
+
+      - name: Humo del artefacto web en los tres motores
+        run: npm run vodozemac:smoke
+
+      - name: Simulacro de cohortes y rollback
+        run: |
+          npm run vodozemac:rollout-check
+          npm run vodozemac:rollback-drill
+
+      - name: Verificar el hash de referencia
+        run: npm run vodozemac:verify
+
+      - name: Guardar hash y WASM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vodozemac-c1
+          path: |
+            src/lib/vodozemac/pkg-web/vodozemac_wrapper_bg.wasm
+            src/lib/vodozemac/pkg-web/integrity.json
+            src/lib/vodozemac/pkg-web/build-manifest.json
+          retention-days: 30
+          if-no-files-found: error
+
   e2e:
     runs-on: ubuntu-latest
     steps:

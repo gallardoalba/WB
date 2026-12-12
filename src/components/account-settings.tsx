@@ -38,6 +38,11 @@ type AccountEmail = {
  * diálogo: son formularios largos, con contraseñas y verificación en dos
  * pasos, y así se pueden enlazar, recargar y leer con calma.
  */
+type MigrationNoticeView = {
+  kind: "receive-only" | "sessions-unverified" | "otk-pending" | "recovery-needed";
+  message: string;
+};
+
 type OwnDevice = {
   deviceId: string;
   identityKey?: string;
@@ -129,6 +134,14 @@ export function AccountSettings({
   const [v2Msg, setV2Msg] = useState("");
   const [v2Error, setV2Error] = useState("");
   const [v2Devices, setV2Devices] = useState<OwnDevice[] | null>(null);
+  const [migrationNotices, setMigrationNotices] = useState<MigrationNoticeView[]>([]);
+  const [v2Migrated, setV2Migrated] = useState(false);
+  const [v2MigrationOffered, setV2MigrationOffered] = useState(false);
+  const [v2Recovery, setV2Recovery] = useState<{
+    state: string;
+    lastError?: string;
+  } | null>(null);
+  const [v2Migrating, setV2Migrating] = useState(false);
   const [myDeviceId, setMyDeviceId] = useState<string | null>(null);
   const [v2Revoking, setV2Revoking] = useState<string | null>(null);
   const [keyMsg, setKeyMsg] = useState("");
@@ -153,9 +166,21 @@ export function AccountSettings({
       const active = bridge ? await bridge.hasV2Device(user.id).catch(() => false) : false;
       const mine = bridge ? await bridge.deviceIdFor(user.id).catch(() => null) : null;
       const localKeys = bridge ? await bridge.deviceKeysFor(user.id).catch(() => null) : null;
+      const pendingNotices = bridge
+        ? await bridge.migrationNotices(user.id).catch(() => [])
+        : [];
+      const migrated = bridge
+        ? await bridge.hasVodozemacDevice(user.id).catch(() => false)
+        : false;
+      const recovery = bridge ? await bridge.pendingRecovery(user.id).catch(() => null) : null;
+      const offered = bridge ? bridge.migrationOffered(user.id) : false;
       if (!cancelled) {
         setV2Active(active);
         setMyDeviceId(mine);
+        setMigrationNotices(pendingNotices);
+        setV2Migrated(migrated);
+        setV2Recovery(recovery);
+        setV2MigrationOffered(offered);
       }
       // La lista se pide dentro del efecto: así no depende de una función que
       // cambia en cada render.
@@ -420,6 +445,72 @@ export function AccountSettings({
   }
 
   /** Con más de un dispositivo activo, retirar exige reautenticación. */
+  async function dismissMigrationNotice() {
+    const bridge = await import("@/lib/e2e-v2-chat").catch(() => null);
+    await bridge?.dismissMigrationNotices(user.id).catch(() => undefined);
+    setMigrationNotices([]);
+  }
+
+  async function migrateToVodozemac() {
+    setV2Migrating(true);
+    setV2Error("");
+    setV2Msg("");
+    try {
+      const bridge = await import("@/lib/e2e-v2-chat");
+      const result = await bridge.migrateV2Device(user.id);
+      if (!result.ok) {
+        setV2Error(result.error ?? t("No se pudo migrar el cifrado."));
+        if (result.recovery) setV2Recovery(result.recovery);
+        return;
+      }
+      setV2Migrated(true);
+      setV2Recovery(null);
+      setV2Orphan(false);
+      setMigrationNotices(result.notices);
+      setMyDeviceId(await bridge.deviceIdFor(user.id).catch(() => null));
+      setV2Msg(t("Cifrado migrado a vodozemac en este navegador."));
+    } catch (caught) {
+      setV2Error(caught instanceof Error ? caught.message : t("No se pudo migrar el cifrado."));
+    } finally {
+      setV2Migrating(false);
+    }
+  }
+
+  async function resumeV2Recovery() {
+    setV2Migrating(true);
+    setV2Error("");
+    setV2Msg("");
+    try {
+      const bridge = await import("@/lib/e2e-v2-chat");
+      const result = await bridge.recoverV2Device(
+        user.id,
+        v2Password || undefined,
+        v2Code || undefined,
+      );
+      if (!result.ok) {
+        setV2Error(result.error ?? t("No se pudo reanudar la recuperación."));
+        if (result.recovery) setV2Recovery(result.recovery);
+        return;
+      }
+      setV2Migrated(true);
+      setV2Recovery(null);
+      setV2Active(true);
+      setV2Orphan(false);
+      setV2Password("");
+      setV2Code("");
+      setMigrationNotices(result.notices);
+      setMyDeviceId(await bridge.deviceIdFor(user.id).catch(() => null));
+      setV2Msg(t("Dispositivo recuperado."));
+      await loadV2Devices();
+    } catch (caught) {
+      setV2Error(
+        caught instanceof Error ? caught.message : t("No se pudo reanudar la recuperación."),
+      );
+    } finally {
+      setV2Migrating(false);
+    }
+  }
+
   function requestRevoke(deviceId: string) {
     if ((v2Devices?.length ?? 0) > 1) {
       setRevokeTarget(deviceId);
@@ -1222,6 +1313,22 @@ export function AccountSettings({
                 {v2Msg}
               </p>
             )}
+            {migrationNotices.length > 0 && (
+              <div className="form-note" role="status">
+                <ul>
+                  {migrationNotices.map((notice) => (
+                    <li key={`${notice.kind}:${notice.message}`}>{t(notice.message)}</li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="secondary-button small"
+                  onClick={() => void dismissMigrationNotice()}
+                >
+                  {t("Entendido")}
+                </button>
+              </div>
+            )}
             {v2Devices && v2Devices.length > 0 && (
               <div className="v2-devices">
                 <h5>{t("Dispositivos de cifrado")}</h5>
@@ -1310,10 +1417,89 @@ export function AccountSettings({
               </div>
             )}
 
-            {v2Active ? (
-              <p className="action-feedback" role="status">
-                {t("Este navegador ya tiene su dispositivo v2.")}
-              </p>
+            {v2Active || v2Recovery ? (
+              <>
+                {v2Active && (
+                  <p className="action-feedback" role="status">
+                    {t("Este navegador ya tiene su dispositivo v2.")}
+                  </p>
+                )}
+                {v2Active && v2MigrationOffered && v2Migrated && (
+                  <p className="form-note" role="status">
+                    {t("Este navegador usa vodozemac.")}
+                  </p>
+                )}
+                {v2Active && v2MigrationOffered && !v2Migrated && !v2Recovery && (
+                  <div className="form-note" role="status">
+                    <p>
+                      {t(
+                        "Migrar el cifrado de este navegador a vodozemac conserva la identidad y las sesiones existentes.",
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      className="secondary-button small"
+                      disabled={v2Migrating}
+                      onClick={() => void migrateToVodozemac()}
+                    >
+                      {v2Migrating ? t("Migrando…") : t("Migrar a vodozemac")}
+                    </button>
+                  </div>
+                )}
+                {v2Recovery && (
+                  <form
+                    className="form-note"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void resumeV2Recovery();
+                    }}
+                  >
+                    <p role="status">
+                      {t(
+                        "La recuperación del cifrado quedó a medias. Introduce tu contraseña para terminarla.",
+                      )}
+                    </p>
+                    {v2Recovery.lastError && (
+                      <p className="form-error" role="alert">
+                        {v2Recovery.lastError}
+                      </p>
+                    )}
+                    <label htmlFor="v2-recovery-password">
+                      {t("Contraseña actual")}
+                      <input
+                        id="v2-recovery-password"
+                        type="password"
+                        autoComplete="current-password"
+                        value={v2Password}
+                        onChange={(event) => setV2Password(event.target.value)}
+                        required
+                      />
+                    </label>
+                    {totp?.enabled && (
+                      <label htmlFor="v2-recovery-code">
+                        {t("Código de verificación o de recuperación")}
+                        <input
+                          id="v2-recovery-code"
+                          type="text"
+                          autoComplete="one-time-code"
+                          value={v2Code}
+                          onChange={(event) => setV2Code(event.target.value)}
+                          required
+                        />
+                      </label>
+                    )}
+                    <button
+                      type="submit"
+                      className="secondary-button small"
+                      disabled={
+                        v2Migrating || !v2Password || (Boolean(totp?.enabled) && !v2Code)
+                      }
+                    >
+                      {v2Migrating ? t("Reanudando…") : t("Reanudar recuperación")}
+                    </button>
+                  </form>
+                )}
+              </>
             ) : (
               <form
                 onSubmit={(event) => {

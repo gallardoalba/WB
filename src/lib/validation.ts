@@ -789,6 +789,13 @@ const oneTimeKeyId = z
   .string()
   .regex(/^[A-Za-z0-9+/]{1,16}$/, "El identificador de la clave no es válido.");
 
+/** Lista de keyIds usados que el cliente pide comprobar (separados por coma). */
+export const usedOneTimeKeyIdsQuerySchema = z
+  .string()
+  .max(2048, "La lista de claves usadas es demasiado larga.")
+  .transform((value) => value.split(",").filter(Boolean))
+  .pipe(z.array(oneTimeKeyId).max(60, "Demasiadas claves usadas en la consulta."));
+
 
 export const publishDeviceSchema = z.object({
   identityKey: olmKey,
@@ -809,6 +816,9 @@ export const publishDeviceSchema = z.object({
    * uno existente o reactivar uno retirado. No hace falta para reponer claves
    * de un solo uso, que es la operación corriente.
    */
+  stateGeneration: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  /** Firma del checkpoint; obligatoria si se envía `stateGeneration`. */
+  stateSignature: olmSignature.optional(),
   password: z.string().max(200, "La contraseña es demasiado larga.").optional(),
   /** Segundo factor cuando la cuenta lo tiene activo. */
   code: z.string().trim().max(20, "El código es demasiado largo.").optional(),

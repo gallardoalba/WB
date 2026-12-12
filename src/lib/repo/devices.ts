@@ -18,7 +18,11 @@
  */
 import { ApiError } from "../errors";
 import { getDb, type Db } from "../db";
-import { bundleMessage, oneTimeKeyMessage } from "../e2e-v2-format";
+import {
+  bundleMessage,
+  oneTimeKeyMessage,
+  stateGenerationMessage,
+} from "../e2e-v2-format";
 import { verifyEd25519 } from "../ed25519";
 import { verifyPasswordWithLockout, verifySecondFactorWithLockout } from "./users";
 import { recordDeviceInDirectory } from "../transparency";
@@ -55,6 +59,7 @@ export type DeviceKey = {
   updatedAt: string;
   revokedAt: string | null;
   oneTimeKeys: number;
+  stateGeneration: number;
 };
 
 export type OneTimeKey = { keyId: string; key: string; signature: string };
@@ -83,7 +88,7 @@ export type PublishChange = "keys" | "initial" | "another" | "identity" | "react
 export type PublishDeviceResult = { device: DeviceKey; change: PublishChange };
 
 const SELECT_DEVICE = `SELECT d.user_id, d.device_id, d.identity_key, d.signing_key,
-  d.bundle_signature, d.created_at, d.updated_at, d.revoked_at,
+  d.bundle_signature, d.created_at, d.updated_at, d.revoked_at, d.state_generation,
   (SELECT COUNT(*) FROM device_one_time_keys k
     WHERE k.user_id = d.user_id AND k.device_id = d.device_id) AS one_time_keys
   FROM device_keys d`;
@@ -98,6 +103,7 @@ type DeviceRow = {
   updated_at: string;
   revoked_at: string | null;
   one_time_keys: number;
+  state_generation: number;
 };
 
 function toDevice(row: DeviceRow): DeviceKey {
@@ -110,7 +116,50 @@ function toDevice(row: DeviceRow): DeviceKey {
     updatedAt: row.updated_at,
     revokedAt: row.revoked_at,
     oneTimeKeys: row.one_time_keys,
+    stateGeneration: row.state_generation,
   };
+}
+
+/** IDs de claves de un solo uso publicadas y aún no reclamadas. */
+export function listOneTimeKeyIds(
+  userId: string,
+  deviceId: string,
+  db: Db = getDb(),
+): string[] {
+  return (
+    db
+      .prepare(
+        `SELECT key_id FROM device_one_time_keys
+          WHERE user_id = ? AND device_id = ? ORDER BY key_id`,
+      )
+      .all(userId, deviceId) as { key_id: string }[]
+  ).map((row) => row.key_id);
+}
+
+/**
+ * IDs ya reclamados; sirven de tombstone para no revivir una clave.
+ *
+ * Con `keyIds` solo se consultan esos IDs: la lista completa puede crecer sin
+ * límite y el cliente únicamente necesita comprobar las claves de su operación
+ * pendiente.
+ */
+export function listUsedOneTimeKeyIds(
+  userId: string,
+  deviceId: string,
+  options: { db?: Db; keyIds?: string[] } = {},
+): string[] {
+  const db = options.db ?? getDb();
+  const keyIds = options.keyIds;
+  if (keyIds && keyIds.length === 0) return [];
+  const filter = keyIds ? ` AND key_id IN (${keyIds.map(() => "?").join(",")})` : "";
+  return (
+    db
+      .prepare(
+        `SELECT key_id FROM device_one_time_keys_used
+          WHERE user_id = ? AND device_id = ?${filter} ORDER BY key_id`,
+      )
+      .all(userId, deviceId, ...(keyIds ?? [])) as { key_id: string }[]
+  ).map((row) => row.key_id);
 }
 
 export type PublishDeviceInput = {
@@ -119,6 +168,10 @@ export type PublishDeviceInput = {
   signingKey: string;
   signature: string;
   oneTimeKeys: OneTimeKey[];
+  /** Checkpoint monotónico del estado local; nunca puede retroceder. */
+  stateGeneration?: number;
+  /** Firma del checkpoint con la clave del dispositivo. */
+  stateSignature?: string;
 };
 
 /**
@@ -135,6 +188,21 @@ function assertSigned(input: PublishDeviceInput): void {
     input.signature,
   );
   if (!bundleOk) throw new ApiError(422, "El paquete del dispositivo no está firmado por su clave.");
+  if (input.stateGeneration !== undefined) {
+    const stateOk =
+      Boolean(input.stateSignature) &&
+      verifyEd25519(
+        input.signingKey,
+        stateGenerationMessage(input.deviceId, input.stateGeneration),
+        input.stateSignature!,
+      );
+    if (!stateOk) {
+      throw new ApiError(
+        422,
+        "El checkpoint de estado no está firmado por el dispositivo.",
+      );
+    }
+  }
   for (const key of input.oneTimeKeys) {
     if (
       verifyEd25519(input.signingKey, oneTimeKeyMessage(input.deviceId, key.keyId, key.key), key.signature)
@@ -277,13 +345,14 @@ export async function publishDevice(
     db.prepare(
       `INSERT INTO device_keys
          (user_id, device_id, identity_key, signing_key, bundle_signature,
-          created_at, updated_at, revoked_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+          created_at, updated_at, revoked_at, state_generation)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)
        ON CONFLICT(user_id, device_id) DO UPDATE SET
          identity_key = excluded.identity_key,
          signing_key = excluded.signing_key,
          bundle_signature = excluded.bundle_signature,
          updated_at = excluded.updated_at,
+         state_generation = MAX(device_keys.state_generation, excluded.state_generation),
          -- Solo una reactivación (con contraseña) devuelve el dispositivo a la
          -- vida. Si la retirada se confirma entre la lectura y la escritura,
          -- este CASE impide que una reposición la deshaga sin contraseña.
@@ -296,6 +365,7 @@ export async function publishDevice(
       input.signature,
       now,
       now,
+      input.stateGeneration ?? 0,
       currentChange === "reactivation" ? 1 : 0,
     );
     // El directorio es un registro: cada cambio que importa deja su línea. El
@@ -319,6 +389,13 @@ export async function publishDevice(
         userId,
         input.deviceId,
       );
+      // Los identificadores de OTK se reinician con una identidad nueva
+      // (libolm y vodozemac empiezan en el mismo contador). Conservar los
+      // tombstones de la identidad anterior haría que las claves nuevas se
+      // descartaran como «ya usadas».
+      db.prepare(
+        "DELETE FROM device_one_time_keys_used WHERE user_id = ? AND device_id = ?",
+      ).run(userId, input.deviceId);
     }
 
     const insertar = db.prepare(

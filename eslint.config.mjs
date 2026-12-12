@@ -14,6 +14,11 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // libolm compilado: lo copia `scripts/olm-assets.ts` y no es nuestro.
     "public/olm/**",
+    // vodozemac compilado: lo copia `scripts/vodozemac-assets.ts`.
+    "public/vodozemac/**",
+    // Artefactos generados por `npm run vodozemac:build`.
+    "src/lib/vodozemac/pkg-web/**",
+    "src/lib/vodozemac/pkg-node/**",
   ]),
 ]);
 

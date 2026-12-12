@@ -22,15 +22,26 @@ src/
     styles/            tokens, typography, structure, cards, dialogs, detail pages
   components/          server shell and interactive islands
   lib/
-    db/                connection, base schema (v2), migrations (v3–v85), seed
+    db/                connection, base schema (v2), migrations (v3–v86), seed
     repo/              SQL queries per domain; `repo.ts` only re-exports
     validation.ts      Zod schemas with translated messages
     secret-box.ts      reversible encryption with a key ring (TOTP)
     e2e.ts             end-to-end encryption (ECDH + HKDF + AES-GCM)
     e2e-v2*.ts         device identity, ratchet, key directory and safety numbers
+    e2e-ratchet.ts     common Olm backend contract
+    e2e-libolm.ts      libolm backend adapter
+    e2e-vodozemac.ts   vodozemac backend adapter
+    e2e-v2-device-v2.ts  v2 message path over vodozemac
+    e2e-migration.ts   account/session migration and trust capabilities
+    e2e-recovery.ts    identity recovery state machine and pending operations
+    e2e-v2-migrate.ts  client migration, server verification and OTK renewal
+    e2e-v2-server.ts   device HTTP API shared by the bridge and migration
+    e2e-locks.ts       per-account Web Locks wrapper
+    e2e-rollout.ts     C2.5 cohort flag and stable canary bucket
+    vodozemac-runtime.ts  WASM loader and integrity verification
     route.ts           route wrapper: session, body, quota, errors
-tests/                 1190 unit and integration tests (160 files)
-e2e/                   14 spec files; 94 browser tests in Chromium with Playwright (+ WebCrypto smoke in Firefox and WebKit)
+tests/                 1243 unit and integration tests (167 files)
+e2e/                   15 spec files; 95 browser tests in Chromium with Playwright (+ WebCrypto smoke in Firefox and WebKit)
 deploy/                systemd, nginx, environment template and guide
 ```
 
@@ -104,7 +115,7 @@ The API has 98 route files under `src/app/api`. `route()` (`src/lib/route.ts`) a
 - `appeals` keeps a snapshot of the sanction (reason, date and sanctioner), the appeal text and its review, including whether it was reviewed by the team or by an external reviewer and that person's name; a partial unique index allows only one open appeal per sanction.
 - Provenance: every copy created by closing an exchange keeps `from_listing_id` (where it came from) and `from_request_id` (which exchange; unique, so a retry cannot duplicate the copy). `getCopyJourney()` walks that chain and returns an **aggregate** journey — ordered cities, month and year, and accumulated kilometres — with no names or identifiers; a stop whose owner hides their city (v48) carries no city and does not add kilometres. `users.show_journey` (v56, on by default) lets the current owner hide the whole journey: it then returns nothing for everyone else and stays visible to them, marked as hidden.
 
-Migrations are versioned with `PRAGMA user_version` (currently v85). A new installation starts from `SCHEMA_V2` and its indexes and runs the 83 steps up to v85; existing ones climb the ladder in `src/lib/db/migrations.ts`, which preserves the data still in use; migrations that retire a feature delete its own schema and data (v61, v65, v67). The most relevant for reading today's code are:
+Migrations are versioned with `PRAGMA user_version` (currently v86). A new installation starts from `SCHEMA_V2` and its indexes and runs the 84 steps up to v86; existing ones climb the ladder in `src/lib/db/migrations.ts`, which preserves the data still in use; migrations that retire a feature delete its own schema and data (v61, v65, v67). The most relevant for reading today's code are:
 
 - **v40** — One key slot per platform (the browser uses `web`) and one encrypted envelope per key.
 - **v44** — When an exchange closes, the receiver gets a copy of their own.
@@ -141,6 +152,7 @@ Migrations are versioned with `PRAGMA user_version` (currently v85). A new insta
 - **v83** — Saved-search alerts store a composite cursor `(created_at, listing_id)`, so a batch boundary cannot skip listings published in the same millisecond, and category/language/condition indexes support the facets.
 - **v84** — Duplicate `want` notifications are removed and a partial unique index on `(user_id, listing_id)` prevents two maintenance passes from notifying the same listing twice.
 - **v85** — Indexes for activity walls (`events.actor_id`), request ordering (`requests.updated_at`), notifications, reviews, blocks, direct-message reads, comment likes, newsletter tokens and book recency, avoiding full scans on hot paths.
+- **v86** — Monotonic `device_keys.state_generation` checkpoint used to reject stale local E2E state; OTK available/claimed IDs remain derived from the existing one-time-key tables.
 
 The detail of every step lives in that file and in its git history.
 
@@ -278,9 +290,9 @@ The canonical template is `deploy/env.example`: it holds the variables an operat
 
 ## Tests and continuous integration
 
-`npm test` runs 1190 unit and integration tests in 160 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 94 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
+`npm test` runs 1243 unit and integration tests in 167 files (Node test runner on SQLite in memory), and `npm run test:e2e` adds 95 browser tests in Chromium, starting its own server on port 3100; `npm run test:e2e:smoke` runs the WebCrypto/IndexedDB smoke in Firefox and WebKit.
 
-`npm run test:coverage` enforces minimum thresholds of 92 % lines, 80 % branches and 88 % functions. Two of the browser tests are guards rather than features: `e2e/accesibilidad.spec.ts` runs **axe** (WCAG 2.0/2.1 A and AA) on the home page, the catalogue, a copy page and the sign-in dialog and fails on `serious` or `critical` findings, and `e2e/rendimiento.spec.ts` checks that a catalogue visit stays under a **byte budget** and that no single image goes over 250 KB — the guard against covers going back to the 1.3 MB originals. The budget is measured against the production build, so it only runs in CI. Continuous integration (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, `test`, `test:coverage`, `build`, `npm audit --omit=dev`, the browser tests and a build of the Docker image, which is then scanned with Trivy. The image scan only fails on **critical vulnerabilities that have a fix**; `npm audit --omit=dev` follows npm's rule and can also fail on high or unfixed advisories.
+`npm run test:coverage` enforces minimum thresholds of 92 % lines, 80 % branches and 88 % functions. Two of the browser tests are guards rather than features: `e2e/accesibilidad.spec.ts` runs **axe** (WCAG 2.0/2.1 A and AA) on the home page, the catalogue, a copy page and the sign-in dialog and fails on `serious` or `critical` findings, and `e2e/rendimiento.spec.ts` checks that a catalogue visit stays under a **byte budget** and that no single image goes over 250 KB — the guard against covers going back to the 1.3 MB originals. The budget is measured against the production build, so it only runs in CI. Continuous integration (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, `test`, `test:coverage`, `build`, `npm audit --omit=dev`, the browser tests and a build of the Docker image, which is then scanned with Trivy. A separate `vodozemac` job compiles the Rust/WASM wrapper, runs `fmt`/`clippy`, the backend contract, the C2.2 migration/classification checks, the C2.4 client/server migration integration, the libolm interoperability suite, the WASM integrity check and a browser smoke in Chromium, Firefox and WebKit. The image scan only fails on **critical vulnerabilities that have a fix**; `npm audit --omit=dev` follows npm's rule and can also fail on high or unfixed advisories.
 
 Every run publishes a **CycloneDX SBOM** (`npm sbom`) with the production dependencies, so an advisory can be traced back to a deployment. Tags (`v*`) go through `.github/workflows/release.yml`: GHCR image pinned by digest, SLSA provenance, image SBOM, cosign keyless signature and a release with `SHA256SUMS` and the image reference. `tests/no-secrets.test.ts` scans the working tree for credentials (Brevo keys, GitHub tokens, private keys, 32-byte keys assigned to a key-like variable), locally and in CI, without any service; it does not replace reviewing the git history. Static analysis (CodeQL, `security-extended`) lives in `.github/workflows/codeql.yml` and is also scheduled weekly.
 

@@ -43,3 +43,9 @@ test("un almacén roto no se confunde con no tener dispositivo", async () => {
     /No se pudo abrir el dispositivo/,
   );
 });
+
+
+test("abrir la sesión con el almacén roto no simula un dispositivo", async () => {
+  const bridge = await import("../src/lib/e2e-v2-chat.ts");
+  await assert.rejects(() => bridge.loadV2Session("usr_ana"));
+});

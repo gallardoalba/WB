@@ -1474,6 +1474,22 @@ export const DE = {
   "Escribe el código de 6 dígitos de tu aplicación o uno de los códigos de recuperación que guardaste.": "Gib den 6-stelligen Code deiner App ein oder einen der Wiederherstellungscodes, die du gespeichert hast.",
   "Abre tu aplicación de autenticación y escribe el código de 6 dígitos, o uno de tus códigos de recuperación.": "Öffne deine Authentifizierungs-App und gib den 6-stelligen Code ein oder einen deiner Wiederherstellungscodes.",
 
+  "Algunas sesiones antiguas solo pueden recibir; los mensajes nuevos abrirán una sesión nueva.": "Einige alte Sitzungen können nur empfangen; neue Nachrichten öffnen eine neue Sitzung.",
+  "Algunas sesiones migradas no se han podido probar con el otro extremo; si fallan, se abrirá una nueva.": "Einige migrierte Sitzungen konnten nicht mit der Gegenseite geprüft werden; wenn sie fehlschlagen, wird eine neue geöffnet.",
+  "El dispositivo se migró, pero no se pudieron reponer sus claves de un solo uso. Se reintentará.": "Das Gerät wurde migriert, aber seine Einmal-Schlüssel konnten nicht erneuert werden. Es wird erneut versucht.",
+  "Migrar el cifrado de este navegador a vodozemac conserva la identidad y las sesiones existentes.": "Die Verschlüsselung dieses Browsers auf vodozemac zu migrieren, bewahrt Identität und bestehende Sitzungen.",
+  "Migrar a vodozemac": "Auf vodozemac migrieren",
+  "Migrando…": "Migriere…",
+  "Este navegador usa vodozemac.": "Dieser Browser verwendet vodozemac.",
+  "La recuperación del cifrado quedó a medias. Introduce tu contraseña para terminarla.": "Die Wiederherstellung der Verschlüsselung wurde unterbrochen. Gib dein Passwort ein, um sie abzuschließen.",
+  "Reanudar recuperación": "Wiederherstellung fortsetzen",
+  "Reanudando…": "Setze fort…",
+  "Cifrado migrado a vodozemac en este navegador.": "Verschlüsselung in diesem Browser auf vodozemac migriert.",
+  "Dispositivo recuperado.": "Gerät wiederhergestellt.",
+  "No se pudo migrar el cifrado.": "Die Verschlüsselung konnte nicht migriert werden.",
+  "No se pudo reanudar la recuperación.": "Die Wiederherstellung konnte nicht fortgesetzt werden.",
+  Entendido: "Verstanden",
+
 } satisfies Dictionary;
 
 /**
@@ -2922,6 +2938,22 @@ export const EN = {
   "Tu cuenta usa ahora {email}. A partir de ahora entra con esa dirección.": "Your account now uses {email}. From now on, sign in with that address.",
   "Escribe el código de 6 dígitos de tu aplicación o uno de los códigos de recuperación que guardaste.": "Enter the 6-digit code from your app or one of the recovery codes you saved.",
   "Abre tu aplicación de autenticación y escribe el código de 6 dígitos, o uno de tus códigos de recuperación.": "Open your authenticator app and enter the 6-digit code, or one of your recovery codes.",
+
+  "Algunas sesiones antiguas solo pueden recibir; los mensajes nuevos abrirán una sesión nueva.": "Some old sessions can only receive; new messages will open a new session.",
+  "Algunas sesiones migradas no se han podido probar con el otro extremo; si fallan, se abrirá una nueva.": "Some migrated sessions could not be tested with the other side; if they fail, a new one will be opened.",
+  "El dispositivo se migró, pero no se pudieron reponer sus claves de un solo uso. Se reintentará.": "The device was migrated, but its one-time keys could not be replenished. It will be retried.",
+  "Migrar el cifrado de este navegador a vodozemac conserva la identidad y las sesiones existentes.": "Migrating this browser's encryption to vodozemac keeps the identity and existing sessions.",
+  "Migrar a vodozemac": "Migrate to vodozemac",
+  "Migrando…": "Migrating…",
+  "Este navegador usa vodozemac.": "This browser uses vodozemac.",
+  "La recuperación del cifrado quedó a medias. Introduce tu contraseña para terminarla.": "The encryption recovery was interrupted. Enter your password to finish it.",
+  "Reanudar recuperación": "Resume recovery",
+  "Reanudando…": "Resuming…",
+  "Cifrado migrado a vodozemac en este navegador.": "Encryption migrated to vodozemac in this browser.",
+  "Dispositivo recuperado.": "Device recovered.",
+  "No se pudo migrar el cifrado.": "The encryption could not be migrated.",
+  "No se pudo reanudar la recuperación.": "The recovery could not be resumed.",
+  Entendido: "Got it",
 
 } satisfies Dictionary;
 

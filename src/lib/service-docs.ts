@@ -2,7 +2,7 @@ import { REPOSITORY } from "./brand";
 import { pick, type Locale } from "./locale";
 import type { TechnicalDocument } from "./technical";
 
-const updated = "2026-12-08";
+const updated = "2026-12-12";
 const t = (locale: Locale, es: string, de: string, en: string) => pick(locale, { es, de, en });
 
 export function helpDocument(locale: Locale): TechnicalDocument {
@@ -557,6 +557,50 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
       ),
     ],
     sections: [
+      {
+        id: "1-3-0",
+        heading: "1.3.0",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "El cifrado de extremo a extremo incorpora un backend vodozemac y una migración explícita. La migración solo se ofrece si el operador activa la cohorte; por defecto este navegador sigue con libolm.",
+              "Die Ende-zu-Ende-Verschlüsselung erhält ein vodozemac-Backend und eine ausdrückliche Migration. Sie wird nur angeboten, wenn der Betrieb die Kohorte aktiviert; standardmäßig bleibt dieser Browser bei libolm.",
+              "End-to-end encryption gains a vodozemac backend and an explicit migration. It is only offered when the operator enables the cohort; by default this browser stays on libolm.",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "El checkpoint de estado va firmado y el servidor rechaza uno manipulado; una restauración local antigua falla cerrada.",
+                "Der Zustands-Checkpoint wird signiert und der Server weist manipulierte Werte zurück; eine ältere lokale Wiederherstellung schlägt geschlossen fehl.",
+                "The state checkpoint is signed and the server rejects tampered values; an older local restore fails closed.",
+              ),
+              t(
+                locale,
+                "Las claves de un solo uso se reponen también en el camino vodozemac, con la operación pendiente persistida antes de publicar.",
+                "Einmal-Schlüssel werden auch im vodozemac-Pfad erneuert; der ausstehende Vorgang wird vor dem Veröffentlichen gespeichert.",
+                "One-time keys are replenished in the vodozemac path too, with the pending operation persisted before publishing.",
+              ),
+              t(
+                locale,
+                "La recuperación de identidad se reanuda si se cierra la pestaña y los avisos de migración ya no se pierden al recargar.",
+                "Die Identitätswiederherstellung wird nach dem Schließen des Tabs fortgesetzt, und Migrationshinweise gehen beim Neuladen nicht mehr verloren.",
+                "Identity recovery resumes after closing the tab, and migration notices are no longer lost on reload.",
+              ),
+              t(
+                locale,
+                "IndexedDB maneja los bloqueos entre pestañas y versiones, y el WASM de vodozemac se verifica contra su manifiesto de integridad antes de cargarse.",
+                "IndexedDB behandelt Sperren zwischen Tabs und Versionen, und das vodozemac-WASM wird vor dem Laden gegen sein Integritätsmanifest geprüft.",
+                "IndexedDB handles tab and version locking, and the vodozemac WASM is checked against its integrity manifest before loading.",
+              ),
+            ],
+          },
+        ],
+      },
       {
         id: "1-2-4",
         heading: "1.2.4",

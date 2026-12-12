@@ -67,7 +67,7 @@ test("la documentación técnica coincide en rutas, E2E, exportación y modelo d
   const joined = all.join("\n");
 
   assert.match(joined, /98 (?:rutas|Routen|route files)/);
-  assert.match(joined, /14 (?:ficheros|Dateien|spec files)/);
+  assert.match(joined, /15 (?:ficheros|Dateien|spec files)/);
   assert.match(joined, /POST \/api\/account\/export/);
   assert.match(joined, /work_id/);
   assert.doesNotMatch(joined, /75 Routen|99 (?:rutas|Routen|route files)|13 (?:ficheros|Dateien|spec files)/);
