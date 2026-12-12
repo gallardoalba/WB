@@ -702,6 +702,9 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.3.4** (12 December 2026): no wire-format change; documentation-only
+  release. It records the active vodozemac rollout, the reproducible WASM hash,
+  the Rust SBOM and the pending external audit.
 - **1.3.3** (12 December 2026): no wire-format change. The decryption fallback
   only discards an imported session that has not yet decrypted; a message from
   an old libolm session cannot remove a new vodozemac session. The WASM build is
