@@ -11,9 +11,11 @@ El bucket se calcula con la cuenta, no con la pestaña ni el dispositivo: una
 cuenta no salta de cohorte al recargar. La migración sigue siendo una acción
 explícita de la persona; el flag solo decide si se le ofrece.
 
-**Aviso C2.6:** el camino de envío/recepción v2 ya está implementado, pero no
-se debe abrir un canario real hasta cerrar recuperación A02/G2, OTK A04/A09 y la
-auditoría externa.
+**Decisión operativa 1.3.1:** el rollout se activa por defecto (`all`) para
+todas las cuentas. La auditoría externa C2.6 sigue pendiente; esta activación es
+una decisión del operador. El workflow de release compila el WASM y sus assets y
+los incrusta en la imagen; apagarlo exige publicar una imagen nueva con
+`NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT=off` (o fijar `vars` del repositorio).
 
 ## Orden de despliegue
 

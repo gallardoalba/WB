@@ -688,6 +688,9 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.3.1** (12 December 2026): no wire-format change. The vodozemac backend and
+  migration are enabled by default at build time; the cohort flag stays an
+  operator decision embedded in the client bundle.
 - **1.3.0** (12 December 2026): the Olm envelope format does not change. Device
   publication accepts an optional signed `state_generation` checkpoint
   (`wanderbibliothek:v2:state|<device_id>|<generation>`) to reject a stale

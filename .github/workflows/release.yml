@@ -57,6 +57,22 @@ jobs:
             exit 1
           }
 
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Los assets del wrapper se compilan aquí y entran en el contexto de
+      # Docker. La imagen no lleva Rust: solo el artefacto ya construido.
+      - name: Instalar Rust y wasm-bindgen
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.97.1
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked --force
+
+      - name: Preparar assets de vodozemac
+        run: |
+          npm run vodozemac:build
+          npm run vodozemac:assets
+
       # GHCR exige el nombre en minúsculas; `github.repository` conserva las
       # mayúsculas del repositorio.
       - name: Nombre de la imagen
@@ -95,13 +111,30 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # El rollout es de compilación: se incrusta en el bundle. Por
+          # defecto queda activo para todas las cuentas; un `vars` del
+          # repositorio puede ponerlo en `off` o `canary` sin tocar código.
           build-args: |
             APP_COMMIT_SHA=${{ github.sha }}
             APP_BUILD_TIME=${{ steps.stamp.outputs.built }}
+            NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT=${{ vars.NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT || 'all' }}
+            NEXT_PUBLIC_E2E_VODOZEMAC_CANARY=${{ vars.NEXT_PUBLIC_E2E_VODOZEMAC_CANARY || '100' }}
           # `mode=max` incluye las dependencias y el contexto, no solo el
           # resultado: es lo que permite reconstruir el porqué de la imagen.
           provenance: mode=max
           sbom: true
+
+      - name: Verificar assets y flag en la imagen
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker run --rm --entrypoint sh "${IMAGE}@${DIGEST}" -c '
+            test -f public/vodozemac/integrity.json &&
+            test -f public/vodozemac/vodozemac_wrapper_bg.wasm &&
+            test -f public/vodozemac/vodozemac_wrapper.js &&
+            grep -Rqs "E2E_VODOZEMAC_ROLLOUT:\"" .next/static/chunks
+          '
 
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
 

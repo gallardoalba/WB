@@ -558,6 +558,38 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
     ],
     sections: [
       {
+        id: "1-3-1",
+        heading: "1.3.1",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "La migración de libolm a vodozemac queda activada por defecto. Sigue siendo una acción explícita en «Mi cuenta»: cada persona decide cuándo migrar este navegador.",
+              "Die Migration von libolm auf vodozemac ist standardmäßig aktiviert. Sie bleibt eine ausdrückliche Aktion unter „Mein Konto“: Jede Person entscheidet, wann dieser Browser migriert wird.",
+              "The migration from libolm to vodozemac is enabled by default. It remains an explicit action in “My account”: each person decides when to migrate this browser.",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "La cohorte se incrusta al compilar la imagen; cambiarla en el entorno del contenedor no basta. Para apagarla hay que publicar una imagen nueva con el flag en «off».",
+                "Die Kohorte wird beim Bauen des Images eingebettet; eine Änderung in der Container-Umgebung reicht nicht. Zum Abschalten muss ein neues Image mit dem Flag auf „off“ veröffentlicht werden.",
+                "The cohort is baked in when the image is built; changing the container environment is not enough. Disabling it requires publishing a new image with the flag set to “off”.",
+              ),
+              t(
+                locale,
+                "El dispositivo migrado conserva identidad y sesiones; la recuperación interrumpida se reanuda y los avisos de migración persisten.",
+                "Das migrierte Gerät behält Identität und Sitzungen; eine unterbrochene Wiederherstellung wird fortgesetzt und Migrationshinweise bleiben erhalten.",
+                "The migrated device keeps its identity and sessions; an interrupted recovery resumes and migration notices persist.",
+              ),
+            ],
+          },
+        ],
+      },
+      {
         id: "1-3-0",
         heading: "1.3.0",
         blocks: [
