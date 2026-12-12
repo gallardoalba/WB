@@ -19,3 +19,9 @@ docker-compose.yml
 .env
 .env.*
 !.env.example
+
+# Artefactos de Rust: al contenedor solo entra el resultado copiado a
+# public/vodozemac; el workflow de release lo construye antes del docker build.
+src/lib/vodozemac/target
+src/lib/vodozemac/pkg-web
+src/lib/vodozemac/pkg-node

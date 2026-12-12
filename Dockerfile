@@ -38,7 +38,14 @@ FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG APP_COMMIT_SHA=""
-ENV APP_COMMIT_SHA=$APP_COMMIT_SHA
+# El rollout de vodozemac se incrusta en el bundle del cliente al compilar.
+# Los assets de `public/vodozemac` los prepara el workflow de release antes de
+# construir la imagen; `prebuild` falla si el flag está activo y faltan.
+ARG NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT="off"
+ARG NEXT_PUBLIC_E2E_VODOZEMAC_CANARY="0"
+ENV APP_COMMIT_SHA=$APP_COMMIT_SHA \
+    NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT=$NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT \
+    NEXT_PUBLIC_E2E_VODOZEMAC_CANARY=$NEXT_PUBLIC_E2E_VODOZEMAC_CANARY
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
