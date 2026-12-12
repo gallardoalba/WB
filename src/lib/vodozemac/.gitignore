@@ -2,3 +2,4 @@
 /pkg-node/
 /pkg-web/
 /target/
+/rust-sbom.json

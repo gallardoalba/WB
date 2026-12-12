@@ -208,6 +208,12 @@ async function decryptActive(
       protocol: record.protocol,
       pickle: active.pickle(session.state.pickleKey),
     };
+    // Una sesión importada que ya ha descifrado deja de ser sospechosa: si más
+    // adelante gana la legacy será por un mensaje antiguo, no por una
+    // importación rota.
+    if (session.state.sessionStatus?.[key] === "imported-unverified") {
+      delete session.state.sessionStatus[key];
+    }
     return text;
   } finally {
     active.free();
@@ -226,11 +232,14 @@ async function decryptLegacy(
   try {
     const text = v2.decrypt(legacy as unknown as v2.OlmSession, envelope, conversation);
     (session.state.legacySessions ??= {})[key] = legacy.pickle(session.state.pickleKey);
-    // La sesión vodozemac no abrió este mensaje; si se usara para enviar, los
-    // mensajes salientes podrían quedar ilegibles para el otro extremo. Se
-    // descarta: el próximo envío abre una sesión nueva y la legacy conserva el
-    // historial.
-    delete session.state.sessions[key];
+    // Solo se descarta una sesión **importada y aún no probada**: si fuera una
+    // sesión nueva, o una importada que ya descifró, el fallback puede ser un
+    // mensaje antiguo del peer y borrarla haría ilegibles los mensajes de la
+    // sesión activa.
+    if (session.state.sessionStatus?.[key] === "imported-unverified") {
+      delete session.state.sessions[key];
+      delete session.state.sessionStatus[key];
+    }
     return text;
   } finally {
     legacy.free();

@@ -1,5 +1,10 @@
 # Paquete de auditoría C2.6 (en revisión, no aprobado)
 
+> **Nota posterior (2026-12-12):** este paquete describe el estado auditado en
+> `5f347e7`; no es una aprobación. La release 1.3.1 activó `all` por decisión
+> operativa, y 1.3.2/1.3.3 corrigieron el fallback, la recuperación y la
+> reproducibilidad. La auditoría externa sigue pendiente.
+
 - **Estado:** C2.6 **en revisión**. No es una aprobación ni una certificación.
   La auditoría externa todavía no se ha realizado.
 - **Fecha:** 2026-12-08.
@@ -80,6 +85,7 @@ incompleta**, no de fuga de claves:
 
 ## Decisión
 
-**C2.6 no aprobado.** El paquete está listo para revisión, pero los bloqueos
-anteriores impiden aceptar la migración o abrir un canario. No se debe habilitar
-`NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT=all` con el código actual.
+**C2.6 no aprobado en la fecha de este paquete.** Los bloqueos anteriores
+impedían aceptar la migración o abrir un canario; la activación posterior de
+`NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT=all` (1.3.1) es una decisión operativa, no
+una aprobación. La auditoría externa sigue pendiente.

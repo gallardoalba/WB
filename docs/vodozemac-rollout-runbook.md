@@ -17,6 +17,10 @@ una decisión del operador. El workflow de release compila el WASM y sus assets 
 los incrusta en la imagen; apagarlo exige publicar una imagen nueva con
 `NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT=off` (o fijar `vars` del repositorio).
 
+La 1.3.2 corrigió el fallback y la persistencia de recuperación; la 1.3.3 limita
+el descarte de sesiones a las importadas no verificadas, hace reproducible el
+WASM y verifica su hash de referencia en CI y en la release.
+
 ## Orden de despliegue
 
 0. **Assets:** antes de compilar con `canary` o `all`, ejecutar

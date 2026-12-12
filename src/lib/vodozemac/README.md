@@ -32,7 +32,10 @@ npm run vodozemac:interop
 `integrity.json` y `build-manifest.json`; los dos directorios y `target/` están
 ignorados por git. No se usa `wasm-opt`: el hash depende solo de la toolchain
 fijada, la dependencia y el código. `vodozemac:verify` compara el WASM con el
-hash de referencia versionado en `src/lib/vodozemac/wasm.sha256`.
+hash de referencia versionado en `src/lib/vodozemac/wasm.sha256`. Desde 1.3.3 la
+build normaliza las rutas de Cargo con `--remap-path-prefix`; el hash de
+referencia es el de esa build reproducible y CI lo comprueba en modo estricto.
+Los informes C1 conservan el hash de su compilación original.
 `vodozemac:interop` ejecuta las pruebas contra el `@matrix-org/olm` que ya usa la
 aplicación. `vodozemac:smoke` verifica el SHA-256 del WASM antes de inicializarlo
 y lo prueba en Chromium, Firefox y WebKit (configurable con
