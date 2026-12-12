@@ -558,6 +558,21 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
     ],
     sections: [
       {
+        id: "1-3-4",
+        heading: "1.3.4",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Actualización de documentación: se refleja el estado real de la migración a vodozemac (backend, rollout activo, fallback legacy y auditoría externa pendiente), el hash reproducible del WASM, el SBOM de Rust y el procedimiento de despliegue. Sin cambios de protocolo ni de comportamiento.",
+              "Dokumentationsaktualisierung: Der tatsächliche Stand der vodozemac-Migration (Backend, aktiver Rollout, Legacy-Fallback und ausstehende externe Prüfung), der reproduzierbare WASM-Hash, das Rust-SBOM und das Deployment-Verfahren werden wiedergegeben. Keine Änderungen am Protokoll oder Verhalten.",
+              "Documentation update: reflects the actual state of the vodozemac migration (backend, active rollout, legacy fallback and pending external audit), the reproducible WASM hash, the Rust SBOM and the deployment procedure. No protocol or behaviour changes.",
+            ),
+          },
+        ],
+      },
+      {
         id: "1-3-3",
         heading: "1.3.3",
         blocks: [
