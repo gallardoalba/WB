@@ -558,6 +558,44 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
     ],
     sections: [
       {
+        id: "1-3-2",
+        heading: "1.3.2",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Correcciones del cifrado vodozemac tras la auditoría del camino de descifrado y migración:",
+              "Korrekturen der vodozemac-Verschlüsselung nach der Prüfung von Entschlüsselung und Migration:",
+              "Fixes to vodozemac encryption after auditing decryption and migration:",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "Si una sesión migrada no se puede abrir con vodozemac y se recupera con la copia libolm, se descarta la sesión vodozemac rota: el siguiente envío abre una sesión nueva y el otro extremo puede leer los mensajes.",
+                "Kann eine migrierte Sitzung nicht mit vodozemac geöffnet werden und wird über die libolm-Kopie wiederhergestellt, wird die defekte vodozemac-Sitzung verworfen: Der nächste Versand öffnet eine neue Sitzung und die Gegenseite kann die Nachrichten lesen.",
+                "If a migrated session cannot be opened with vodozemac and is recovered via the libolm copy, the broken vodozemac session is discarded: the next send opens a new session and the other side can read the messages.",
+              ),
+              t(
+                locale,
+                "La recuperación de identidad se persiste y sobrevive a una recarga, incluida la que se ofrece tras detectar un estado local restaurado; el formulario avisa de que la identidad y el número de seguridad cambian.",
+                "Die Identitätswiederherstellung wird gespeichert und übersteht ein Neuladen, auch die nach einem erkannten wiederhergestellten lokalen Zustand; das Formular weist darauf hin, dass sich Identität und Sicherheitsnummer ändern.",
+                "Identity recovery is persisted and survives a reload, including the one offered after detecting a restored local state; the form warns that the identity and safety number change.",
+              ),
+              t(
+                locale,
+                "Si la migración termina pero las claves de un solo uso quedan pendientes, el mensaje de éxito lo dice en vez de dar la migración por completa.",
+                "Wenn die Migration endet, aber Einmal-Schlüssel ausstehen, sagt die Erfolgsmeldung dies, statt die Migration als vollständig darzustellen.",
+                "If migration finishes but one-time keys are still pending, the success message says so instead of presenting the migration as complete.",
+              ),
+            ],
+          },
+        ],
+      },
+      {
         id: "1-3-1",
         heading: "1.3.1",
         blocks: [

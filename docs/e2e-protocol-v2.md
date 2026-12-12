@@ -688,6 +688,9 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.3.2** (12 December 2026): no wire-format change. Decryption fallback and
+  recovery fixes: a migrated session recovered through libolm discards the
+  broken vodozemac session, and identity recovery is persisted across reloads.
 - **1.3.1** (12 December 2026): no wire-format change. The vodozemac backend and
   migration are enabled by default at build time; the cohort flag stays an
   operator decision embedded in the client bundle.

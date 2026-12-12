@@ -155,6 +155,61 @@ async function verifyRemote(
 }
 
 /**
+ * Persiste una recuperación pendiente para que sobreviva a una recarga.
+ *
+ * Si ya hay un estado v2 se conserva y se le añade `recovery`; si solo hay v1
+ * se escribe el estado v2 mínimo con la cuenta libolm y las sesiones legacy.
+ * Un fallo de persistencia no impide devolver la recuperación, que la interfaz
+ * puede ofrecer igualmente.
+ */
+async function persistV2Recovery(
+  store: DeviceStoreV2,
+  userId: string,
+  oldDeviceId: string,
+  fallback?: DeviceStateV2,
+): Promise<RecoveryState> {
+  const recovery = newRecoveryState(oldDeviceId);
+  let current: DeviceStateV2 | null = fallback ?? null;
+  if (!current) {
+    try {
+      current = await store.load(userId);
+    } catch {
+      current = null;
+    }
+  }
+  try {
+    if (current) {
+      if (current.recovery && current.recovery.state !== "completed") {
+        return current.recovery;
+      }
+      await store.save({
+        ...current,
+        recovery,
+        stateGeneration: current.stateGeneration + 1,
+      });
+      return recovery;
+    }
+    const v1 = await store.loadV1(userId);
+    if (v1) {
+      const { account, sessions, ...rest } = v1;
+      await store.save({
+        ...rest,
+        stateVersion: 2,
+        stateGeneration: 1,
+        accounts: { libolm: account },
+        sessions: {},
+        legacySessions: sessions,
+        recovery,
+      });
+    }
+  } catch {
+    // La recuperación se devuelve igualmente; sin persistencia no sobrevive a
+    // una recarga, pero el fallo original no se oculta.
+  }
+  return recovery;
+}
+
+/**
  * Migra un dispositivo v1 y reconcilia sus OTK con el servidor.
  *
  * Si la cuenta no se puede importar o la identidad no coincide, devuelve
@@ -195,7 +250,15 @@ export async function migrateClientDevice(input: {
           };
         });
       } catch (error) {
-        return failure(error);
+        const result = failure(error);
+        if (!result.ok && error instanceof MigrationAbort && error.recovery) {
+          await persistV2Recovery(
+            input.store,
+            input.userId,
+            error.recovery.oldDeviceId,
+          );
+        }
+        return result;
       }
       if (!migrated) return { ok: false as const, reason: "no-device" as const };
       let current: DeviceStateV2 = migrated;
@@ -212,28 +275,53 @@ export async function migrateClientDevice(input: {
       } catch (error) {
         if (error instanceof StateRestoreError) {
           // El servidor ya vio un estado más nuevo: restaurar aquí en silencio
-          // haría retroceder el ratchet. Se falla cerrado.
+          // haría retroceder el ratchet. Se falla cerrado y se deja preparada
+          // una recuperación que sobrevive a la recarga.
+          const recovery = await persistV2Recovery(
+            input.store,
+            input.userId,
+            current.deviceId,
+            current,
+          );
           return {
             ok: false as const,
             reason: "state-restore" as const,
             error: error.message,
+            recovery,
           };
         }
         if (error instanceof OwnDeviceError) {
+          const recovery = await persistV2Recovery(
+            input.store,
+            input.userId,
+            current.deviceId,
+            current,
+          );
           return {
             ok: false as const,
             reason: error.reason,
             error: error.message,
-            recovery: newRecoveryState(current.deviceId),
+            recovery,
           };
         }
         if (error instanceof RatchetError) {
           // La cuenta vodozemac recién importada no se puede abrir: no es un
-          // fallo de red y no se puede seguir como si nada.
+          // fallo de red y no se puede seguir como si nada. La recuperación
+          // nueva no necesita la cuenta rota.
+          const recovery = await persistV2Recovery(
+            input.store,
+            input.userId,
+            current.deviceId,
+            {
+              ...current,
+              accounts: { libolm: current.accounts.libolm },
+            },
+          );
           return {
             ok: false as const,
             reason: "storage" as const,
             error: error.message,
+            recovery,
           };
         }
         // Fallo de red u otro: la migración ya está guardada. El aviso se
