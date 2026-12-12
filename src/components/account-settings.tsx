@@ -468,7 +468,14 @@ export function AccountSettings({
       setV2Orphan(false);
       setMigrationNotices(result.notices);
       setMyDeviceId(await bridge.deviceIdFor(user.id).catch(() => null));
-      setV2Msg(t("Cifrado migrado a vodozemac en este navegador."));
+      const pendingOtk = result.notices.some((notice) => notice.kind === "otk-pending");
+      setV2Msg(
+        t(
+          pendingOtk
+            ? "Cifrado migrado a vodozemac; las claves de un solo uso se repondrán en breve."
+            : "Cifrado migrado a vodozemac en este navegador.",
+        ),
+      );
     } catch (caught) {
       setV2Error(caught instanceof Error ? caught.message : t("No se pudo migrar el cifrado."));
     } finally {
@@ -1457,6 +1464,11 @@ export function AccountSettings({
                     <p role="status">
                       {t(
                         "La recuperación del cifrado quedó a medias. Introduce tu contraseña para terminarla.",
+                      )}
+                    </p>
+                    <p className="form-note">
+                      {t(
+                        "La recuperación crea una identidad nueva: el número de seguridad cambiará y el historial local de este navegador puede dejar de estar disponible.",
                       )}
                     </p>
                     {v2Recovery.lastError && (

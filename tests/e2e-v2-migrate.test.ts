@@ -582,7 +582,7 @@ test("un almacén ilegible devuelve storage sin lanzar", async () => {
 
 
 test("una cuenta local que no abre pide recuperación sin crear identidad", async () => {
-  const store = new MigratingStore(v1State({ sessions: {} }));
+  const store = new MigratingStore(v1State());
   const result = await migrateClientDevice({
     userId: "usr_ana",
     store,
@@ -615,5 +615,119 @@ test("una cuenta local que no abre pide recuperación sin crear identidad", asyn
   assert.equal(result.reason, "account-import-failed");
   assert.match(result.error ?? "", /cuenta local rota/);
   assert.ok(result.recovery, "devuelve el estado inicial de recuperación");
-  assert.equal(store.v2, null, "no se escribe estado v2");
+  assert.ok(store.v2, "la recuperación queda persistida");
+  assert.equal(store.v2?.recovery?.state, "pending");
+  assert.equal(store.v2?.recovery?.oldDeviceId, "device-1");
+  assert.equal(store.v2?.accounts.libolm, "pickle-viejo");
+  assert.equal(
+    store.v2?.legacySessions?.["usr_bruno:device-b"],
+    "sesion-libolm",
+    "las sesiones legacy se conservan para el historial",
+  );
+});
+
+
+test("la recuperación por dispositivo ausente se persiste y se reanuda", async () => {
+  const store = new MigratingStore(v1State({ sessions: {} }));
+  let ownDeviceCalls = 0;
+  const flakyApi = api({
+    async ownDevices() {
+      ownDeviceCalls += 1;
+      return ownDeviceCalls === 1 ? [remoteDevice()] : [];
+    },
+  });
+  const backends = {
+    libolm: {
+      async unpickleAccount() {
+        return new FakeAccount();
+      },
+    } as unknown as MigrationBackends["libolm"],
+    vodozemac: {
+      async importAccount() {
+        return new FakeAccount();
+      },
+      async importSession() {
+        throw new Error("no usado");
+      },
+      async unpickleAccount() {
+        return new FakeAccount();
+      },
+      async unpickleSession() {
+        throw new Error("no usado");
+      },
+    },
+  };
+
+  const failed = await migrateClientDevice({
+    userId: "usr_ana",
+    store,
+    api: flakyApi,
+    backends,
+    lock: async (_userId, run) => run(),
+  });
+  assert.equal(failed.ok, false);
+  if (failed.ok) throw new Error("no debería migrar");
+  assert.equal(failed.reason, "device-not-published");
+  assert.ok(failed.recovery);
+  assert.equal(store.v2?.recovery?.state, "pending", "sobrevive a una recarga");
+
+  let revoked: string | null = null;
+  const recovered = await recoverClientDevice({
+    userId: "usr_ana",
+    store,
+    api: api(),
+    backends: BACKENDS,
+    createAccount: async () => new FakeAccount(),
+    password: "contraseña",
+    lock: async (_userId, run) => run(),
+    revokeDevice: async (deviceId) => {
+      revoked = deviceId;
+    },
+  });
+  assert.equal(recovered.ok, true);
+  assert.equal(store.v2?.recovery?.state, "completed");
+  assert.equal(revoked, "device-1");
+});
+
+test("una restauración del servidor deja una recuperación reanudable", async () => {
+  const store = new MigratingStore(v1State({ sessions: {} }));
+  const staleApi = api({
+    async ownDevices() {
+      return [remoteDevice({ stateGeneration: 5 })];
+    },
+  });
+  const backends = {
+    libolm: {
+      async unpickleAccount() {
+        return new FakeAccount();
+      },
+    } as unknown as MigrationBackends["libolm"],
+    vodozemac: {
+      async importAccount() {
+        return new FakeAccount();
+      },
+      async importSession() {
+        throw new Error("no usado");
+      },
+      async unpickleAccount() {
+        return new FakeAccount();
+      },
+      async unpickleSession() {
+        throw new Error("no usado");
+      },
+    },
+  };
+
+  const failed = await migrateClientDevice({
+    userId: "usr_ana",
+    store,
+    api: staleApi,
+    backends,
+    lock: async (_userId, run) => run(),
+  });
+  assert.equal(failed.ok, false);
+  if (failed.ok) throw new Error("no debería migrar");
+  assert.equal(failed.reason, "state-restore");
+  assert.ok(failed.recovery, "ofrece recuperación en vez de dejar el estado muerto");
+  assert.equal(store.v2?.recovery?.state, "pending");
 });

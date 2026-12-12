@@ -226,6 +226,11 @@ async function decryptLegacy(
   try {
     const text = v2.decrypt(legacy as unknown as v2.OlmSession, envelope, conversation);
     (session.state.legacySessions ??= {})[key] = legacy.pickle(session.state.pickleKey);
+    // La sesión vodozemac no abrió este mensaje; si se usara para enviar, los
+    // mensajes salientes podrían quedar ilegibles para el otro extremo. Se
+    // descarta: el próximo envío abre una sesión nueva y la legacy conserva el
+    // historial.
+    delete session.state.sessions[key];
     return text;
   } finally {
     legacy.free();
