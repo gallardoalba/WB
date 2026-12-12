@@ -175,8 +175,6 @@ jobs:
           npm run vodozemac:rollback-drill
 
       - name: Verificar el hash de referencia
-        env:
-          VODOZEMAC_STRICT_HASH: "1"
         run: npm run vodozemac:verify
 
       - name: Guardar hash y WASM

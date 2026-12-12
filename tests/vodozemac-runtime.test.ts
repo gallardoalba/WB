@@ -7,7 +7,11 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
 import { RatchetError } from "../src/lib/e2e-ratchet.ts";
-import { initVodozemac, setVodozemac } from "../src/lib/vodozemac-runtime.ts";
+import {
+  initVodozemac,
+  setVodozemac,
+  type VodozemacModule,
+} from "../src/lib/vodozemac-runtime.ts";
 
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
 const originalFetch = globalThis.fetch;
@@ -88,5 +92,32 @@ test("si falta el manifiesto o falla la red, no se inventa el artefacto", async 
   await assert.rejects(
     () => initVodozemac(),
     (error: unknown) => error instanceof RatchetError && error.kind === "integrity",
+  );
+});
+
+
+test("un módulo inyectado se inicializa sin navegador", async () => {
+  let initialized = false;
+  const injected = {
+    async default() {
+      initialized = true;
+    },
+    VodAccount: class {},
+    VodSession: class {},
+    verifySignature: () => true,
+  } as unknown as VodozemacModule;
+  setVodozemac(injected);
+
+  const loaded = await initVodozemac();
+  assert.equal(initialized, true);
+  assert.equal(loaded, injected);
+});
+
+test("sin navegador ni módulo inyectado falla cerrado", async () => {
+  setVodozemac(null);
+  delete (globalThis as { document?: unknown }).document;
+  await assert.rejects(
+    () => initVodozemac(),
+    (error: unknown) => error instanceof RatchetError && error.kind === "wasm",
   );
 });

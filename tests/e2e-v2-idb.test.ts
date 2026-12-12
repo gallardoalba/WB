@@ -27,6 +27,7 @@ class FakeRequest {
   onsuccess: Handler = null;
   onerror: Handler = null;
   onupgradeneeded: Handler = null;
+  onblocked: Handler = null;
   result: unknown = undefined;
   error: unknown = null;
 }
@@ -71,8 +72,11 @@ class FakeTransaction {
 class FakeDatabase {
   readonly stores = new Map<string, FakeStore>();
   abort = false;
+  closed = false;
 
-  close() {}
+  close() {
+    this.closed = true;
+  }
 
   get objectStoreNames() {
     return { contains: (name: string) => this.stores.has(name) };
@@ -92,14 +96,27 @@ class FakeDatabase {
   }
 }
 
-async function withFakeIndexedDb<T>(run: (db: FakeDatabase) => Promise<T>): Promise<T> {
+async function withFakeIndexedDb<T>(
+  run: (db: FakeDatabase) => Promise<T>,
+  options: { blockFirstOpen?: boolean; failOpenFirst?: boolean } = {},
+): Promise<T> {
   const database = new FakeDatabase();
+  let opens = 0;
   (globalThis as unknown as { indexedDB?: unknown }).indexedDB = {
     open() {
       const request = new FakeRequest();
+      const first = opens++ === 0;
+      const block = options.blockFirstOpen === true && first;
+      const fail = options.failOpenFirst === true && first;
       queueMicrotask(() => {
+        if (fail) {
+          request.error = new Error("apertura rota");
+          request.onerror?.();
+          return;
+        }
         (request as unknown as { result: FakeDatabase }).result = database;
         request.onupgradeneeded?.();
+        if (block) request.onblocked?.();
         request.onsuccess?.();
       });
       return request;
@@ -346,4 +363,40 @@ test("dos aperturas simultáneas de un almacén vacío acaban con la misma clave
     const leido = await store.load("usr_ana");
     assert.equal(leido?.deviceId, "dispositivo-de-prueba-01", "el estado se vuelve a abrir");
   });
+});
+
+
+test("una base bloqueada por otra pestaña falla sin colgarse y se reintenta", async () => {
+  await withFakeIndexedDb(
+    async (db) => {
+      const store = indexedDbStore();
+      await assert.rejects(() => store.load("usr_ana"), /Otra pestaña/);
+      assert.equal(db.closed, true, "la conexión que llega tarde se cierra");
+      assert.equal(await store.load("usr_ana"), null, "el reintento abre sin bloqueo");
+    },
+    { blockFirstOpen: true },
+  );
+});
+
+test("la conexión se cierra cuando otra pestaña pide actualizar la base", async () => {
+  await withFakeIndexedDb(async (db) => {
+    const store = indexedDbStore();
+    await store.load("usr_ana");
+    const handler = (db as unknown as { onversionchange?: () => void }).onversionchange;
+    assert.equal(typeof handler, "function");
+    handler?.();
+    assert.equal(db.closed, true);
+  });
+});
+
+
+test("un error al abrir IndexedDB se propaga y se puede reintentar", async () => {
+  await withFakeIndexedDb(
+    async () => {
+      const store = indexedDbStore();
+      await assert.rejects(() => store.load("usr_ana"), /apertura rota/);
+      assert.equal(await store.load("usr_ana"), null);
+    },
+    { failOpenFirst: true },
+  );
 });

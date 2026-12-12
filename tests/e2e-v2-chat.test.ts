@@ -52,3 +52,28 @@ test("guardar u olvidar el dispositivo sin almacén no rompe la página", async 
 test("activar sin almacén explica por qué no se puede", async () => {
   await assert.rejects(() => bridge.activateV2("usr_ana"), /no puede guardar/);
 });
+
+test("las ayudas de migración no fingen soporte sin almacén", async () => {
+  assert.equal(await bridge.hasVodozemacDevice("usr_ana"), false);
+  assert.equal(await bridge.pendingRecovery("usr_ana"), null);
+  assert.deepEqual(await bridge.migrationNotices("usr_ana"), []);
+  await bridge.dismissMigrationNotices("usr_ana");
+  assert.equal(bridge.migrationOffered("usr_ana"), false);
+});
+
+test("migrar o recuperar sin almacén explican el motivo", async () => {
+  const migrated = await bridge.migrateV2Device("usr_ana");
+  assert.equal(migrated.ok, false);
+  if (migrated.ok) throw new Error("no debería migrar sin almacén");
+  assert.equal(migrated.reason, "storage");
+
+  const recovered = await bridge.recoverV2Device("usr_ana");
+  assert.equal(recovered.ok, false);
+  if (recovered.ok) throw new Error("no debería recuperar sin almacén");
+  assert.equal(recovered.reason, "storage");
+});
+
+test("las operaciones locales sin almacén no lanzan por sorpresa", async () => {
+  assert.equal(await bridge.deviceKeysFor("usr_ana"), null);
+  await assert.rejects(() => bridge.forgetPeerV2("usr_ana", "usr_bruno"));
+});

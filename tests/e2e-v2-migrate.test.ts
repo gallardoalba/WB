@@ -18,8 +18,10 @@ import {
   StateVersionError,
   type DeviceStoreV2,
 } from "../src/lib/e2e-v2-idb.ts";
+import { migrateDeviceState } from "../src/lib/e2e-migration.ts";
 import {
   OwnDeviceError,
+  migrateClientDevice,
   reconcileOneTimeKeys,
   recoverClientDevice,
 } from "../src/lib/e2e-v2-migrate.ts";
@@ -422,3 +424,196 @@ test("una recuperación ya completada no vuelve a publicar ni revocar", async ()
   assert.equal(calls, 0);
 });
 
+
+
+class MigratingStore implements DeviceStoreV2 {
+  v2: DeviceStateV2 | null = null;
+
+  constructor(private readonly v1: DeviceState) {}
+
+  async load(): Promise<DeviceStateV2 | null> {
+    return this.v2 ? structuredClone(this.v2) : null;
+  }
+
+  async loadV1(): Promise<DeviceState | null> {
+    if (this.v2) throw new StateVersionError("El estado guardado ya es v2.");
+    return this.v1;
+  }
+
+  async save(value: DeviceStateV2): Promise<void> {
+    this.v2 = structuredClone(value);
+  }
+
+  async migrate(
+    _userId: string,
+    migrate: (state: DeviceState) => Promise<DeviceStateV2>,
+  ): Promise<DeviceStateV2 | null> {
+    if (this.v2) return this.v2;
+    const next = await migrate(this.v1);
+    this.v2 = structuredClone(next);
+    return next;
+  }
+}
+
+function v1State(overrides: Partial<DeviceState> = {}): DeviceState {
+  return {
+    userId: "usr_ana",
+    deviceId: "device-1",
+    account: "pickle-viejo",
+    sessions: { "usr_bruno:device-b": "sesion-libolm" },
+    pins: {},
+    pickleKey: KEY,
+    published: true,
+    ...overrides,
+  };
+}
+
+test("migrar un dispositivo v1 conserva la sesión legacy y repone OTK", async () => {
+  const store = new MigratingStore(v1State());
+  const published: Parameters<DeviceApi["publish"]>[0][] = [];
+  const backends = {
+    libolm: {
+      async unpickleAccount() {
+        return new FakeAccount();
+      },
+    } as unknown as MigrationBackends["libolm"],
+    vodozemac: {
+      async importAccount() {
+        return new FakeAccount();
+      },
+      async importSession() {
+        throw new Error("sesión no importable");
+      },
+      async unpickleAccount() {
+        return new FakeAccount();
+      },
+      async unpickleSession() {
+        throw new Error("no usado");
+      },
+    },
+  };
+
+  const result = await migrateClientDevice({
+    userId: "usr_ana",
+    store,
+    api: api({
+      async publish(input) {
+        published.push(structuredClone(input));
+        return { oneTimeKeys: input.oneTimeKeys.length };
+      },
+    }),
+    backends,
+    lock: async (_userId, run) => run(),
+  });
+
+  if (!result.ok) throw new Error(result.reason);
+  assert.equal(
+    result.state.sessionStatus?.["usr_bruno:device-b"],
+    "receive-only",
+  );
+  assert.equal(result.state.legacySessions?.["usr_bruno:device-b"], "sesion-libolm");
+  assert.ok(
+    result.notices.some((notice) => notice.kind === "receive-only"),
+    "la sesión legacy produce aviso",
+  );
+  assert.equal(published.length, 1);
+  assert.equal(published[0]!.stateSignature, "c".repeat(86));
+  assert.ok(store.v2, "la migración queda persistida");
+});
+
+test("una cuenta libolm que no se puede importar devuelve el motivo", async () => {
+  const outcome = await migrateDeviceState({
+    state: v1State({ sessions: {} }),
+    backends: {
+      libolm: {
+        async unpickleAccount() {
+          return new FakeAccount();
+        },
+      } as unknown as MigrationBackends["libolm"],
+      vodozemac: {
+        async importAccount() {
+          throw new Error("cuenta rota");
+        },
+        async importSession() {
+          throw new Error("no usado");
+        },
+        async unpickleAccount() {
+          throw new Error("no usado");
+        },
+        async unpickleSession() {
+          throw new Error("no usado");
+        },
+      },
+    },
+  });
+  assert.equal(outcome.ok, false);
+  if (outcome.ok) throw new Error("no debería migrar");
+  assert.equal(outcome.reason, "account-import-failed");
+  assert.match(outcome.error ?? "", /cuenta rota/);
+});
+
+
+test("un almacén ilegible devuelve storage sin lanzar", async () => {
+  const store: DeviceStoreV2 = {
+    async load() {
+      throw new Error("lectura rota");
+    },
+    async loadV1() {
+      throw new Error("lectura v1 rota");
+    },
+    async save() {},
+    async migrate() {
+      throw new Error("migración rota");
+    },
+  };
+  const result = await recoverClientDevice({
+    userId: "usr_ana",
+    store,
+    api: api(),
+    backends: BACKENDS,
+    createAccount: async () => new FakeAccount(),
+    lock: async (_userId, run) => run(),
+  });
+  assert.equal(result.ok, false);
+  if (result.ok) throw new Error("no debería recuperar");
+  assert.equal(result.reason, "storage");
+  assert.match(result.error ?? "", /lectura rota/);
+});
+
+
+test("una cuenta local que no abre pide recuperación sin crear identidad", async () => {
+  const store = new MigratingStore(v1State({ sessions: {} }));
+  const result = await migrateClientDevice({
+    userId: "usr_ana",
+    store,
+    api: api(),
+    backends: {
+      libolm: {
+        async unpickleAccount() {
+          throw new Error("cuenta local rota");
+        },
+      } as unknown as MigrationBackends["libolm"],
+      vodozemac: {
+        async importAccount() {
+          return new FakeAccount();
+        },
+        async importSession() {
+          throw new Error("no usado");
+        },
+        async unpickleAccount() {
+          return new FakeAccount();
+        },
+        async unpickleSession() {
+          throw new Error("no usado");
+        },
+      },
+    },
+    lock: async (_userId, run) => run(),
+  });
+  assert.equal(result.ok, false);
+  if (result.ok) throw new Error("no debería migrar");
+  assert.equal(result.reason, "account-import-failed");
+  assert.match(result.error ?? "", /cuenta local rota/);
+  assert.ok(result.recovery, "devuelve el estado inicial de recuperación");
+  assert.equal(store.v2, null, "no se escribe estado v2");
+});
