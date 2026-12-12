@@ -24,7 +24,7 @@
 | A13 | Cerrado | Clave lógica vs storage vs session id documentada. |
 | A14 | Parcial | Retención documentada; falta métrica operativa. |
 | A15 | Parcial | Sin logs de secretos; métricas permitidas no implementadas. |
-| A16 | Parcial | Toolchain fijada, sin optimizador opcional y hash de referencia; comparación cruzada pendiente. |
+| A16 | Parcial | Toolchain fijada, rutas de Cargo normalizadas y hash reproducible verificado en CI y release; falta raíz firmada independiente y auditoría externa. |
 | A17 | Parcial | Estrés de 300 ciclos y free; sesiones largas/reinit no cubiertas. |
 | A18 | Parcial | Fail-closed en migración/IDB/runtime; recuperación real pendiente. |
 | A19 | Parcial | Migración a mitad de conversación en CI C2.2; clientes mixtos E2E pendiente. |
@@ -57,3 +57,8 @@
 
 No se aprueba C2.6 ni el canario. Los bloqueos están detallados en
 [`vodozemac-c2.6-audit-package.md`](./vodozemac-c2.6-audit-package.md).
+
+> **Nota posterior (2026-12-12):** la release 1.3.1 activó el rollout `all` por
+> decisión operativa; 1.3.2 corrigió el fallback y la recuperación, y 1.3.3
+> limita el descarte a sesiones importadas no probadas y hace reproducible el
+> WASM. Esta activación no equivale a la aprobación externa de C2.6.

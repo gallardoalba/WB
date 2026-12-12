@@ -73,6 +73,20 @@ jobs:
           npm run vodozemac:build
           npm run vodozemac:assets
 
+      - name: Verificar el hash de referencia del WASM
+        env:
+          VODOZEMAC_STRICT_HASH: "1"
+        run: npm run vodozemac:verify
+
+      - name: SBOM de dependencias Rust
+        run: |
+          if ! cargo cyclonedx --version 2>/dev/null | grep -q "0.5.10"; then
+            cargo install cargo-cyclonedx --version 0.5.10 --locked --force
+          fi
+          cargo cyclonedx --manifest-path src/lib/vodozemac/Cargo.toml \
+            --format json --override-filename rust-sbom --target wasm32-unknown-unknown
+          mv src/lib/vodozemac/rust-sbom.json rust-sbom.cdx.json
+
       # GHCR exige el nombre en minúsculas; `github.repository` conserva las
       # mayúsculas del repositorio.
       - name: Nombre de la imagen
@@ -154,7 +168,7 @@ jobs:
 
       - name: Sumas y digest
         run: |
-          sha256sum sbom.cdx.json > SHA256SUMS
+          sha256sum sbom.cdx.json rust-sbom.cdx.json > SHA256SUMS
           printf '%s\n' "${{ steps.build.outputs.digest }}" > image-digest.txt
           printf '%s\n' "${{ env.IMAGE }}@${{ steps.build.outputs.digest }}" > image-reference.txt
 
@@ -165,6 +179,7 @@ jobs:
           name: release-assets
           path: |
             sbom.cdx.json
+            rust-sbom.cdx.json
             SHA256SUMS
             image-digest.txt
             image-reference.txt
@@ -211,7 +226,7 @@ jobs:
             --verify-tag \
             --title "${GITHUB_REF_NAME}" \
             --notes-file - \
-            sbom.cdx.json SHA256SUMS image-digest.txt image-reference.txt <<'EOF'
+            sbom.cdx.json rust-sbom.cdx.json SHA256SUMS image-digest.txt image-reference.txt <<'EOF'
           Imagen publicada en GHCR y firmada con cosign (keyless).
 
           Para comprobar que la imagen es la que construyó este repositorio:

@@ -1,8 +1,10 @@
 # ADR-0006: Migrate the E2E ratchet from libolm to vodozemac
 
-- **Status:** proposed; C1 is closed and its audit observations are addressed
-  (see [`vodozemac-c1-report.md`](../vodozemac-c1-report.md)). Ratification and
-  C2 still require the external audit.
+- **Status:** implemented and deployed. C1 and the C2 code are in production;
+  the operator activated the rollout (`all`) in 1.3.1 and 1.3.2/1.3.3 fixed the
+  decryption fallback, recovery and reproducibility. Formal ratification and
+  the external cryptographic audit remain pending (see
+  [`vodozemac-c1-report.md`](../vodozemac-c1-report.md)).
 - **Date:** 2026-12-08
 
 ## Context

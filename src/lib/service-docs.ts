@@ -558,6 +558,38 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
     ],
     sections: [
       {
+        id: "1-3-3",
+        heading: "1.3.3",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Corrección del fallback de descifrado tras la auditoría profunda:",
+              "Korrektur des Entschlüsselungs-Fallbacks nach der eingehenden Prüfung:",
+              "Decryption fallback fix after the in-depth audit:",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "Un mensaje de una sesión libolm antigua ya no descarta una sesión vodozemac nueva: solo se retira una sesión importada que aún no ha demostrado que puede descifrar.",
+                "Eine Nachricht einer alten libolm-Sitzung verwirft keine neue vodozemac-Sitzung mehr: Nur eine importierte Sitzung, die noch nicht entschlüsselt hat, wird entfernt.",
+                "A message from an old libolm session no longer discards a new vodozemac session: only an imported session that has not yet proven it can decrypt is removed.",
+              ),
+              t(
+                locale,
+                "El artefacto WASM se publica con un hash reproducible y un SBOM de sus dependencias Rust; el hash de referencia se verifica en CI y en la release.",
+                "Das WASM-Artefakt wird mit einem reproduzierbaren Hash und einem SBOM seiner Rust-Abhängigkeiten veröffentlicht; der Referenzhash wird in CI und bei der Release geprüft.",
+                "The WASM artifact is published with a reproducible hash and an SBOM of its Rust dependencies; the reference hash is verified in CI and at release time.",
+              ),
+            ],
+          },
+        ],
+      },
+      {
         id: "1-3-2",
         heading: "1.3.2",
         blocks: [

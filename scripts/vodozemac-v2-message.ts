@@ -224,6 +224,7 @@ async function main(): Promise<void> {
       [peerKey]: { lib: "vodozemac", protocol: 2, pickle: wrongSession.pickle(KEY) },
     },
     legacySessions: { [peerKey]: bobLibSession.pickle(KEY) },
+    sessionStatus: { [peerKey]: "imported-unverified" },
     pins: { [peerKey]: aliceLibKeys },
     knownDevices: { [peerKey]: true },
     verified: {
@@ -316,7 +317,67 @@ async function main(): Promise<void> {
     "nueva sesión",
   );
 
+  // Un mensaje de la sesión libolm antigua no puede borrar la sesión nueva.
+  const oldLegacy = v2.encrypt(aliceLibSession as unknown as v2.OlmSession, {
+    conversation: "legacy",
+    text: "mensaje antiguo",
+  });
+  const afterFallback = await decryptThreadV2({
+    session: { state: legacyState, account: legacyBob, backend: vodozemacBackend },
+    api: legacyApi,
+    conversation: "legacy",
+    peerUserId: "alice-lib",
+    messages: [
+      {
+        id: "legacy-2",
+        senderDeviceId: "alice-lib-device",
+        envelopes: [
+          {
+            keyId: "bob-legacy",
+            ciphertext: oldLegacy.body,
+            protocol: 2,
+            type: oldLegacy.type,
+          },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(afterFallback.failures, []);
+  assert.equal(afterFallback.messages[0]?.text, "mensaje antiguo");
+  assert.ok(
+    legacyState.sessions[peerKey],
+    "un mensaje de la sesión antigua no borra la sesión nueva",
+  );
+
+  const newReply = v2.encrypt(recoveredInbound.session as unknown as v2.OlmSession, {
+    conversation: "legacy",
+    text: "respuesta nueva",
+  });
+  const afterReply = await decryptThreadV2({
+    session: { state: legacyState, account: legacyBob, backend: vodozemacBackend },
+    api: legacyApi,
+    conversation: "legacy",
+    peerUserId: "alice-lib",
+    messages: [
+      {
+        id: "nueva-1",
+        senderDeviceId: "alice-lib-device",
+        envelopes: [
+          {
+            keyId: "bob-legacy",
+            ciphertext: newReply.body,
+            protocol: 2,
+            type: newReply.type,
+          },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(afterReply.failures, []);
+  assert.equal(afterReply.messages[0]?.text, "respuesta nueva");
+
   wrongSession.free();
+  recoveredInbound.session.free();
   wrongA.free();
   wrongB.free();
   aliceLibSession.free();
