@@ -27,6 +27,12 @@
 | Hash de referencia | `src/lib/vodozemac/wasm.sha256` |
 | Corpus | `tests/fixtures/vodozemac-vectors.json` |
 
+> **Nota de estado (1.3.3):** el hash `51af…` es el artefacto histórico de C1.
+> La build reproducible actual usa `--remap-path-prefix` y su hash de referencia
+> es `96d3…` (`src/lib/vodozemac/wasm.sha256`); CI y la release lo verifican. Las
+> cifras de abajo son las del commit auditado; la suite actual tiene 1245
+> pruebas. El paquete se conserva como evidencia, no como estado actual.
+
 ## Evidencia reproducible
 
 ```bash
@@ -78,10 +84,10 @@ incompleta**, no de fuga de claves:
 2. **Auditoría externa**: revisar wrapper/WASM, cadena de integridad, migración,
    recuperación, downgrade, directorio y ausencia de secretos.
 3. **CSP real**: Chromium carga el WASM con la CSP de producción en el E2E de migración; falta repetirlo en Firefox/WebKit.
-4. **Presupuestos A23**: el smoke ya mide p95 en navegador; referencia local
-   Chromium init ~6 ms/encrypt p95 0,5 ms/decrypt p95 0,4 ms y Firefox
-   init ~7–9 ms/encrypt p95 2 ms. Falta fijar presupuestos formales y WebKit.
-5. **Canario real**: no hay ninguno ejecutado; C2.5 queda preparado.
+4. **Presupuestos A23**: cerrado en 1.3.2; el humo de Chromium, Firefox y
+   WebKit aplica presupuestos de regresión (init ≤ 2 s; p95 ≤ 200 ms).
+5. **Canario real**: no hubo canario gradual; la 1.3.1 activó `all` por
+   decisión operativa. La aprobación externa sigue pendiente.
 
 ## Decisión
 

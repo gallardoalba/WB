@@ -19,9 +19,9 @@ plaintext, autenticación ni CSRF/IDOR. Encontró bloqueos de integración:
   en reintento (A04/A09 parcial);
 - AAD de IndexedDB para atar usuario/versión/propósito;
 - hash y carga verificada del JS del wrapper, no solo del WASM;
-- sin canario real; p95 de navegador medido pero sin presupuestos formales (A23);
-- falta prueba real de dos pestañas/IndexedDB nativo;
-- falta raíz firmada independiente para el WASM/JS y checkpoint anti-rollback;
+- sin canario real en la fecha (1.3.1 activó `all` por decisión operativa); el humo de los tres motores ya aplica presupuestos de regresión (A23);
+- prueba real de dos pestañas/IndexedDB nativo añadida en el job `vodozemac`;
+- reproducibilidad del WASM y hash estricto en CI desde 1.3.3; sigue faltando una raíz firmada independiente para el WASM/JS y un checkpoint con raíz externa;
 - auditoría externa no realizada.
 
 ## Decisión

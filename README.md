@@ -30,7 +30,7 @@ Knowledge is not something each of us keeps as property; it is a commons that gr
 
 **Books as commons.** Once you have read a book, it can travel on to someone else. The platform handles hand-overs, not ownership: passing a copy on does not lose it, it puts it back into circulation.
 
-**Transparency.** The source code is open, the documentation is public and every release is published as a signed image with an SBOM and SLSA provenance. Each instance publishes the commit and image digest it runs, and snapshots of the public catalogue (signed when the operator configures `TRANSPARENCY_SIGNING_KEY`), so what happens can be checked rather than taken on trust.
+**Transparency.** The source code is open, the documentation is public and every release is published as a signed image with Node and Rust SBOMs and SLSA provenance. Each instance publishes the commit and image digest it runs, and snapshots of the public catalogue (signed when the operator configures `TRANSPARENCY_SIGNING_KEY`), so what happens can be checked rather than taken on trust.
 
 **Privacy.** Signing up asks for a name, a city, an email address and a password, stored only as a hash; the biography is optional. Exchange chats and direct messages are end-to-end encrypted: keys are generated in the browser, the private key never leaves it, and the server keeps only ciphertext and delivery metadata, so neither the operator nor moderation can read their content. There is no third-party analytics or tracking pixels; read notifications are purged after 90 days and all notifications and activity data after 180. Export your data as JSON or delete the account permanently.
 

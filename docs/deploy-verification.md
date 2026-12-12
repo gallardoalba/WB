@@ -72,6 +72,9 @@ slsa-verifier verify-image ghcr.io/gallardoalba/wb@<digest> \
 
 The image does not promise bit-for-bit reproducibility: Next, npm and
 filesystem timestamps mean two builds can differ even when the code is the same.
+The vodozemac WASM inside it **is** path-normalized and reproducible since
+1.3.3; its reference hash is `src/lib/vodozemac/wasm.sha256` and is checked in CI
+and at release time.
 What binds the image to the code is the SLSA provenance: it says which workflow,
 which commit and which steps produced it, and the keyless signature says that
 workflow belongs to this repository. To audit the contents, rebuild from that

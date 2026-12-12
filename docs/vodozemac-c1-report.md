@@ -25,9 +25,16 @@
 | Hash de referencia | `src/lib/vodozemac/wasm.sha256` |
 | CI | job `vodozemac` en `.github/workflows/ci.yml` |
 
+> **Nota de estado (1.3.3):** este informe conserva el hash `51af…` del artefacto
+> C1 y su recuento original de pruebas. La build reproducible actual normaliza
+> las rutas de Cargo y su hash de referencia es `96d3…`, en
+> `src/lib/vodozemac/wasm.sha256`; CI y la release lo verifican. El corpus y la
+> toolchain no cambian.
+
 El WASM y el corpus se regeneran; el hash del WASM depende de la toolchain
 fijada en `src/lib/vodozemac/rust-toolchain.toml`, de la dependencia y del
-código. El corpus no contiene claves privadas.
+código, y desde 1.3.3 de una normalización fija de rutas. El corpus no contiene
+claves privadas.
 
 ## Matriz de compatibilidad
 
@@ -124,7 +131,7 @@ librerías de sistema.
 | H-10 downgrade | Corregido en frontera: no hay export y hay prueba de ausencia. |
 | H-11 copia de plaintext | Mitigado: `takePlaintext` y zeroización al destruir; JS no garantiza borrado. |
 | H-12 integridad del WASM | Mejorado: `wasm.sha256` de referencia, verificación en build y smoke; carga real es C2. |
-| H-13 reproducibilidad | Mejorado: toolchain fijada, sin `wasm-opt` opcional, manifest; comparación cruzada formal queda en C2. |
+| H-13 reproducibilidad | Cerrado en 1.3.3: toolchain fijada, sin `wasm-opt` opcional, rutas de Cargo normalizadas y hash reproducible verificado en CI y release. |
 | H-14 entorno real de navegador | Mejorado: smoke en Chromium/Firefox/WebKit; CSP y producción quedan en C2. |
 
 Las puertas C2 (migración transaccional, concurrencia, separación legacy,
