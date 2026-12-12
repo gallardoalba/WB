@@ -73,7 +73,13 @@ Devices are published with:
 - up to 50 one-time keys per publication, each one signed: Ed25519 over
   `wanderbibliothek:v2:otk|<device_id>|<key_id>|<key>`. The server keeps at most
   100 pending keys per device (libolm's own cap) and drops the oldest beyond
-  that; the device generates a new batch when the published count runs low.
+  that; the device generates a new batch when the published count runs low;
+- optionally, a **state checkpoint** (`state_generation`) with its own Ed25519
+  signature over `wanderbibliothek:v2:state|<device_id>|<generation>`. The
+  server stores the greatest value it has seen and rejects the publication if
+  the signature is missing or invalid. Clients that do not send it keep working;
+  migrated clients use it to detect a restored local state that is older than
+  the one the server already saw.
 
 The server records the id of every key it hands out in
 `device_one_time_keys_used` (schema v75). A retried publication that contains a
@@ -682,6 +688,12 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.3.0** (12 December 2026): the Olm envelope format does not change. Device
+  publication accepts an optional signed `state_generation` checkpoint
+  (`wanderbibliothek:v2:state|<device_id>|<generation>`) to reject a stale
+  local state; clients that omit it keep working. The release also ships the
+  vodozemac backend and its migration, offered only when the operator enables
+  the rollout cohort (off by default).
 - **1.2.4** (8 December 2026): no wire-format change. Account export requires
   the password and, with 2FA, the code; the session-only `GET` was removed.
   Revoking a device with more than one active re-authenticates, while removing

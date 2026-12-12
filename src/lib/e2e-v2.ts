@@ -225,6 +225,11 @@ export type PinnedDevice = { identityKey: string; signingKey: string };
  * demuestra que alguien tiene *una* clave privada.
  */
 export async function verifyBundle(bundle: DeviceBundle, pinned?: PinnedDevice): Promise<void> {
+  if (!bundle.oneTimeKey) {
+    throw new Error(
+      "El dispositivo no tiene claves de un solo uso disponibles; espera a que reponga.",
+    );
+  }
   if (
     pinned &&
     (bundle.identityKey !== pinned.identityKey || bundle.signingKey !== pinned.signingKey)

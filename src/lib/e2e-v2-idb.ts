@@ -26,6 +26,14 @@ export class StateVersionError extends Error {
   }
 }
 
+/** Versión de registro desconocida: no es un estado v1, es un dato corrupto. */
+export class StateRecordVersionError extends StateVersionError {
+  constructor(message: string) {
+    super(message);
+    this.name = "StateRecordVersionError";
+  }
+}
+
 export class StateRestoreError extends Error {
   constructor(message: string) {
     super(message);
@@ -58,14 +66,38 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(DB_NAME, DB_VERSION);
+    let settled = false;
+    const fail = (error: unknown): void => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
     open.onupgradeneeded = () => {
       const db = open.result;
       if (!db.objectStoreNames.contains(DEVICE_STORE)) db.createObjectStore(DEVICE_STORE);
       if (!db.objectStoreNames.contains(KEY_STORE)) db.createObjectStore(KEY_STORE);
       if (!db.objectStoreNames.contains(META_STORE)) db.createObjectStore(META_STORE);
     };
-    open.onsuccess = () => resolve(open.result);
-    open.onerror = () => reject(open.error ?? new Error("No se pudo abrir IndexedDB."));
+    // Otra pestaña con una versión anterior puede bloquear la actualización
+    // indefinidamente. Es mejor decirlo que dejar la operación colgada.
+    open.onblocked = () =>
+      fail(
+        new Error(
+          "Otra pestaña mantiene abierta una versión anterior del almacén de cifrado. Ciérrala o recarga esta página.",
+        ),
+      );
+    open.onsuccess = () => {
+      const db = open.result;
+      // Una versión futura de la aplicación necesita que soltemos la conexión.
+      db.onversionchange = () => db.close();
+      if (settled) {
+        db.close();
+        return;
+      }
+      settled = true;
+      resolve(db);
+    };
+    open.onerror = () => fail(open.error ?? new Error("No se pudo abrir IndexedDB."));
   });
 }
 
@@ -142,7 +174,7 @@ async function readRecord(db: IDBDatabase, userId: string): Promise<StoredRecord
 
 async function decryptState<T>(record: StoredRecord, key: CryptoKey, userId: string): Promise<T> {
   if (record.v !== undefined && record.v !== 2) {
-    throw new StateVersionError(`Versión de registro desconocida: ${String(record.v)}.`);
+    throw new StateRecordVersionError(`Versión de registro desconocida: ${String(record.v)}.`);
   }
   const additionalData = record.v === 2 ? aad(userId) : undefined;
   const plain = await crypto.subtle.decrypt(
@@ -219,7 +251,13 @@ async function writeV2(
 
 export function indexedDbStore(): DeviceStore {
   let db: Promise<IDBDatabase> | null = null;
-  const database = () => (db ??= openDatabase());
+  const database = () =>
+    (db ??= openDatabase().catch((error: unknown) => {
+      // Un bloqueo por otra pestaña no debe envenenar la conexión cacheada:
+      // cuando la pestaña antigua se cierre, el siguiente intento puede abrir.
+      db = null;
+      throw error;
+    }));
 
   return {
     async load(userId: string): Promise<DeviceState | null> {
@@ -262,7 +300,13 @@ export type DeviceStoreV2 = {
 
 export function indexedDbV2Store(): DeviceStoreV2 {
   let db: Promise<IDBDatabase> | null = null;
-  const database = () => (db ??= openDatabase());
+  const database = () =>
+    (db ??= openDatabase().catch((error: unknown) => {
+      // Un bloqueo por otra pestaña no debe envenenar la conexión cacheada:
+      // cuando la pestaña antigua se cierre, el siguiente intento puede abrir.
+      db = null;
+      throw error;
+    }));
 
   return {
     async load(userId: string): Promise<DeviceStateV2 | null> {
@@ -321,9 +365,13 @@ export function indexedDbV2Store(): DeviceStoreV2 {
 /** Borra el dispositivo y su marca de generación de esta cuenta. */
 export async function forgetDevice(userId: string): Promise<void> {
   const connection = await openDatabase();
-  const tx = connection.transaction([DEVICE_STORE, META_STORE], "readwrite");
-  const done = transactionDone(tx);
-  tx.objectStore(DEVICE_STORE).delete(userId);
-  tx.objectStore(META_STORE).delete(userId);
-  await done;
+  try {
+    const tx = connection.transaction([DEVICE_STORE, META_STORE], "readwrite");
+    const done = transactionDone(tx);
+    tx.objectStore(DEVICE_STORE).delete(userId);
+    tx.objectStore(META_STORE).delete(userId);
+    await done;
+  } finally {
+    connection.close();
+  }
 }

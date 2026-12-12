@@ -17,6 +17,11 @@ auditoría externa.
 
 ## Orden de despliegue
 
+0. **Assets:** antes de compilar con `canary` o `all`, ejecutar
+   `npm run vodozemac:build && npm run vodozemac:assets` en un entorno con Rust
+   y asegurarse de que la imagen incluye `public/vodozemac`. `prebuild` falla si
+   el flag está activo y faltan; no se publica un cliente que luego no puede
+   cargar el WASM.
 1. **Interno:** `canary` con 0–1 % o una lista interna. Ejecutar
    `npm run vodozemac:c2` y `npm run vodozemac:client-migration`.
 2. **Staging / dos instancias:** migrar dispositivos de prueba de ida y vuelta,
@@ -78,5 +83,5 @@ Comprobar en un perfil de prueba:
 
 1. Con `off`, la UI no ofrece migración.
 2. Con `canary` y bucket fuera del porcentaje, tampoco.
-3. El estado v2 no se abre con el cliente antiguo (`StateVersionError`).
+3. El cliente antiguo no abre la base ya migrada (`VersionError`); el estado v2 tampoco (`StateVersionError`).
 4. Un backup v1 restaurado sobre v2 no se acepta como camino de rollback.

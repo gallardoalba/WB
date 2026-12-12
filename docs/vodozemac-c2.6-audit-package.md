@@ -57,7 +57,7 @@ incompleta**, no de fuga de claves:
 | SEC-H1 / REV-Critical | Migrar persiste v2 pero el camino de mensajes seguía siendo libolm. | **Corregido**: camino v2 implementado y probado en `vodozemac:v2-message`; el gate ya no bloquea. |
 | SEC-M2 | Sesiones `imported-unverified` sin fallback legacy. | Corregido: se conserva la sesión libolm en `legacySessions`; probado en `vodozemac:migration`. |
 | SEC-M3 / REV-High | `runRecovery` y `revokeAccountDevice` no están cableados. | **Corregido**: `recoverClientDevice` con publish-before-revoke, persistencia y test de recuperación. |
-| REV-High | OTK sin `pendingOps`/idempotencia. | **Mitigado**: pending op antes de publicar, descarte/regeneración en reintento y confirmación; falta reconciliación de tombstones. |
+| REV-High | OTK sin `pendingOps`/idempotencia. | **Mitigado**: pending op antes de publicar, reposición en uso normal, confirmación por keyId y consulta filtrada; falta API idempotente y compactación de tombstones. |
 | REV-Medium | Generación igual permitida. | Corregido: la generación debe avanzar y hay test. |
 | SEC-Low/REV-Low | Validación de `stateGeneration` corrupto. | Corregido en `isV2`/escritura. |
 | H-07 | `hasV2State` ocultaba errores de IndexedDB. | Corregido: distingue v1/v2/ninguno y propaga corrupción/restore. |
@@ -69,10 +69,10 @@ incompleta**, no de fuga de claves:
 
 ## Bloqueos para aprobar C2.6
 
-1. **OTK A04/A09**: reconciliar tombstones/servidor y probar publish-ok/save-fail.
+1. **OTK A04/A09**: confirmación por keyId, consulta filtrada y prueba publish-ok/save-fail hechas; falta API idempotente y compactación segura de tombstones.
 2. **Auditoría externa**: revisar wrapper/WASM, cadena de integridad, migración,
    recuperación, downgrade, directorio y ausencia de secretos.
-3. **CSP real**: el runtime ya evita `blob:`; falta probar la carga con la CSP de producción en WebKit/Firefox.
+3. **CSP real**: Chromium carga el WASM con la CSP de producción en el E2E de migración; falta repetirlo en Firefox/WebKit.
 4. **Presupuestos A23**: el smoke ya mide p95 en navegador; referencia local
    Chromium init ~6 ms/encrypt p95 0,5 ms/decrypt p95 0,4 ms y Firefox
    init ~7–9 ms/encrypt p95 2 ms. Falta fijar presupuestos formales y WebKit.

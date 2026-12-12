@@ -37,6 +37,19 @@ const mime = new Map([
   [".json", "application/json; charset=utf-8"],
 ]);
 
+/**
+ * Presupuestos de regresión (A23), no objetivos de servicio.
+ *
+ * Son deliberadamente amplios: atrapan una caída catastrófica de rendimiento o
+ * una página que no inicializa, sin fallar por la variabilidad del runner. El
+ * p95 se mide sobre 20 mensajes por motor.
+ */
+const BUDGETS: Record<string, number> = {
+  initMs: 2_000,
+  encryptP95Ms: 200,
+  decryptP95Ms: 200,
+};
+
 const html = `<!doctype html>
 <meta charset="utf-8">
 <title>vodozemac C1 smoke</title>
@@ -140,6 +153,12 @@ async function smoke(name: Engine, browserType: BrowserType, url: string): Promi
     };
     if (!result.ok) throw new Error(`${name}: ${result.error ?? "humo falló"}`);
     if (result.timings) {
+      for (const [metric, budget] of Object.entries(BUDGETS)) {
+        const value = result.timings[metric];
+        if (typeof value !== "number" || value > budget) {
+          throw new Error(`${name}: ${metric}=${String(value)} supera el presupuesto ${budget} ms`);
+        }
+      }
       console.log(`ok - timings ${name}`, result.timings);
     }
   } finally {

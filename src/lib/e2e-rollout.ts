@@ -25,12 +25,27 @@ type RolloutEnv = {
   NEXT_PUBLIC_E2E_VODOZEMAC_CANARY?: string;
 };
 
-export function rolloutMode(env: RolloutEnv = process.env as RolloutEnv): RolloutMode {
+/**
+ * Lectura del entorno por defecto.
+ *
+ * Cada variable se referencia como una propiedad literal de `process.env`: es
+ * la única forma en la que Next la incrusta en el bundle del cliente. Leerla a
+ * través de una variable (`env.<nombre>`) no se inlinea y el flag quedaría
+ * siempre en `off`.
+ */
+function defaultEnv(): RolloutEnv {
+  return {
+    NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT: process.env.NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT,
+    NEXT_PUBLIC_E2E_VODOZEMAC_CANARY: process.env.NEXT_PUBLIC_E2E_VODOZEMAC_CANARY,
+  };
+}
+
+export function rolloutMode(env: RolloutEnv = defaultEnv()): RolloutMode {
   const value = (env.NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT ?? "off").trim().toLowerCase();
   return value === "all" || value === "canary" ? value : "off";
 }
 
-export function canaryPercent(env: RolloutEnv = process.env as RolloutEnv): number {
+export function canaryPercent(env: RolloutEnv = defaultEnv()): number {
   const raw = Number(env.NEXT_PUBLIC_E2E_VODOZEMAC_CANARY ?? "0");
   if (!Number.isFinite(raw)) return 0;
   return Math.min(100, Math.max(0, Math.floor(raw)));
@@ -48,7 +63,7 @@ export function rolloutBucket(userId: string): number {
 
 export function rolloutDecision(
   userId: string,
-  env: RolloutEnv = process.env as RolloutEnv,
+  env: RolloutEnv = defaultEnv(),
 ): RolloutDecision {
   const mode = rolloutMode(env);
   const percent = canaryPercent(env);
@@ -62,6 +77,9 @@ export function rolloutDecision(
 }
 
 /** La migración sólo se ofrece a la cohorte habilitada. */
-export function canMigrateToVodozemac(userId: string, env: RolloutEnv = process.env as RolloutEnv): boolean {
+export function canMigrateToVodozemac(
+  userId: string,
+  env: RolloutEnv = defaultEnv(),
+): boolean {
   return rolloutDecision(userId, env).enabled;
 }

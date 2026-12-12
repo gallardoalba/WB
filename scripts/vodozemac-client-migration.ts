@@ -11,7 +11,11 @@ import { createRequire } from "node:module";
 import Olm from "@matrix-org/olm";
 
 import type { DeviceApi } from "../src/lib/e2e-v2-device.ts";
-import type { DeviceStoreV2 } from "../src/lib/e2e-v2-idb.ts";
+import {
+  StateRestoreError,
+  StateVersionError,
+  type DeviceStoreV2,
+} from "../src/lib/e2e-v2-idb.ts";
 import type {
   ContinuityProbe,
   DeviceStateV1,
@@ -40,23 +44,34 @@ const PEER = "ana:phone";
 class MemoryStore implements DeviceStoreV2 {
   v1: DeviceStateV1 | null;
   v2: DeviceStateV2 | null = null;
+  generation = 0;
 
   constructor(state: DeviceStateV1) {
     this.v1 = state;
   }
 
   async load(): Promise<DeviceStateV2 | null> {
-    if (this.v2) return this.v2;
-    if (this.v1) throw new Error("estado v1: migra primero");
+    if (this.v2) {
+      if (this.generation > 0 && this.v2.stateGeneration < this.generation) {
+        throw new StateRestoreError("generación anterior a la marca");
+      }
+      return this.v2;
+    }
+    if (this.v1) throw new StateVersionError("estado v1: migra primero");
     return null;
   }
 
   async loadV1(): Promise<DeviceStateV1 | null> {
+    if (this.v2) throw new StateVersionError("El estado guardado ya es v2.");
     return this.v1;
   }
 
   async save(state: DeviceStateV2): Promise<void> {
+    if (this.generation > 0 && state.stateGeneration <= this.generation) {
+      throw new StateRestoreError("la generación debe avanzar");
+    }
     this.v2 = state;
+    this.generation = state.stateGeneration;
     this.v1 = null;
   }
 
@@ -68,6 +83,7 @@ class MemoryStore implements DeviceStoreV2 {
     if (!this.v1) return null;
     const next = await migrate(this.v1);
     this.v2 = next;
+    this.generation = next.stateGeneration;
     this.v1 = null;
     return next;
   }
@@ -187,6 +203,15 @@ async function main(): Promise<void> {
   if (!failed.ok) throw new Error(failed.reason);
   assert.equal(failed.ok, true);
   assert.ok(failed.notices.some((notice) => notice.kind === "otk-pending"));
+  assert.ok(
+    failedStore.v2?.notices?.some((notice) => notice.kind === "otk-pending"),
+    "el aviso otk-pending queda persistido",
+  );
+  assert.equal(
+    failed.state.stateGeneration,
+    failedStore.v2?.stateGeneration,
+    "el estado devuelto coincide con el persistido",
+  );
 
   const recoveryStore = new MemoryStore(state);
   let revoked = false;
@@ -207,6 +232,48 @@ async function main(): Promise<void> {
   assert.equal(recovered.state.legacySessions?.[PEER], state.sessions[PEER]);
   assert.equal(recovered.state.accounts.libolm, state.account);
   assert.equal(revoked, true);
+
+  // A4: una recuperación interrumpida se reanuda desde el estado v2 guardado.
+  const interruptedStore = new MemoryStore(state);
+  let attempts = 0;
+  const flakyApi: DeviceApi = {
+    ...api,
+    async publish(input) {
+      attempts += 1;
+      if (attempts === 1) throw new Error("red al publicar");
+      return { oneTimeKeys: input.oneTimeKeys.length };
+    },
+  };
+  const interrupted = await recoverClientDevice({
+    userId: "bob",
+    store: interruptedStore,
+    api: flakyApi,
+    backends,
+    createAccount: () => vodozemacBackend.createAccount(20),
+    password: "contraseña",
+    lock: async (_userId, run) => run(),
+    revokeDevice: async () => {},
+  });
+  assert.equal(interrupted.ok, false);
+  assert.equal(
+    interrupted.ok ? null : interrupted.recovery?.state,
+    "identity-generated",
+    "la recuperación queda persistida a medias",
+  );
+  const resumed = await recoverClientDevice({
+    userId: "bob",
+    store: interruptedStore,
+    api: flakyApi,
+    backends,
+    createAccount: () => vodozemacBackend.createAccount(20),
+    password: "contraseña",
+    lock: async (_userId, run) => run(),
+    revokeDevice: async () => {},
+  });
+  if (!resumed.ok) throw new Error(resumed.reason);
+  assert.equal(resumed.ok, true);
+  assert.equal(resumed.state.recovery?.state, "completed");
+  assert.equal(interruptedStore.v2?.recovery?.state, "completed");
 
   const missing = await migrateClientDevice({
     userId: "bob",

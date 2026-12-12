@@ -32,7 +32,10 @@ export const deviceApi: DeviceApi = {
       `/api/users/${encodeURIComponent(userId)}/devices/${encodeURIComponent(deviceId)}/proof`,
     );
   },
-  async ownDevices() {
+  async ownDevices(_userId, options) {
+    const query = options?.usedKeyIds
+      ? `?usedKeyIds=${encodeURIComponent(options.usedKeyIds.join(","))}`
+      : "";
     const response = await api<{
       devices: {
         deviceId: string;
@@ -44,7 +47,7 @@ export const deviceApi: DeviceApi = {
         oneTimeKeyIds?: string[];
         usedOneTimeKeyIds?: string[];
       }[];
-    }>("/api/account/devices");
+    }>(`/api/account/devices${query}`);
     return response.devices.map((device) => ({
       deviceId: device.deviceId,
       identityKey: device.identityKey,

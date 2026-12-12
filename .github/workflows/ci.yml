@@ -153,6 +153,19 @@ jobs:
       - name: Instalar Chromium, Firefox y WebKit
         run: npx playwright install --with-deps chromium firefox webkit
 
+      - name: Build de producción con rollout de vodozemac
+        env:
+          NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT: all
+          NEXT_PUBLIC_E2E_VODOZEMAC_CANARY: "100"
+        run: npm run build
+
+      - name: Migración en dos pestañas (Chromium)
+        env:
+          CI: "1"
+          E2E_VODOZEMAC_MIGRATION: "1"
+          WANDERBIBLIOTHEK_DB: /tmp/wb-vodozemac-e2e.db
+        run: npx playwright test e2e/vodozemac-migration.spec.ts --project=chromium
+
       - name: Humo del artefacto web en los tres motores
         run: npm run vodozemac:smoke
 
@@ -162,6 +175,8 @@ jobs:
           npm run vodozemac:rollback-drill
 
       - name: Verificar el hash de referencia
+        env:
+          VODOZEMAC_STRICT_HASH: "1"
         run: npm run vodozemac:verify
 
       - name: Guardar hash y WASM

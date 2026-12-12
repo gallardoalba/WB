@@ -45,3 +45,25 @@ test("el porcentaje se acota y los valores raros no abren el canario", () => {
   assert.equal(canaryPercent({ NEXT_PUBLIC_E2E_VODOZEMAC_CANARY: "250" }), 100);
   assert.equal(canaryPercent({ NEXT_PUBLIC_E2E_VODOZEMAC_CANARY: "no" }), 0);
 });
+
+test("sin entorno inyectado se lee process.env (y se apaga al quitarlo)", () => {
+  const previousRollout = process.env.NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT;
+  const previousCanary = process.env.NEXT_PUBLIC_E2E_VODOZEMAC_CANARY;
+  try {
+    process.env.NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT = "all";
+    process.env.NEXT_PUBLIC_E2E_VODOZEMAC_CANARY = "100";
+    assert.equal(rolloutMode(), "all");
+    assert.equal(canaryPercent(), 100);
+    assert.equal(canMigrateToVodozemac("usr_ana"), true);
+
+    delete process.env.NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT;
+    delete process.env.NEXT_PUBLIC_E2E_VODOZEMAC_CANARY;
+    assert.equal(rolloutMode(), "off");
+    assert.equal(canMigrateToVodozemac("usr_ana"), false);
+  } finally {
+    if (previousRollout === undefined) delete process.env.NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT;
+    else process.env.NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT = previousRollout;
+    if (previousCanary === undefined) delete process.env.NEXT_PUBLIC_E2E_VODOZEMAC_CANARY;
+    else process.env.NEXT_PUBLIC_E2E_VODOZEMAC_CANARY = previousCanary;
+  }
+});

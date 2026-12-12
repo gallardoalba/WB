@@ -212,8 +212,8 @@ src/lib/repo/works.ts
 
 ## Tests
 
-- Unit/integration: 165 files in `tests/`.
-- Browser: 14 files in `e2e/`.
+- Unit/integration: 167 files in `tests/`.
+- Browser: 15 files in `e2e/`.
 
 ### Unit
 
@@ -258,6 +258,7 @@ tests/e2e-v2-device.test.ts
 tests/e2e-v2-directory.test.ts
 tests/e2e-v2-idb.test.ts
 tests/e2e-v2-locks.test.ts
+tests/e2e-v2-migrate.test.ts
 tests/e2e-v2-safety.test.ts
 tests/e2e-v2.test.ts
 tests/env-check.test.ts
@@ -378,6 +379,7 @@ tests/v8.test.ts
 tests/v9.test.ts
 tests/validation.test.ts
 tests/version-api.test.ts
+tests/vodozemac-runtime.test.ts
 tests/vodozemac-vectors.test.ts
 tests/watchdog.test.ts
 tests/witness.test.ts
@@ -402,6 +404,7 @@ e2e/optimistic.spec.ts
 e2e/rendimiento.spec.ts
 e2e/search.spec.ts
 e2e/seguridad.spec.ts
+e2e/vodozemac-migration.spec.ts
 ```
 
 ## Verification

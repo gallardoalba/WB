@@ -18,9 +18,9 @@ CI runs lint, typecheck, tests, coverage, build, dependency audit and the browse
 ```bash
 npm run typecheck   # next typegen + tsc
 npm run lint
-npm test            # 1215 unit and integration tests (165 files)
+npm test            # 1229 unit and integration tests (167 files)
 npm run build
-npm run test:e2e    # Playwright: 94 cases in 14 files (Chromium); first time:
+npm run test:e2e    # Playwright: 95 cases in 15 files (Chromium); first time:
                     # npx playwright install chromium
 npm run test:e2e:smoke  # WebCrypto/IndexedDB on Firefox and WebKit
                     # npx playwright install firefox webkit
@@ -47,8 +47,8 @@ directory).
   El servidor lo comprobaba, pero la interfaz seguía mostrando «Aceptar»
   hasta que llegaba el 409.
 
-  Validado: tsc, eslint, 1215 pruebas unitarias y de integración (165 ficheros),
-  build y 94 casos E2E en Chromium, con los omitidos que correspondan, y el humo en Firefox/WebKit.
+  Validado: tsc, eslint, 1229 pruebas unitarias y de integración (167 ficheros),
+  build y 95 casos E2E en Chromium, con los omitidos que correspondan, y el humo en Firefox/WebKit.
   ```
 
 - **UI language**: strings are written in Spanish, and the German and English

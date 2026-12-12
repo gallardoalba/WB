@@ -206,6 +206,7 @@ export type DeviceApi = {
     signature: string;
     oneTimeKeys: v2.SignedOneTimeKey[];
     stateGeneration?: number;
+    stateSignature?: string;
     password?: string;
     code?: string;
   }): Promise<{ oneTimeKeys: number }>;
@@ -217,7 +218,7 @@ export type DeviceApi = {
    * Los dispositivos de una cuenta, con cuántas claves de un solo uso le quedan
    * a cada uno. Para los propios es lo que dispara la reposición.
    */
-  ownDevices(userId: string): Promise<
+  ownDevices(userId: string, options?: { usedKeyIds?: string[] }): Promise<
     {
       deviceId: string;
       identityKey: string;

@@ -1,6 +1,6 @@
 {
   "name": "wanderbibliothek",
-  "version": "1.2.4",
+  "version": "1.3.0",
   "private": true,
   "description": "Intercambio de libros físicos entre lectores: catálogo por ciudad y mensajería cifrada de extremo a extremo.",
   "license": "AGPL-3.0-only",
@@ -61,8 +61,8 @@
     "validate": "node --import tsx scripts/validate.ts",
     "docs:map": "node --import tsx scripts/architecture-map.ts",
     "docs:map:check": "node --import tsx scripts/architecture-map.ts --check",
-    "predev": "node --import tsx scripts/olm-assets.ts",
-    "prebuild": "node --import tsx scripts/olm-assets.ts",
+    "predev": "node --import tsx scripts/olm-assets.ts && node --import tsx scripts/vodozemac-assets-check.ts",
+    "prebuild": "node --import tsx scripts/olm-assets.ts && node --import tsx scripts/vodozemac-assets-check.ts",
     "olm:assets": "node --import tsx scripts/olm-assets.ts",
     "vodozemac:build": "node --import tsx scripts/vodozemac-build.ts",
     "vodozemac:verify": "node --import tsx scripts/vodozemac-verify.ts",

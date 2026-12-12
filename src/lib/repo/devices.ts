@@ -18,7 +18,11 @@
  */
 import { ApiError } from "../errors";
 import { getDb, type Db } from "../db";
-import { bundleMessage, oneTimeKeyMessage } from "../e2e-v2-format";
+import {
+  bundleMessage,
+  oneTimeKeyMessage,
+  stateGenerationMessage,
+} from "../e2e-v2-format";
 import { verifyEd25519 } from "../ed25519";
 import { verifyPasswordWithLockout, verifySecondFactorWithLockout } from "./users";
 import { recordDeviceInDirectory } from "../transparency";
@@ -132,19 +136,29 @@ export function listOneTimeKeyIds(
   ).map((row) => row.key_id);
 }
 
-/** IDs ya reclamados; sirven de tombstone para no revivir una clave. */
+/**
+ * IDs ya reclamados; sirven de tombstone para no revivir una clave.
+ *
+ * Con `keyIds` solo se consultan esos IDs: la lista completa puede crecer sin
+ * límite y el cliente únicamente necesita comprobar las claves de su operación
+ * pendiente.
+ */
 export function listUsedOneTimeKeyIds(
   userId: string,
   deviceId: string,
-  db: Db = getDb(),
+  options: { db?: Db; keyIds?: string[] } = {},
 ): string[] {
+  const db = options.db ?? getDb();
+  const keyIds = options.keyIds;
+  if (keyIds && keyIds.length === 0) return [];
+  const filter = keyIds ? ` AND key_id IN (${keyIds.map(() => "?").join(",")})` : "";
   return (
     db
       .prepare(
         `SELECT key_id FROM device_one_time_keys_used
-          WHERE user_id = ? AND device_id = ? ORDER BY key_id`,
+          WHERE user_id = ? AND device_id = ?${filter} ORDER BY key_id`,
       )
-      .all(userId, deviceId) as { key_id: string }[]
+      .all(userId, deviceId, ...(keyIds ?? [])) as { key_id: string }[]
   ).map((row) => row.key_id);
 }
 
@@ -156,6 +170,8 @@ export type PublishDeviceInput = {
   oneTimeKeys: OneTimeKey[];
   /** Checkpoint monotónico del estado local; nunca puede retroceder. */
   stateGeneration?: number;
+  /** Firma del checkpoint con la clave del dispositivo. */
+  stateSignature?: string;
 };
 
 /**
@@ -172,6 +188,21 @@ function assertSigned(input: PublishDeviceInput): void {
     input.signature,
   );
   if (!bundleOk) throw new ApiError(422, "El paquete del dispositivo no está firmado por su clave.");
+  if (input.stateGeneration !== undefined) {
+    const stateOk =
+      Boolean(input.stateSignature) &&
+      verifyEd25519(
+        input.signingKey,
+        stateGenerationMessage(input.deviceId, input.stateGeneration),
+        input.stateSignature!,
+      );
+    if (!stateOk) {
+      throw new ApiError(
+        422,
+        "El checkpoint de estado no está firmado por el dispositivo.",
+      );
+    }
+  }
   for (const key of input.oneTimeKeys) {
     if (
       verifyEd25519(input.signingKey, oneTimeKeyMessage(input.deviceId, key.keyId, key.key), key.signature)
@@ -358,6 +389,13 @@ export async function publishDevice(
         userId,
         input.deviceId,
       );
+      // Los identificadores de OTK se reinician con una identidad nueva
+      // (libolm y vodozemac empiezan en el mismo contador). Conservar los
+      // tombstones de la identidad anterior haría que las claves nuevas se
+      // descartaran como «ya usadas».
+      db.prepare(
+        "DELETE FROM device_one_time_keys_used WHERE user_id = ? AND device_id = ?",
+      ).run(userId, input.deviceId);
     }
 
     const insertar = db.prepare(

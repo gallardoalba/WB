@@ -14,6 +14,7 @@ import {
   forgetDevice,
   indexedDbStore,
   indexedDbV2Store,
+  StateRecordVersionError,
   StateRestoreError,
   StateVersionError,
 } from "../src/lib/e2e-v2-idb.ts";
@@ -70,6 +71,8 @@ class FakeTransaction {
 class FakeDatabase {
   readonly stores = new Map<string, FakeStore>();
   abort = false;
+
+  close() {}
 
   get objectStoreNames() {
     return { contains: (name: string) => this.stores.has(name) };
@@ -266,7 +269,8 @@ test("una versión de registro desconocida no entra por la ruta legacy", async (
     db.stores.get("device-v2")!.entries.set("usr_ana", { ...registro, v: 3 });
     await assert.rejects(
       () => store.load("usr_ana"),
-      (error: unknown) => error instanceof StateVersionError,
+      (error: unknown) =>
+        error instanceof StateRecordVersionError && error instanceof StateVersionError,
     );
   });
 });

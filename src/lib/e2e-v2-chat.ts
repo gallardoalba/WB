@@ -30,13 +30,14 @@ import {
   indexedDbStore,
   indexedDbV2Store,
   isSupported,
+  StateRecordVersionError,
   StateRestoreError,
   StateVersionError,
 } from "./e2e-v2-idb";
 import { withLock } from "./e2e-locks";
 import { deviceApi as httpApi } from "./e2e-v2-server";
 import { canMigrateToVodozemac, VODOZEMAC_MESSAGE_PATH_READY } from "./e2e-rollout";
-import type { MigrationNotice } from "./e2e-migration";
+import type { MigrationNotice, RecoveryState } from "./e2e-migration";
 import type { ClientMigrationResult } from "./e2e-v2-migrate";
 import type { SessionV2 } from "./e2e-v2-device-v2";
 import { formatSafetyNumber, v2SafetyNumber } from "./e2e-v2-safety";
@@ -139,6 +140,7 @@ async function v2StateKind(userId: string): Promise<V2Lookup> {
   try {
     return (await v2Store.load(userId)) ? "v2" : "none";
   } catch (error) {
+    if (error instanceof StateRecordVersionError) throw error;
     if (error instanceof StateVersionError) return "v1";
     throw error;
   }
@@ -150,11 +152,14 @@ async function hasV2State(userId: string): Promise<boolean> {
 
 /**
  * Estado v2 + vodozemac bajo el mismo lock. Si la operación falla no se guarda
- * el ratchet mutado (A03).
+ * el ratchet mutado (A03). Antes de guardar se reconcilia con el servidor: eso
+ * detecta un dispositivo retirado/cambiado, una restauración local más vieja
+ * (A29) y repone OTK cuando quedan pocas (A04/A09).
  */
 async function withV2Session<T>(
   userId: string,
   run: (session: SessionV2) => Promise<T>,
+  options: { reconcile?: boolean } = {},
 ): Promise<T> {
   if (!v2Store) throw new Error("Sin almacén de dispositivo v2.");
   return withLock(userId, async () => {
@@ -167,9 +172,20 @@ async function withV2Session<T>(
     try {
       const current: SessionV2 = { state, account, backend: vodozemac };
       const result = await run(current);
-      state.stateGeneration += 1;
-      state.accounts.vodozemac = account.pickle(state.pickleKey);
-      await v2Store.save(state);
+      let next = state;
+      if (options.reconcile !== false) {
+        const { reconcileOneTimeKeys } = await import("./e2e-v2-migrate");
+        next = await reconcileOneTimeKeys({
+          state,
+          account,
+          api: httpApi,
+          store: v2Store,
+          persist: false,
+        });
+      }
+      next.stateGeneration += 1;
+      next.accounts.vodozemac = account.pickle(next.pickleKey);
+      await v2Store.save(next);
       return result;
     } finally {
       account.free();
@@ -327,6 +343,25 @@ export async function migrationNotices(userId: string): Promise<MigrationNotice[
   return state?.notices ?? [];
 }
 
+/** ¿El dispositivo local ya usa el backend vodozemac? */
+export async function hasVodozemacDevice(userId: string): Promise<boolean> {
+  if (!v2Supported() || !v2Store) return false;
+  return hasV2State(userId);
+}
+
+/** ¿El despliegue ofrece la migración a esta cuenta? */
+export function migrationOffered(userId: string): boolean {
+  return VODOZEMAC_MESSAGE_PATH_READY && canMigrateToVodozemac(userId);
+}
+
+/** Recuperación de identidad a medias, si la hubiera. */
+export async function pendingRecovery(userId: string): Promise<RecoveryState | null> {
+  if (!v2Supported() || !v2Store) return null;
+  const state = await v2Store.load(userId).catch(() => null);
+  const recovery = state?.recovery;
+  return recovery && recovery.state !== "completed" ? recovery : null;
+}
+
 /** Marca los avisos como vistos y persiste la nueva generación. */
 export async function dismissMigrationNotices(userId: string): Promise<void> {
   if (!v2Supported() || !v2Store) return;
@@ -378,7 +413,9 @@ export async function encryptV2(input: {
       message:
         error instanceof StateRestoreError
           ? "El estado de cifrado es más antiguo que el ya guardado; no se usa."
-          : "No se pudo abrir el dispositivo de cifrado de este navegador: no se pudo leer el estado.",
+          : error instanceof Error
+            ? `No se pudo abrir el dispositivo de cifrado de este navegador: ${error.message}`
+            : "No se pudo abrir el dispositivo de cifrado de este navegador.",
     };
   }
   if (usesV2) {
@@ -455,9 +492,13 @@ export async function rememberSentV2(
 ): Promise<void> {
   try {
     if (await hasV2State(userId)) {
-      await withV2Session(userId, async (fresh) => {
-        rememberPlaintext(fresh.state as unknown as import("./e2e-v2-device").DeviceState, conversation, messageId, text);
-      });
+      await withV2Session(
+        userId,
+        async (fresh) => {
+          rememberPlaintext(fresh.state as unknown as import("./e2e-v2-device").DeviceState, conversation, messageId, text);
+        },
+        { reconcile: false },
+      );
       return;
     }
     await withSession(userId, async (fresh) => {
@@ -529,6 +570,13 @@ export async function decryptV2(input: {
     } catch (error) {
       if (error instanceof VerificationError) {
         return { texts: {}, failed: 0, blocked: error.message };
+      }
+      if (error instanceof StateRestoreError) {
+        return {
+          texts: {},
+          failed: 1,
+          blocked: "El estado local es más antiguo que el que el servidor ya vio; no se descifra hasta reconciliarlo.",
+        };
       }
       return { texts: {}, failed: 1 };
     }
@@ -651,9 +699,13 @@ export async function forgetV2Device(userId: string): Promise<void> {
  */
 export async function forgetPeerV2(userId: string, peerUserId: string): Promise<void> {
   if (await hasV2State(userId)) {
-    await withV2Session(userId, async (fresh) => {
-      forgetPeerState(fresh.state as unknown as import("./e2e-v2-device").DeviceState, peerUserId);
-    });
+    await withV2Session(
+      userId,
+      async (fresh) => {
+        forgetPeerState(fresh.state as unknown as import("./e2e-v2-device").DeviceState, peerUserId);
+      },
+      { reconcile: false },
+    );
     return;
   }
   await withSession(userId, async (fresh) => {

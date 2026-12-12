@@ -250,9 +250,23 @@ export async function decryptThreadV2(input: {
     );
     if (envelope) envelopes.set(message.id, envelope);
   }
-  const registry = new Map(
-    (await api.listDevices(peerUserId)).map((device) => [device.deviceId, device]),
-  );
+  const registryNeeded = messages.some((message) => {
+    if (!envelopes.has(message.id)) return false;
+    if (cache[`${conversation}:${message.id}`] !== undefined) return false;
+    return shouldRecheck(
+      state,
+      deviceStateKey(peerUserId, message.senderDeviceId),
+      envelopes.get(message.id)?.type ?? 0,
+    );
+  });
+  const registry = registryNeeded
+    ? new Map(
+        (await api.listDevices(peerUserId)).map((device) => [device.deviceId, device] as const),
+      )
+    : new Map<
+        string,
+        Awaited<ReturnType<DeviceApi["listDevices"]>>[number]
+      >();
   const texts: { messageId: string; text: string }[] = [];
   const failures: DecryptFailure[] = [];
 

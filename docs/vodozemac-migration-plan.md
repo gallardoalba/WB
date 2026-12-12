@@ -1010,7 +1010,7 @@ Client/state compatibility matrix:
 
 | Client | State v1 | State v2 | State v3 |
 |---|---|---|---|
-| Old libolm client | compatible | blocked | blocked |
+| Old client (pre-C2) | VersionError | blocked | blocked |
 | Transition client | read/migrate | compatible | blocked |
 | New vodozemac client | read/migrate | compatible | compatible |
 
