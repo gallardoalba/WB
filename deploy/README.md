@@ -46,6 +46,14 @@ change Docker, systemd or nginx.
 `OK`, `AVISO` (warning) and `FALLO` (failure). What neither script can guess —
 email, Impressum, administration account — is listed at the end of the run.
 
+The signed image built by `release.yml` includes the vodozemac WASM assets and
+the rollout flag compiled into the client (`all`/`100` by default since 1.3.1,
+overridable with repository variables). That flag is **not** read from
+`/etc/wanderbibliothek/image.env`: changing the cohort requires a new image.
+The code deployment mode (`deploy.sh`) needs
+`npm run vodozemac:build && npm run vodozemac:assets` before `npm run build` when
+the rollout is active; the build fails if the assets are missing.
+
 `deploy-image.sh --ref` accepts the image tag with or without the `v` prefix
 (`1.1.12` or `v1.1.12`). After a successful deploy it leaves the same revision
 installed in `/usr/local/sbin/wanderbibliothek-deploy-image`, so the next run

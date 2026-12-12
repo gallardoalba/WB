@@ -13,6 +13,10 @@
   [`vodozemac-c2.6-report.md`](./vodozemac-c2.6-report.md),
   [`vodozemac-c2.6-audit-package.md`](./vodozemac-c2.6-audit-package.md) y
   [`vodozemac-closure-matrix.md`](./vodozemac-closure-matrix.md).
+  **Nota operativa (2026-12-12):** C2.6 sigue sin aprobación externa. La
+  release 1.3.1 activó `all` por decisión del operador; 1.3.2/1.3.3 corrigieron
+  el fallback, la recuperación y la reproducibilidad. Este plan conserva el
+  estado original de la revisión.
 - **Document order:** 1 of 2 — this migration starts the update; the federation
   plan is the second document.
 - **Date:** 2026-12-08

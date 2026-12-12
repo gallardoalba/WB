@@ -13,7 +13,7 @@ can be reviewed and merged quickly.
 
 ## Before opening a pull request
 
-CI runs lint, typecheck, tests, coverage, build, dependency audit and the browser suites. The commands below are the local gate; `db:works`, `mail:health`, `impact`, `validate` and `docs:map:check` are extra local checks, not all of them run in CI:
+CI runs lint, typecheck, tests, coverage, build, npm audit, Rust `cargo audit`, the strict WASM hash, the vodozemac suites and the browser tests. The commands below are the local gate; `db:works`, `mail:health`, `impact`, `validate` and `docs:map:check` are extra local checks, not all of them run in CI:
 
 ```bash
 npm run typecheck   # next typegen + tsc

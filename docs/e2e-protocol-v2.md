@@ -598,18 +598,25 @@ Required before calling v2 done:
 
 ## 12. The ratchet library
 
-The ratchet is [libolm](https://gitlab.matrix.org/matrix-org/olm) (Apache-2.0,
-WASM of a C/C++ library), the Double Ratchet Matrix used for years. It is a
-deliberate choice over writing one here, and it is also the weakest link:
+The v2 ratchet now has two implementations:
+
+- **vodozemac 0.12** (Rust, maintained) is the backend for new and migrated
+  sessions. The project-owned `wasm-bindgen` wrapper lives in
+  `src/lib/vodozemac/`; it uses `libolm-compat` to import existing account and
+  session pickles. The client migrates explicitly from “My account”; the rollout
+  cohort is compiled into the client bundle (`NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT`,
+  `all` by default since 1.3.1 by operator decision, overridable with repository
+  variables).
+- **libolm 3.2.15** remains only as the receive-only legacy path for historical
+  sessions and for browsers that have not migrated yet.
+
+libolm was the original choice over writing a ratchet here, and it remains the
+weakest historical link:
 
 - **libolm is deprecated upstream.** Matrix rewrote it in Rust as
   [vodozemac](https://github.com/matrix-org/vodozemac) and recommends migrating.
   libolm is C/C++ — not memory-safe — and has had CVEs (CVE-2021-34813,
-  CVE-2021-44538). Its primitive implementations are borrowed from an
-  educational library (Brad Conte's `crypto-algorithms`).
-- No npm advisory affects `@matrix-org/olm` 3.2.15 today (`npm audit` and OSV are
-  clean), and in the browser it runs inside the WASM sandbox, with no filesystem
-  or network access. Those mitigate the risk; they do not remove it.
+  CVE-2021-44538).
 - No post-quantum protection. Signal has PQXDH and a post-quantum ratchet; this
   does not, so recorded traffic is exposed to a future quantum adversary.
 - The `checksums.txt` that `scripts/olm-assets.ts` verifies **ships inside the
@@ -617,21 +624,18 @@ deliberate choice over writing one here, and it is also the weakest link:
   compromised `node_modules`. What pins the package itself is `npm ci` with the
   lockfile and the registry's integrity hashes.
 
-The migration target is [vodozemac](https://github.com/matrix-org/vodozemac)
-(Rust, maintained and audited). There is no official npm package that exposes
-its raw `Account`/`Session` primitives: `@matrix-org/matrix-sdk-crypto-wasm` is
-official, but it exposes the higher-level Matrix `OlmMachine`, so it is not a
-drop-in replacement for this protocol. The practical path is a small
-`wasm-bindgen` wrapper over vodozemac using `libolm-compat` to migrate existing
-pickles, or a reviewed third-party binding; either way it is a separate
-migration, not a dependency swap.
+The wrapper is path-normalized for reproducible WASM builds; its reference hash
+is verified in CI and at release time, and each release attaches a CycloneDX SBOM
+of its Rust dependencies. The migration preserves identity and sessions and
+keeps a receive-only libolm fallback until a continuity probe is possible.
 
 **This repository's binding, envelope format, directory rules and trust layer
 have not had an independent cryptographic audit.** libolm has been audited;
 that audit does not cover this code. Tests, code review and the threat model
-above are necessary, but they are not a substitute for an external audit. Until
-then this document must not claim "as strong as Signal": the ratchet is
-comparable, and the layer around it is not.
+above are necessary, but they are not a substitute for an external audit. The
+code being deployed and the rollout being active are not an approval. Until the
+external review is closed, this document must not claim "as strong as Signal":
+the ratchet is comparable, and the layer around it is not.
 
 ## 13. Where the implementation stands
 
@@ -639,6 +643,12 @@ Shipped in this release:
 
 | Piece | Where | Tested in |
 |---|---|---|
+| vodozemac backend: account, pre-key session, encrypt/decrypt, OTK, pickles, libolm import | `src/lib/e2e-ratchet.ts`, `src/lib/e2e-libolm.ts`, `src/lib/e2e-vodozemac.ts`, `src/lib/vodozemac/` | `scripts/vodozemac-contract.ts`, `tests/e2e-ratchet.test.ts`, `vodozemac:interop` in CI |
+| libolm→vodozemac migration and identity recovery | `src/lib/e2e-migration.ts`, `src/lib/e2e-v2-migrate.ts`, `src/lib/e2e-recovery.ts` | `tests/e2e-v2-migrate.test.ts`, `tests/e2e-recovery.test.ts`, `vodozemac:migration`/`client-migration` |
+| v2 messages over vodozemac with legacy fallback | `src/lib/e2e-v2-device-v2.ts`, `src/lib/e2e-v2-chat.ts` | `scripts/vodozemac-v2-message.ts`, `e2e/vodozemac-migration.spec.ts` in CI |
+| Signed `state_generation` checkpoint (schema v86) rejects a stale local state | `src/lib/db/migrations.ts`, `src/lib/repo/devices.ts`, `src/lib/e2e-v2-migrate.ts` | `tests/devices.test.ts`, `tests/e2e-v2-migrate.test.ts` |
+| Rollout cohort and WASM runtime integrity | `src/lib/e2e-rollout.ts`, `src/lib/vodozemac-runtime.ts` | `tests/e2e-rollout.test.ts`, `tests/vodozemac-runtime.test.ts`, release workflow |
+| Reproducible WASM (path-normalized) and Rust SBOM | `scripts/vodozemac-build.ts`, `src/lib/vodozemac/wasm.sha256`, `.github/workflows/release.yml` | strict hash in CI/release; `cargo audit`; `rust-sbom.cdx.json` |
 | libolm wrapper: account, pre-key session, encrypt/decrypt, `pickle`, bundle and one-time-key signatures | `src/lib/e2e-v2.ts`, `src/lib/e2e-v2-format.ts` | `tests/e2e-v2.test.ts` |
 | Sealed record: padding to 256 bytes and conversation inside the ciphertext | `src/lib/e2e-v2.ts` | `tests/e2e-v2.test.ts` |
 | Server-side Ed25519 verification of bundle and keys | `src/lib/ed25519.ts` | `tests/devices.test.ts` |
@@ -676,8 +686,12 @@ safety number (§7) next to the v1 one.
 Not implemented yet, and therefore **not** claimed by the documentation: a
 witness that is not the operator (§7 — the script exists, the independent copy is
 a human step), the consistency proof for the catalogue log (§7), v1 actually
-being switched off (the switch exists, the date is an operator decision),
-protection against rolling back the *local* device state (§8), and an independent
+being switched off (the switch exists, the date is an operator decision), a
+continuity probe for migrated sessions (the legacy fallback remains until then),
+safe compaction of OTK tombstones, an independent root for the WASM/JS manifest
+(the reproducible hash and Rust SBOM improve verifiability), a full rollback
+proof for a complete device+meta restore (the signed checkpoint detects it and
+fails closed, but an external root is still needed), and an independent
 cryptographic audit of this binding and protocol (§12).
 
 ## 14. Change control

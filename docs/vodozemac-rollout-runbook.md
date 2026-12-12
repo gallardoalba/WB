@@ -4,7 +4,7 @@
 
 | Variable | Valores | Efecto |
 |---|---|---|
-| `NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT` | `off` (defecto), `canary`, `all` | Cohorte que puede migrar. Un valor inválido cae a `off`. |
+| `NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT` | `off`, `canary`, `all` | Cohorte que puede migrar. El workflow de release compila `all` por defecto desde 1.3.1 (override con `vars` del repositorio); un valor inválido cae a `off`. |
 | `NEXT_PUBLIC_E2E_VODOZEMAC_CANARY` | `0`–`100` | Porcentaje estable por cuenta para `canary`. |
 
 El bucket se calcula con la cuenta, no con la pestaña ni el dispositivo: una
@@ -50,7 +50,7 @@ WASM y verifica su hash de referencia en CI y en la release.
 
 ## Umbral de parada
 
-Parar el canario y volver a `off` si aparece cualquiera de estos:
+Parar el rollout y volver a `off` (imagen nueva) si aparece cualquiera de estos:
 
 - fallo de migración repetido no atribuible a un dispositivo concreto;
 - aumento de mensajes que no descifran;
@@ -74,7 +74,7 @@ No hay downgrade por dispositivo. El rollback es:
 
 ## Simulacro de rollback
 
-Antes de abrir el canario:
+Antes de cambiar de cohorte o reactivar el rollout:
 
 ```bash
 NEXT_PUBLIC_E2E_VODOZEMAC_ROLLOUT=off npm test

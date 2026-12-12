@@ -14,7 +14,7 @@
 
 ## Current mitigations
 - 2FA for administration, httpOnly sessions, session hash, quotas and origin checks.
-- E2E messaging; the server does not read the content.
+- E2E messaging; the server does not read the content. v2 uses vodozemac for new and migrated sessions and keeps libolm only as receive-only history.
 - Encrypted backups, SBOM, SLSA and signed images.
 - Data retention and minimisation.
 
@@ -22,3 +22,4 @@
 - The server sees delivery and activity metadata that is necessary.
 - TOFU on keys: verifying fingerprints is the responsibility of the people involved.
 - A compromised device can read future messages.
+- The vodozemac wrapper and migration have not had an independent cryptographic audit; migrated sessions keep a libolm receive-only fallback until a continuity probe is possible.
