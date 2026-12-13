@@ -558,6 +558,21 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
     ],
     sections: [
       {
+        id: "1-3-5",
+        heading: "1.3.5",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Corrección de disponibilidad en mensajes de pre-clave: si el contenido de aplicación de un prekey no es válido, la OTK ya consumida no impide conservar la sesión. El wrapper devuelve la sesión aunque el plaintext no sea UTF-8 y el cliente la guarda antes de validar el sobre, de modo que los mensajes posteriores del mismo peer se pueden seguir leyendo.",
+              "Verfügbarkeitskorrektur bei Pre-Key-Nachrichten: Ist der Anwendungsinhalt eines Prekeys ungültig, verhindert die bereits verbrauchte OTK nicht den Erhalt der Sitzung. Der Wrapper gibt die Sitzung auch bei nicht-UTF-8-Plaintext zurück, und der Client speichert sie vor der Validierung des Umschlags, sodass spätere Nachrichten desselben Peers weiterhin lesbar bleiben.",
+              "Availability fix for pre-key messages: if a prekey's application payload is invalid, the already-consumed OTK no longer prevents keeping the session. The wrapper returns the session even for non-UTF-8 plaintext and the client stores it before validating the envelope, so later messages from the same peer remain readable.",
+            ),
+          },
+        ],
+      },
+      {
         id: "1-3-4",
         heading: "1.3.4",
         blocks: [

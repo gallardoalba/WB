@@ -352,7 +352,10 @@ export async function decryptThreadV2(input: {
           { type: envelope.type ?? 0, body: envelope.ciphertext },
         );
         try {
-          text = v2.openSealedRecord(inbound.plaintext, conversation);
+          // La OTK ya se consumió al abrir el prekey. La sesión se guarda
+          // antes de validar el sobre de aplicación: si el contenido no
+          // cuadra, el mensaje falla, pero los mensajes posteriores del mismo
+          // peer siguen siendo descifrables.
           state.sessions[key] = {
             lib: "vodozemac",
             protocol: 2,
@@ -363,6 +366,8 @@ export async function decryptThreadV2(input: {
             signingKey: device.signingKey,
           };
           (state.knownDevices ??= {})[key] = true;
+          if (state.sessionStatus?.[key]) delete state.sessionStatus[key];
+          text = v2.openSealedRecord(inbound.plaintext, conversation);
         } finally {
           inbound.session.free();
         }

@@ -27,11 +27,12 @@
 | Hash de referencia | `src/lib/vodozemac/wasm.sha256` |
 | Corpus | `tests/fixtures/vodozemac-vectors.json` |
 
-> **Nota de estado (1.3.3):** el hash `51af…` es el artefacto histórico de C1.
-> La build reproducible actual usa `--remap-path-prefix` y su hash de referencia
-> es `96d3…` (`src/lib/vodozemac/wasm.sha256`); CI y la release lo verifican. Las
-> cifras de abajo son las del commit auditado; la suite actual tiene 1245
-> pruebas. El paquete se conserva como evidencia, no como estado actual.
+> **Nota de estado (1.3.5):** el hash `51af…` es el artefacto histórico de C1.
+> La referencia vigente de la build reproducible está en
+> `src/lib/vodozemac/wasm.sha256`; `96d3…` fue la de 1.3.3/1.3.4. CI y la release
+> verifican el hash estricto. Las cifras de abajo son las del commit auditado; la
+> suite actual tiene 1245 pruebas. El paquete se conserva como evidencia, no como
+> estado actual.
 
 ## Evidencia reproducible
 

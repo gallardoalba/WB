@@ -135,6 +135,9 @@ jobs:
           fi
           cargo audit --file src/lib/vodozemac/Cargo.lock
 
+      - name: Pruebas del wrapper Rust
+        run: cargo test --manifest-path src/lib/vodozemac/Cargo.toml
+
       - name: Interoperabilidad con libolm
         run: npm run vodozemac:interop
 

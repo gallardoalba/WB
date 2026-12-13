@@ -19,7 +19,8 @@ los incrusta en la imagen; apagarlo exige publicar una imagen nueva con
 
 La 1.3.2 corrigió el fallback y la persistencia de recuperación; la 1.3.3 limita
 el descarte de sesiones a las importadas no verificadas, hace reproducible el
-WASM y verifica su hash de referencia en CI y en la release.
+WASM y verifica su hash de referencia en CI y en la release. La 1.3.5 conserva
+la sesión de un prekey inválido tras consumir la OTK.
 
 ## Orden de despliegue
 

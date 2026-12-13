@@ -25,10 +25,10 @@
 | Hash de referencia | `src/lib/vodozemac/wasm.sha256` |
 | CI | job `vodozemac` en `.github/workflows/ci.yml` |
 
-> **Nota de estado (1.3.3):** este informe conserva el hash `51af…` del artefacto
-> C1 y su recuento original de pruebas. La build reproducible actual normaliza
-> las rutas de Cargo y su hash de referencia es `96d3…`, en
-> `src/lib/vodozemac/wasm.sha256`; CI y la release lo verifican. El corpus y la
+> **Nota de estado (1.3.5):** este informe conserva el hash `51af…` del artefacto
+> C1 y su recuento original de pruebas. La referencia vigente de la build
+> reproducible está siempre en `src/lib/vodozemac/wasm.sha256`; `96d3…` fue la de
+> 1.3.3/1.3.4. CI y la release verifican el hash estricto. El corpus y la
 > toolchain no cambian.
 
 El WASM y el corpus se regeneran; el hash del WASM depende de la toolchain
