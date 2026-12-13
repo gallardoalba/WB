@@ -377,7 +377,7 @@ mod tests {
         let mut session = alice
             .create_outbound_session(SessionConfig::version_1(), bob_identity, bob_otk)
             .expect("sesión saliente");
-        let message = session.encrypt(&[0xff, 0xfe]).expect("cifrar bytes");
+        let message = session.encrypt([0xff, 0xfe]).expect("cifrar bytes");
         let (_, body) = message.to_parts();
         let mut wrapper = VodAccount { inner: bob };
         let mut result = wrapper
