@@ -702,6 +702,9 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.3.6** (13 December 2026): no wire-format change. Adds interrupted-save and
+  restore/replay tests, a local libolm/vodozemac session-id continuity check and
+  pinned WASM/JS reference hashes in the bundle.
 - **1.3.5** (12 December 2026): no wire-format change. A pre-key whose
   application payload is invalid no longer loses the inbound session after the
   OTK is consumed; the session is persisted before the payload is validated.

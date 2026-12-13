@@ -7,6 +7,7 @@
  *
  * En las pruebas de Node se inyecta el módulo generado con `setVodozemac`.
  */
+import reference from "./vodozemac/reference.json";
 import { RatchetError, ratchetError } from "./e2e-ratchet";
 
 export type VodKeyPair = { curve25519: string; ed25519: string };
@@ -60,8 +61,17 @@ export type VodozemacModule = {
 const ASSET_BASE = "/vodozemac";
 const WASM_FILE = "vodozemac_wrapper_bg.wasm";
 const JS_FILE = "vodozemac_wrapper.js";
+type IntegrityReference = { wasm: string; script: string };
+
 let injected: VodozemacModule | null = null;
 let ready: Promise<VodozemacModule> | null = null;
+/** Hashes fijados en el bundle, además del manifiesto del mismo origen. */
+let pinnedReference: IntegrityReference = reference;
+
+/** Solo para pruebas: sustituye o restaura la referencia fijada. */
+export function setVodozemacReference(next: IntegrityReference | null): void {
+  pinnedReference = next ?? reference;
+}
 
 /** Inyecta el módulo generado en pruebas de Node o en un cargador propio. */
 export function setVodozemac(candidate: VodozemacModule | null): void {
@@ -111,9 +121,14 @@ async function loadBrowser(): Promise<VodozemacModule> {
   }
   if (
     manifest.files?.[WASM_FILE]?.sha256 !== wasmHash ||
-    manifest.files?.[JS_FILE]?.sha256 !== scriptHash
+    manifest.files?.[JS_FILE]?.sha256 !== scriptHash ||
+    wasmHash !== pinnedReference.wasm ||
+    scriptHash !== pinnedReference.script
   ) {
-    throw new RatchetError("El artefacto de vodozemac no coincide con integrity.json.", "integrity");
+    throw new RatchetError(
+      "El artefacto de vodozemac no coincide con integrity.json o con la referencia fijada.",
+      "integrity",
+    );
   }
   let loadedModule: VodozemacModule;
   try {

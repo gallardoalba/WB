@@ -389,4 +389,33 @@ mod tests {
         assert!(result.take_plaintext().contains('\u{FFFD}'));
         assert!(!result.session().session_id().is_empty());
     }
+
+    #[test]
+    fn la_sesion_compartida_sobrevive_al_resultado() {
+        let alice = Account::new();
+        let mut bob = Account::new();
+        bob.generate_one_time_keys(1);
+        let bob_identity = bob.identity_keys().curve25519;
+        let bob_otk = bob
+            .one_time_keys()
+            .values()
+            .next()
+            .cloned()
+            .expect("OTK de Bob");
+        let mut session = alice
+            .create_outbound_session(SessionConfig::version_1(), bob_identity, bob_otk)
+            .expect("sesión saliente");
+        let message = session.encrypt([1u8, 2, 3]).expect("cifrar bytes");
+        let (_, body) = message.to_parts();
+        let mut wrapper = VodAccount { inner: bob };
+        let result = wrapper
+            .create_inbound_session(
+                &alice.identity_keys().curve25519.to_base64(),
+                &base64_encode(&body),
+            )
+            .expect("prekey válido");
+        let session_handle = result.session();
+        drop(result);
+        assert!(!session_handle.session_id().is_empty());
+    }
 }

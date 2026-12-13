@@ -23,3 +23,4 @@
 - TOFU on keys: verifying fingerprints is the responsibility of the people involved.
 - A compromised device can read future messages.
 - The vodozemac wrapper and migration have not had an independent cryptographic audit; migrated sessions keep a libolm receive-only fallback until a continuity probe is possible.
+- WASM/JS integrity is pinned in the bundle and verified against the same-origin manifest; an independent signed root is still pending. Plaintext and pickles live in JS/IndexedDB by design and cannot be cryptographically wiped there.

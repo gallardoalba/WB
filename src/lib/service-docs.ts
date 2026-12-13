@@ -2,7 +2,7 @@ import { REPOSITORY } from "./brand";
 import { pick, type Locale } from "./locale";
 import type { TechnicalDocument } from "./technical";
 
-const updated = "2026-12-12";
+const updated = "2026-12-13";
 const t = (locale: Locale, es: string, de: string, en: string) => pick(locale, { es, de, en });
 
 export function helpDocument(locale: Locale): TechnicalDocument {
@@ -557,6 +557,44 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
       ),
     ],
     sections: [
+      {
+        id: "1-3-6",
+        heading: "1.3.6",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Endurecimiento y pruebas tras la auditoría, sin cambios de protocolo:",
+              "Härtung und Tests nach der Prüfung, ohne Protokolländerungen:",
+              "Hardening and tests after the audit, with no protocol changes:",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "Un guardado interrumpido del dispositivo no avanza el estado ni la marca de generación; una sesión restaurada después de cifrar continúa y rechaza el replay.",
+                "Ein unterbrochenes Speichern des Geräts erhöht weder Zustand noch Generationsmarke; eine nach dem Verschlüsseln wiederhergestellte Sitzung läuft weiter und weist Replays zurück.",
+                "An interrupted device save advances neither the state nor the generation marker; a session restored after encrypting continues and rejects replays.",
+              ),
+              t(
+                locale,
+                "En la migración se compara el id de sesión libolm con el importado; si no coincide, la sesión queda solo para recibir.",
+                "Bei der Migration wird die libolm-Sitzungs-ID mit der importierten verglichen; stimmen sie nicht überein, bleibt die Sitzung nur zum Empfangen.",
+                "During migration the libolm session id is compared with the imported one; if they differ, the session is receive-only.",
+              ),
+              t(
+                locale,
+                "Los hashes del WASM y del JS quedan fijados en el propio bundle además del manifiesto de integridad; la build falla si no coinciden.",
+                "Die Hashes von WASM und JS sind zusätzlich zum Integritätsmanifest im Bundle fixiert; der Build schlägt fehl, wenn sie nicht übereinstimmen.",
+                "The WASM and JS hashes are pinned in the bundle itself in addition to the integrity manifest; the build fails if they do not match.",
+              ),
+            ],
+          },
+        ],
+      },
       {
         id: "1-3-5",
         heading: "1.3.5",

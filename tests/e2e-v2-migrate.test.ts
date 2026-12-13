@@ -9,7 +9,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { RatchetAccount, RatchetOneTimeKey } from "../src/lib/e2e-ratchet.ts";
+import type {
+  RatchetAccount,
+  RatchetOneTimeKey,
+  RatchetSession,
+} from "../src/lib/e2e-ratchet.ts";
 import type { DeviceStateV2, MigrationBackends } from "../src/lib/e2e-migration.ts";
 import type { DeviceApi, DeviceState } from "../src/lib/e2e-v2-device.ts";
 import { stateGenerationMessage } from "../src/lib/e2e-v2-format.ts";
@@ -88,6 +92,35 @@ class FakeAccount implements RatchetAccount {
 
   pickle(): string {
     return "pickle-nuevo";
+  }
+}
+
+class FakeSession implements RatchetSession {
+  freed = false;
+
+  constructor(
+    readonly lib: "libolm" | "vodozemac",
+    private readonly id: string,
+  ) {}
+
+  free(): void {
+    this.freed = true;
+  }
+
+  encrypt(): { type: number; body: string } {
+    return { type: 1, body: "body" };
+  }
+
+  decrypt(): string {
+    return "text";
+  }
+
+  sessionId(): string {
+    return this.id;
+  }
+
+  pickle(): string {
+    return `pickle-${this.id}`;
   }
 }
 
@@ -730,4 +763,54 @@ test("una restauración del servidor deja una recuperación reanudable", async (
   assert.equal(failed.reason, "state-restore");
   assert.ok(failed.recovery, "ofrece recuperación en vez de dejar el estado muerto");
   assert.equal(store.v2?.recovery?.state, "pending");
+});
+
+
+test("la comprobación local de continuidad descarta sesiones de otro id", async () => {
+  const makeBackends = (libolmId: string, vodozemacId: string): MigrationBackends => ({
+    libolm: {
+      async unpickleAccount() {
+        return new FakeAccount();
+      },
+      async unpickleSession() {
+        return new FakeSession("libolm", libolmId);
+      },
+    } as unknown as MigrationBackends["libolm"],
+    vodozemac: {
+      async importAccount() {
+        return new FakeAccount();
+      },
+      async importSession() {
+        return new FakeSession("vodozemac", vodozemacId);
+      },
+      async unpickleAccount() {
+        return new FakeAccount();
+      },
+      async unpickleSession() {
+        return new FakeSession("vodozemac", vodozemacId);
+      },
+    },
+  });
+  const peer = "usr_bruno:device-b";
+
+  const matching = await migrateDeviceState({
+    state: v1State(),
+    backends: makeBackends("same-id", "same-id"),
+  });
+  if (!matching.ok) throw new Error(matching.reason);
+  assert.equal(matching.state.sessionStatus?.[peer], "imported-unverified");
+  assert.ok(matching.state.sessions[peer], "la sesión importada se conserva");
+
+  const mismatch = await migrateDeviceState({
+    state: v1State(),
+    backends: makeBackends("libolm-id", "vodozemac-id"),
+  });
+  if (!mismatch.ok) throw new Error(mismatch.reason);
+  assert.equal(
+    mismatch.state.sessionStatus?.[peer],
+    "receive-only",
+    "un id distinto no se usa para enviar",
+  );
+  assert.equal(mismatch.state.sessions[peer], undefined);
+  assert.equal(mismatch.state.legacySessions?.[peer], "sesion-libolm");
 });

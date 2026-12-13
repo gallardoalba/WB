@@ -36,6 +36,23 @@ hash de referencia versionado en `src/lib/vodozemac/wasm.sha256`. Desde 1.3.3 la
 build normaliza las rutas de Cargo con `--remap-path-prefix`; el hash de
 referencia es el de esa build reproducible y CI lo comprueba en modo estricto.
 Los informes C1 conservan el hash de su compilación original.
+
+`src/lib/vodozemac/reference.json` fija en el bundle los hashes del WASM **y del
+JS** además del manifiesto del mismo origen; `scripts/vodozemac-build.ts` falla
+si no coinciden. Para actualizarlos tras cambiar el wrapper:
+`VODOZEMAC_UPDATE_REFERENCE=1 npm run vodozemac:build` y versionar
+`reference.json` y `wasm.sha256`. Sigue sin ser una raíz externa: un origen
+comprometido que también sustituya el bundle puede sortearla.
+
+## Memoria y handles
+
+Vodozemac zeroiza sus claves internas al destruir cuentas y sesiones, y
+`InboundResult` vacía el `String` de Rust en `takePlaintext`. Los strings de
+JavaScript, el plaintext cacheado y los pickles no se pueden borrar de forma
+segura; el cliente guarda los últimos mensajes descifrados dentro del estado
+cifrado a propósito. Las sesiones usan `Rc<RefCell<Session>>`: los handles
+comparten estado, son monohilo y el adaptador libera cada handle; no se solapan
+operaciones asíncronas sobre la misma sesión.
 `vodozemac:interop` ejecuta las pruebas contra el `@matrix-org/olm` que ya usa la
 aplicación. `vodozemac:smoke` verifica el SHA-256 del WASM antes de inicializarlo
 y lo prueba en Chromium, Firefox y WebKit (configurable con

@@ -145,6 +145,24 @@ async function classifySession(
     return { status: "receive-only" };
   }
 
+  // Comprobación local de continuidad: el id de sesión debe ser el mismo antes
+  // y después de importar. No sustituye al probe bidireccional con el peer,
+  // pero descarta una importación que no corresponde a la sesión original.
+  try {
+    const original = await backends.libolm.unpickleSession(pickle, key);
+    try {
+      if (original.sessionId() !== imported.sessionId()) {
+        imported.free();
+        return { status: "receive-only" };
+      }
+    } finally {
+      original.free();
+    }
+  } catch {
+    imported.free();
+    return { status: "receive-only" };
+  }
+
   let chosen = imported;
   let status: SessionImportStatus = "imported-unverified";
   if (continuity) {

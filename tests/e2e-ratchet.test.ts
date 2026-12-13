@@ -53,3 +53,54 @@ test("el backend libolm expone la retirada de OTK de una sesión aceptada", asyn
     bob.free();
   }
 });
+
+
+test("restaurar después de cifrar no reutiliza el mensaje anterior", async () => {
+  const alice = await libolmBackend.createAccount(2);
+  const bob = await libolmBackend.createAccount(2);
+  const key = "00112233445566778899aabbccddeeff";
+  try {
+    const bobKeys = bob.identityKeys();
+    const outbound = await libolmBackend.startOutbound(alice, {
+      deviceId: "dispositivo",
+      identityKey: bobKeys.identityKey,
+      signingKey: bobKeys.signingKey,
+      signature: "",
+      oneTimeKey: { ...bob.oneTimeKeys()[0]!, signature: "" },
+    });
+    try {
+      const first = outbound.encrypt("inicio");
+      const inbound = await libolmBackend.startInbound(
+        bob,
+        alice.identityKeys().identityKey,
+        first,
+      );
+      const bobSession = inbound.session;
+      try {
+        const reply = bobSession.encrypt("respuesta");
+        assert.equal(outbound.decrypt(reply.type, reply.body), "respuesta");
+
+        const next = outbound.encrypt("siguiente");
+        const restored = await libolmBackend.unpickleSession(outbound.pickle(key), key);
+        try {
+          assert.equal(bobSession.decrypt(next.type, next.body), "siguiente");
+          const after = bobSession.encrypt("después");
+          assert.equal(restored.decrypt(after.type, after.body), "después");
+          assert.throws(
+            () => restored.decrypt(after.type, after.body),
+            "un replay tras restaurar se rechaza",
+          );
+        } finally {
+          restored.free();
+        }
+      } finally {
+        bobSession.free();
+      }
+    } finally {
+      outbound.free();
+    }
+  } finally {
+    alice.free();
+    bob.free();
+  }
+});

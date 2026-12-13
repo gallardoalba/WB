@@ -24,7 +24,7 @@
 | A13 | Cerrado | Clave lógica vs storage vs session id documentada. |
 | A14 | Parcial | Retención documentada; falta métrica operativa. |
 | A15 | Parcial | Sin logs de secretos; métricas permitidas no implementadas. |
-| A16 | Parcial | Toolchain fijada, rutas de Cargo normalizadas y hash reproducible verificado en CI y release; falta raíz firmada independiente y auditoría externa. |
+| A16 | Parcial | Toolchain fijada, rutas normalizadas, hash reproducible y referencia WASM+JS fijada en el bundle; falta raíz firmada independiente y auditoría externa. |
 | A17 | Parcial | Estrés de 300 ciclos y free; sesiones largas/reinit no cubiertas. |
 | A18 | Parcial | Fail-closed en migración/IDB/runtime; recuperación real pendiente. |
 | A19 | Parcial | Migración a mitad de conversación en CI C2.2; clientes mixtos E2E pendiente. |
