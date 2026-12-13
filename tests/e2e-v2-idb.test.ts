@@ -400,3 +400,21 @@ test("un error al abrir IndexedDB se propaga y se puede reintentar", async () =>
     { failOpenFirst: true },
   );
 });
+
+
+test("un guardado interrumpido no avanza el estado ni la marca", async () => {
+  await withFakeIndexedDb(async (db) => {
+    const store = indexedDbV2Store();
+    await store.save(estadoV2("usr_ana", 2));
+    db.abort = true;
+    await assert.rejects(() => store.save(estadoV2("usr_ana", 3)), /abort/i);
+    db.abort = false;
+    const loaded = await store.load("usr_ana");
+    assert.equal(loaded?.stateGeneration, 2, "el estado anterior sigue intacto");
+    assert.deepEqual(
+      db.stores.get("device-meta-v2")!.entries.get("usr_ana"),
+      { generation: 2 },
+      "la marca no avanza sin el estado",
+    );
+  });
+});

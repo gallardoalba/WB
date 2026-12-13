@@ -10,6 +10,7 @@ import { RatchetError } from "../src/lib/e2e-ratchet.ts";
 import {
   initVodozemac,
   setVodozemac,
+  setVodozemacReference,
   type VodozemacModule,
 } from "../src/lib/vodozemac-runtime.ts";
 
@@ -18,6 +19,7 @@ const originalFetch = globalThis.fetch;
 
 afterEach(() => {
   setVodozemac(null);
+  setVodozemacReference(null);
   if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument);
   else delete (globalThis as { document?: unknown }).document;
   globalThis.fetch = originalFetch;
@@ -35,7 +37,11 @@ function browser(): void {
 const WASM = new Uint8Array([1, 2, 3, 4]);
 const SCRIPT = 'export default function init(){ return Promise.resolve(); }';
 
-function serve(overrides: { wasmHash?: string; scriptHash?: string } = {}): void {
+async function serve(overrides: { wasmHash?: string; scriptHash?: string } = {}): Promise<void> {
+  setVodozemacReference({
+    wasm: await sha256(WASM),
+    script: await sha256(new TextEncoder().encode(SCRIPT)),
+  });
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(input);
     if (url.endsWith("/integrity.json")) {
@@ -63,7 +69,7 @@ function serve(overrides: { wasmHash?: string; scriptHash?: string } = {}): void
 test("un JS alterado no se carga aunque el WASM coincida", async () => {
   browser();
   setVodozemac(null);
-  serve({ scriptHash: "0".repeat(64) });
+  await serve({ scriptHash: "0".repeat(64) });
 
   await assert.rejects(
     () => initVodozemac(),
@@ -74,7 +80,19 @@ test("un JS alterado no se carga aunque el WASM coincida", async () => {
 test("un WASM alterado no se carga", async () => {
   browser();
   setVodozemac(null);
-  serve({ wasmHash: "f".repeat(64) });
+  await serve({ wasmHash: "f".repeat(64) });
+
+  await assert.rejects(
+    () => initVodozemac(),
+    (error: unknown) => error instanceof RatchetError && error.kind === "integrity",
+  );
+});
+
+test("un artefacto válido para el manifiesto pero distinto de la referencia fijada no carga", async () => {
+  browser();
+  setVodozemac(null);
+  await serve();
+  setVodozemacReference({ wasm: "0".repeat(64), script: "0".repeat(64) });
 
   await assert.rejects(
     () => initVodozemac(),

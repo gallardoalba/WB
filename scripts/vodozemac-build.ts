@@ -64,6 +64,21 @@ const output = path.join(crate, "pkg-web", "vodozemac_wrapper_bg.wasm");
 const scriptOutput = path.join(crate, "pkg-web", "vodozemac_wrapper.js");
 const digest = createHash("sha256").update(readFileSync(output)).digest("hex");
 const scriptDigest = createHash("sha256").update(readFileSync(scriptOutput)).digest("hex");
+const referencePath = path.join(crate, "reference.json");
+const wasmReferencePath = path.join(crate, "wasm.sha256");
+const reference = { wasm: digest, script: scriptDigest };
+if (process.env.VODOZEMAC_UPDATE_REFERENCE === "1") {
+  writeFileSync(referencePath, `${JSON.stringify(reference, null, 2)}\n`);
+  writeFileSync(wasmReferencePath, `${digest}  vodozemac_wrapper_bg.wasm\n`);
+} else {
+  const current = JSON.parse(readFileSync(referencePath, "utf8")) as Partial<typeof reference>;
+  if (current.wasm !== digest || current.script !== scriptDigest) {
+    throw new Error(
+      "src/lib/vodozemac/reference.json no coincide con el artefacto generado. " +
+        "Ejecuta VODOZEMAC_UPDATE_REFERENCE=1 npm run vodozemac:build y versiona reference.json y wasm.sha256.",
+    );
+  }
+}
 writeFileSync(
   path.join(crate, "pkg-web", "integrity.json"),
   `${JSON.stringify(
