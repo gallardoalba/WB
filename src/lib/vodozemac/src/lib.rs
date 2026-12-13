@@ -231,7 +231,11 @@ impl VodAccount {
             .inner
             .create_inbound_session(SessionConfig::version_1(), identity_key, &pre_key)
             .map_err(session_error)?;
-        let plaintext = String::from_utf8(result.plaintext).map_err(invalid_plaintext)?;
+        // El prekey ya consumió la OTK. Si el contenido no es UTF-8, se
+        // devuelve con reemplazo para no perder también la sesión: el cliente
+        // valida el sobre de aplicación y puede conservar la sesión para los
+        // mensajes posteriores.
+        let plaintext = String::from_utf8_lossy(&result.plaintext).into_owned();
         Ok(InboundResult {
             session: VodSession::new(result.session),
             plaintext,
@@ -350,4 +354,40 @@ pub fn verify_signature(
     let signing_key = Ed25519PublicKey::from_base64(signing_key).map_err(invalid_key)?;
     let signature = Ed25519Signature::from_base64(signature).map_err(invalid_signature)?;
     Ok(signing_key.verify(message.as_bytes(), &signature).is_ok())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vodozemac::base64_encode;
+    use vodozemac::olm::{Account, SessionConfig};
+
+    #[test]
+    fn un_prekey_con_plaintext_no_utf8_no_pierde_la_sesion() {
+        let alice = Account::new();
+        let mut bob = Account::new();
+        bob.generate_one_time_keys(1);
+        let bob_identity = bob.identity_keys().curve25519;
+        let bob_otk = bob
+            .one_time_keys()
+            .values()
+            .next()
+            .cloned()
+            .expect("OTK de Bob");
+        let mut session = alice
+            .create_outbound_session(SessionConfig::version_1(), bob_identity, bob_otk)
+            .expect("sesión saliente");
+        let message = session.encrypt(&[0xff, 0xfe]).expect("cifrar bytes");
+        let (_, body) = message.to_parts();
+        let mut wrapper = VodAccount { inner: bob };
+        let mut result = wrapper
+            .create_inbound_session(
+                &alice.identity_keys().curve25519.to_base64(),
+                &base64_encode(&body),
+            )
+            .expect("el prekey inválido no debe perder la sesión");
+        assert!(result.take_plaintext().contains('\u{FFFD}'));
+        assert!(!result.session().session_id().is_empty());
+    }
 }

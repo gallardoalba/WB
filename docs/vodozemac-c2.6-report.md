@@ -2,7 +2,8 @@
 
 > **Nota posterior (2026-12-12):** el estado de auditoría sigue siendo **no
 > aprobado**. La release 1.3.1 activó `all` por decisión operativa; 1.3.2/1.3.3
-> corrigieron el fallback, la recuperación y la reproducibilidad. La activación
+> corrigieron el fallback, la recuperación y la reproducibilidad; 1.3.5 conserva
+> la sesión de un prekey cuyo contenido de aplicación es inválido. La activación
 > no es una aprobación ni sustituye la auditoría externa.
 
 - **Estado:** **no aprobado**. Paquete de auditoría preparado; auditoría externa

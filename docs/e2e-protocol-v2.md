@@ -702,6 +702,9 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.3.5** (12 December 2026): no wire-format change. A pre-key whose
+  application payload is invalid no longer loses the inbound session after the
+  OTK is consumed; the session is persisted before the payload is validated.
 - **1.3.4** (12 December 2026): no wire-format change; documentation-only
   release. It records the active vodozemac rollout, the reproducible WASM hash,
   the Rust SBOM and the pending external audit.

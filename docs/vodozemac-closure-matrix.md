@@ -61,4 +61,5 @@ No se aprueba C2.6 ni el canario. Los bloqueos están detallados en
 > **Nota posterior (2026-12-12):** la release 1.3.1 activó el rollout `all` por
 > decisión operativa; 1.3.2 corrigió el fallback y la recuperación, y 1.3.3
 > limita el descarte a sesiones importadas no probadas y hace reproducible el
-> WASM. Esta activación no equivale a la aprobación externa de C2.6.
+> WASM; 1.3.5 conserva la sesión de un prekey inválido. Esta activación no
+> equivale a la aprobación externa de C2.6.

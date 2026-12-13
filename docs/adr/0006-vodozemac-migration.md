@@ -2,7 +2,8 @@
 
 - **Status:** implemented and deployed. C1 and the C2 code are in production;
   the operator activated the rollout (`all`) in 1.3.1 and 1.3.2/1.3.3 fixed the
-  decryption fallback, recovery and reproducibility. Formal ratification and
+  decryption fallback, recovery and reproducibility; 1.3.5 keeps the inbound
+  session when a prekey payload is invalid. Formal ratification and
   the external cryptographic audit remain pending (see
   [`vodozemac-c1-report.md`](../vodozemac-c1-report.md)).
 - **Date:** 2026-12-08
