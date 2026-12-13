@@ -356,7 +356,6 @@ pub fn verify_signature(
     Ok(signing_key.verify(message.as_bytes(), &signature).is_ok())
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
