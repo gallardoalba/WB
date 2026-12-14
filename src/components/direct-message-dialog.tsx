@@ -46,6 +46,7 @@ type Prepared = {
   privateKey: CryptoKey | null;
   myKeyId: string | null;
   peerKeys: RecipientKey[];
+  peerHistory: RecipientKey[];
   texts: Record<string, string>;
   /** Este navegador no tiene publicada su clave en la ranura web. */
   keyChanged: boolean;
@@ -57,6 +58,8 @@ type Prepared = {
   v2Failed: number;
   /** La verificación del dispositivo de la otra parte falló, si pasó. */
   v2Blocked: string | null;
+  /** Este navegador tiene un dispositivo v2 activo. */
+  v2Device: boolean;
 };
 
 /** Claves de la otra persona; admite un servidor anterior a la v40. */
@@ -68,6 +71,10 @@ function peerEntries(peer: DirectThreadView["peer"]): RecipientKey[] {
     return [{ keyId: peer.keyId, publicJwk: peer.keyJwk }];
   }
   return [];
+}
+
+function peerHistoryEntries(peer: DirectThreadView["peer"]): RecipientKey[] {
+  return (peer.history ?? []).map((key) => ({ keyId: key.keyId, publicJwk: key.publicJwk }));
 }
 
 /**
@@ -97,117 +104,99 @@ async function getV2(): Promise<typeof import("@/lib/e2e-v2-chat") | null> {
 async function fetchThread(peerId: string, mayPublish: boolean): Promise<Prepared> {
   const payload = await api<DirectThreadView>(`/api/direct/${peerId}`);
   const peerKeys = peerEntries(payload.peer);
-  if (peerKeys.length === 0 || !isEncryptionSupported()) {
-    return {
-      payload,
-      privateKey: null,
-      myKeyId: null,
-      peerKeys,
-      texts: {},
-      keyChanged: false,
-      safety: null,
-      v2Safety: null,
-      v2Failed: 0,
-      v2Blocked: null,
-    };
-  }
-  const serverKeys = payload.me.keys ?? [];
-  const webSlot = serverKeys.find((key) => key.platform === "web") ?? null;
-  const identity = await ensureIdentity(payload.me.id, {
-    publishedKeyId: webSlot?.keyId ?? null,
-  });
-  if (!webSlot && mayPublish) {
-    // Primera clave del navegador: se publica sola (TOFU). Si la cuenta ya
-    // cifra desde otro dispositivo, el servidor pide la contraseña (428) y no
-    // se publica nada: se avisa para hacerlo desde «Mi cuenta».
-    try {
-      await api("/api/account/keys", {
-        method: "PUT",
-        body: { ...identity.publicJwk, platform: "web" },
-      });
-    } catch {
-      return {
-        payload,
-        privateKey: null,
-        myKeyId: null,
-        peerKeys,
-        texts: {},
-        keyChanged: true,
-        safety: null,
-        v2Safety: null,
-        v2Failed: 0,
-        v2Blocked: null,
-      };
-    }
-    return fetchThread(peerId, false);
-  }
-  if (webSlot && webSlot.keyId !== identity.keyId) {
-    // Otra clave ocupa la ranura web: este navegador no puede leer sin
-    // sustituirla, y eso exige la contraseña desde «Mi cuenta».
-    return {
-      payload,
-      privateKey: null,
-      myKeyId: null,
-      peerKeys,
-      texts: {},
-      keyChanged: true,
-      safety: null,
-      v2Safety: null,
-      v2Failed: 0,
-      v2Blocked: null,
-    };
-  }
+  const peerHistory = peerHistoryEntries(payload.peer);
   const conversationId = directConversationId(payload.me.id, payload.peer.id);
-  const meKeys = (payload.me.keys ?? []).map((key) => key.publicJwk);
-  const safety = await safetyNumber([
-    ...(meKeys.length > 0 ? meKeys : [identity.publicJwk]),
-    ...peerKeys.map((key) => key.publicJwk),
-  ]);
+  const supported = isEncryptionSupported();
+  let privateKey: CryptoKey | null = null;
+  let myKeyId: string | null = null;
+  let keyChanged = false;
+  let safety: string | null = null;
   const texts: Record<string, string> = {};
-  await Promise.all(
-    payload.messages.map(async (message) => {
-      if (!message.encrypted) return;
-      const text = await decryptForThread(
-        identity.privateKey,
-        identity.keyId,
-        peerKeys,
-        message,
-        message.senderId,
-        conversationId,
-        (senderId, keyId) => directAad(conversationId, senderId, keyId),
-      );
-      if (text !== null) texts[message.id] = text;
-    }),
-  );
 
-  // Mientras conviven los protocolos, un mensaje puede traer solo sobre v2.
-  const v2Texts = await getV2()
-    .then((bridge) =>
-      bridge?.decryptV2({
-        userId: payload.me.id,
-        peerUserId: payload.peer.id,
-        conversation: conversationId,
-        messages: payload.messages.map((message) => ({
-          id: message.id,
-          senderDeviceId: message.senderDeviceId ?? "",
-          envelopes: message.envelopes,
-        })),
-      }),
-    )
-    .catch(() => undefined);
+  if (supported && peerKeys.length > 0) {
+    const serverKeys = payload.me.keys ?? [];
+    const webSlot = serverKeys.find((key) => key.platform === "web") ?? null;
+    const identity = await ensureIdentity(payload.me.id, {
+      publishedKeyId: webSlot?.keyId ?? null,
+    });
+    if (!webSlot && mayPublish) {
+      // Primera clave del navegador: se publica sola (TOFU). Si la cuenta ya
+      // cifra desde otro dispositivo, el servidor pide la contraseña (428) y no
+      // se publica nada: se avisa para hacerlo desde «Mi cuenta».
+      try {
+        await api("/api/account/keys", {
+          method: "PUT",
+          body: { ...identity.publicJwk, platform: "web" },
+        });
+      } catch {
+        keyChanged = true;
+      }
+      if (!keyChanged) return fetchThread(peerId, false);
+    }
+    if (webSlot && webSlot.keyId !== identity.keyId) keyChanged = true;
+    if (!keyChanged) {
+      privateKey = identity.privateKey;
+      myKeyId = identity.keyId;
+      const meKeys = (payload.me.keys ?? []).map((key) => key.publicJwk);
+      safety = await safetyNumber([
+        ...(meKeys.length > 0 ? meKeys : [identity.publicJwk]),
+        ...peerKeys.map((key) => key.publicJwk),
+      ]);
+      await Promise.all(
+        payload.messages.map(async (message) => {
+          if (!message.encrypted) return;
+          const text = await decryptForThread(
+            identity.privateKey,
+            identity.keyId,
+            peerKeys,
+            message,
+            message.senderId,
+            conversationId,
+            (senderId, keyId) => directAad(conversationId, senderId, keyId),
+            peerHistory,
+          );
+          if (text !== null) texts[message.id] = text;
+        }),
+      );
+    }
+  }
+
+  // v2 es independiente de que existan o no claves v1: un dispositivo v2
+  // puede leer y escribir aunque la ranura web v1 no esté en este navegador.
+  const bridge = await getV2();
+  const v2Device = bridge
+    ? await bridge.hasV2Device(payload.me.id).catch(() => false)
+    : false;
+  const v2Texts =
+    bridge && payload.messages.length > 0
+      ? await bridge
+          .decryptV2({
+            userId: payload.me.id,
+            peerUserId: payload.peer.id,
+            conversation: conversationId,
+            messages: payload.messages.map((message) => ({
+              id: message.id,
+              senderId: message.senderId,
+              senderDeviceId: message.senderDeviceId ?? "",
+              envelopes: message.envelopes,
+            })),
+          })
+          .catch(() => undefined)
+      : undefined;
   Object.assign(texts, v2Texts?.texts ?? {});
-  const v2Safety = await getV2()
-    .then((bridge) => bridge?.safetyWith(payload.me.id, payload.peer.id))
-    .catch(() => null);
-  const v2SafetyChanged = rememberV2Safety(payload.peer.id, v2Safety ?? null);
+  const v2Safety = bridge
+    ? await bridge.safetyWith(payload.me.id, payload.peer.id).catch(() => null)
+    : null;
+  const v2SafetyChanged = rememberV2Safety(payload.me.id, payload.peer.id, v2Safety ?? null);
 
   return {
     payload,
-    privateKey: identity.privateKey,
-    myKeyId: identity.keyId,
+    privateKey,
+    myKeyId,
     peerKeys,
+    peerHistory,
     texts,
-    keyChanged: false,
+    keyChanged,
     safety,
     v2Safety: v2Safety ?? null,
     v2Failed: v2Texts?.failed ?? 0,
@@ -216,28 +205,39 @@ async function fetchThread(peerId: string, mayPublish: boolean): Promise<Prepare
       (v2SafetyChanged
         ? "La huella de los dispositivos de la otra persona ha cambiado. Compárala por otro canal antes de seguir."
         : null),
+    v2Device,
   };
 }
-
-function v2SafetyKey(userId: string): string {
-  return `v2-safety:${userId}`;
+function v2SafetyKey(meId: string, peerId: string): string {
+  return `v2-safety:${meId}:${peerId}`;
 }
 
-function rememberV2Safety(userId: string, safety: string | null): boolean {
+function legacyV2SafetyKey(peerId: string): string {
+  return `v2-safety:${peerId}`;
+}
+
+function rememberV2Safety(meId: string, peerId: string, safety: string | null): boolean {
   if (!safety) return false;
   try {
-    const previous = localStorage.getItem(v2SafetyKey(userId));
+    const key = v2SafetyKey(meId, peerId);
+    const legacy = legacyV2SafetyKey(peerId);
+    const scoped = localStorage.getItem(key);
+    const previous = scoped ?? localStorage.getItem(legacy);
     if (previous && previous !== safety) return true;
-    if (!previous) localStorage.setItem(v2SafetyKey(userId), safety);
+    if (!scoped) {
+      localStorage.setItem(key, safety);
+      localStorage.removeItem(legacy);
+    }
   } catch {
     // Sin almacenamiento local no se puede recordar.
   }
   return false;
 }
 
-function trustV2Safety(userId: string): void {
+function trustV2Safety(meId: string, peerId: string): void {
   try {
-    localStorage.removeItem(v2SafetyKey(userId));
+    localStorage.removeItem(v2SafetyKey(meId, peerId));
+    localStorage.removeItem(legacyV2SafetyKey(peerId));
   } catch {
     // Nada que borrar.
   }
@@ -272,6 +272,7 @@ export function DirectMessageDialog({
   >([], (previos, envio) => [...previos, envio]);
   const [sending, startTransition] = useTransition();
   const [hasKey, setHasKey] = useState(false);
+  const [v2Device, setV2Device] = useState(false);
   const [keyChanged, setKeyChanged] = useState(false);
   const [safety, setSafety] = useState<string | null>(null);
   const [v2Safety, setV2Safety] = useState<string | null>(null);
@@ -280,6 +281,7 @@ export function DirectMessageDialog({
   const privateKeyRef = useRef<CryptoKey | null>(null);
   const myKeyIdRef = useRef<string | null>(null);
   const peerKeysRef = useRef<RecipientKey[]>([]);
+  const peerHistoryRef = useRef<RecipientKey[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(
@@ -290,7 +292,9 @@ export function DirectMessageDialog({
           privateKeyRef.current = prepared.privateKey;
           myKeyIdRef.current = prepared.myKeyId;
           peerKeysRef.current = prepared.peerKeys;
+          peerHistoryRef.current = prepared.peerHistory;
           setHasKey(Boolean(prepared.privateKey && prepared.peerKeys.length > 0));
+          setV2Device(prepared.v2Device);
           setKeyChanged(prepared.keyChanged);
           setSafety(prepared.safety);
           setV2Safety(prepared.v2Safety);
@@ -321,6 +325,7 @@ export function DirectMessageDialog({
       );
       const conversationId = directConversationId(thread.me.id, thread.peer.id);
       const peerKeys = peerKeysRef.current;
+      const peerHistory = peerHistoryRef.current;
       const privateKey = privateKeyRef.current;
       const nextTexts: Record<string, string> = {};
       if (privateKey && peerKeys.length > 0) {
@@ -335,6 +340,7 @@ export function DirectMessageDialog({
               message.senderId,
               conversationId,
               (senderId, keyId) => directAad(conversationId, senderId, keyId),
+              peerHistory,
             );
             if (text !== null) nextTexts[message.id] = text;
           }),
@@ -348,6 +354,7 @@ export function DirectMessageDialog({
             conversation: conversationId,
             messages: page.messages.map((message) => ({
               id: message.id,
+              senderId: message.senderId,
               senderDeviceId: message.senderDeviceId ?? "",
               envelopes: message.envelopes,
             })),
@@ -355,6 +362,8 @@ export function DirectMessageDialog({
         )
         .catch(() => undefined);
       Object.assign(nextTexts, v2Texts?.texts ?? {});
+      if (v2Texts?.blocked) setV2Blocked(v2Texts.blocked);
+      if (v2Texts?.failed) setV2Failed((previous) => previous + v2Texts.failed);
       setTexts((previous) => ({ ...previous, ...nextTexts }));
       setThread((previous) =>
         previous
@@ -390,7 +399,7 @@ export function DirectMessageDialog({
 
   async function trustNewV2Fingerprint() {
     if (!thread) return;
-    trustV2Safety(thread.peer.id);
+    trustV2Safety(thread.me.id, thread.peer.id);
     const bridge = await getV2().catch(() => null);
     await bridge?.forgetPeerV2(thread.me.id, thread.peer.id);
     await load();
@@ -400,6 +409,10 @@ export function DirectMessageDialog({
     event.preventDefault();
     const body = draft.trim();
     if (!body || !thread) return;
+    if (v2Blocked) {
+      setError(t("Compara la nueva huella de los dispositivos antes de enviar."));
+      return;
+    }
     const peerId = thread.peer.id;
     const meId = thread.me.id;
     const keyId = myKeyIdRef.current;
@@ -462,7 +475,7 @@ export function DirectMessageDialog({
         });
         // El sobre no va a este aparato: sin guardar el texto, dejaría de verse
         // al recargar.
-        void getV2()
+        await getV2()
           .then((bridge) => bridge?.rememberSentV2(meId, conversationId, created.id, body))
           .catch(() => undefined);
         setDraft("");
@@ -475,7 +488,7 @@ export function DirectMessageDialog({
 
   const loading = !thread && !error;
   const reason = thread && !thread.canMessage ? thread.reason : null;
-  const ready = Boolean(thread?.canMessage && hasKey);
+  const ready = Boolean(thread?.canMessage && (hasKey || v2Device) && !v2Blocked);
 
   return (
     <Dialog
@@ -542,7 +555,7 @@ export function DirectMessageDialog({
 
         {loading && <p className="dm-empty">{t("Abriendo la conversación…")}</p>}
 
-        {keyChanged && (
+        {keyChanged && !v2Device && (
           <div className="key-warning" role="alert">
             <p>
               {t(

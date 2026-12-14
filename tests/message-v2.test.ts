@@ -370,6 +370,8 @@ test("el hilo directo acepta v2 con las mismas reglas", async () => {
   assert.equal(enviado.encrypted, true);
   const hilo = repo.directThread(bruno, ana);
   assert.equal(hilo.peer.id, ana);
+  assert.equal(hilo.canMessage, true, "las cuentas solo-v2 pueden abrir el hilo");
+  assert.equal(hilo.reason, "ok");
   const mensajes = repo.listDirectMessages(hilo.id, bruno);
   assert.equal(mensajes[0]?.id, enviado.id);
   assert.deepEqual(mensajes[0]?.envelopes.map((envelope) => envelope.protocol), [2]);

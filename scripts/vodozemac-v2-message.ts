@@ -142,6 +142,7 @@ async function main(): Promise<void> {
   const messages: ThreadMessage[] = [
     {
       id: "m1",
+      senderId: "alice",
       senderDeviceId: "alice-device",
       envelopes: [
         {
@@ -273,6 +274,7 @@ async function main(): Promise<void> {
   };
   const legacyMessage: ThreadMessage = {
     id: "legacy-1",
+    senderId: "alice-lib",
     senderDeviceId: "alice-lib-device",
     envelopes: [
       {
@@ -330,6 +332,7 @@ async function main(): Promise<void> {
     messages: [
       {
         id: "legacy-2",
+        senderId: "alice-lib",
         senderDeviceId: "alice-lib-device",
         envelopes: [
           {
@@ -361,6 +364,7 @@ async function main(): Promise<void> {
     messages: [
       {
         id: "nueva-1",
+        senderId: "alice-lib",
         senderDeviceId: "alice-lib-device",
         envelopes: [
           {

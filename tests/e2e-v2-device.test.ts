@@ -200,6 +200,7 @@ async function leer(
   const page = repo.listMessages(threadId, de.session.state.userId);
   const messages = page.messages.map((message) => ({
     id: message.id,
+    senderId: message.sender.id,
     senderDeviceId: message.senderDeviceId ?? message.keyId ?? "",
     envelopes: message.envelopes,
   }));
@@ -281,6 +282,97 @@ test("volver a leer un hilo ya descifrado no depende del ratchet", async () => {
   assert.deepEqual(segunda.failures, []);
 });
 
+test("un mensaje cacheado no se puede reatribuir ni cambiar de dispositivo", async () => {
+  const ana = cuenta("Ana Reatribucion");
+  const bruno = cuenta("Bruno Reatribucion");
+  const hilo = intercambio(ana, bruno);
+  const deAna = await abrir(ana, "dispositivo-de-ana-reatr");
+  const deBruno = await abrir(bruno, "dispositivo-de-bruno-reatr");
+
+  await enviar(deAna, hilo, bruno, "original de Ana");
+  const leido = await recibir(deBruno, hilo, ana);
+  assert.deepEqual(leido.map((message) => message.text), ["original de Ana"]);
+
+  const page = repo.listMessages(hilo, bruno).messages.map((message) => ({
+    id: message.id,
+    senderId: message.sender.id,
+    senderDeviceId: message.senderDeviceId ?? "",
+    envelopes: message.envelopes,
+  }));
+  await assert.rejects(
+    () =>
+      decryptThread({
+        session: deBruno.session,
+        api: api(),
+        conversation: `request:${hilo}`,
+        peerUserId: ana,
+        messages: [{ ...page[0]!, senderId: "usr_intruso" }],
+      }),
+    /remitente/,
+  );
+  await assert.rejects(
+    () =>
+      decryptThread({
+        session: deBruno.session,
+        api: api(),
+        conversation: `request:${hilo}`,
+        peerUserId: ana,
+        messages: [{ ...page[0]!, senderDeviceId: "dispositivo-otro-123" }],
+      }),
+    /dispositivo remitente/,
+  );
+});
+
+test("un pre-clave revocado se rechaza aunque la verificación siga en caché", async () => {
+  const ana = cuenta("Ana Cache Revocada");
+  const bruno = cuenta("Bruno Cache Revocada");
+  const hilo = intercambio(ana, bruno);
+  const deAna = await abrir(ana, "dispositivo-de-ana-cache");
+  const deBruno = await abrir(bruno, "dispositivo-de-bruno-cache");
+
+  await enviar(deAna, hilo, bruno, "pendiente");
+  const device = repo.getDevice(ana, deAna.session.state.deviceId)!;
+  deBruno.session.state.verified = {
+    [deviceStateKey(ana, device.deviceId)]: {
+      identityKey: device.identityKey,
+      signingKey: device.signingKey,
+      root: "",
+      checkedAt: new Date().toISOString(),
+    },
+  };
+  repo.revokeDevice(ana, device.deviceId);
+  const page = repo.listMessages(hilo, bruno).messages.map((message) => ({
+    id: message.id,
+    senderId: message.sender.id,
+    senderDeviceId: message.senderDeviceId ?? "",
+    envelopes: message.envelopes,
+  }));
+  const hostil: DeviceApi = {
+    ...api(),
+    async listDevices(userId) {
+      return repo
+        .listDevices(userId, db.getDb(), { includeRevoked: true })
+        .map((item) => ({
+          deviceId: item.deviceId,
+          identityKey: item.identityKey,
+          signingKey: item.signingKey,
+          bundleSignature: item.bundleSignature,
+        }));
+    },
+  };
+  await assert.rejects(
+    () =>
+      decryptThread({
+        session: deBruno.session,
+        api: hostil,
+        conversation: `request:${hilo}`,
+        peerUserId: ana,
+        messages: page,
+      }),
+    /retirado/,
+  );
+});
+
 test("un cifrado reenviado en otro mensaje se anota y no oculta los demás", async () => {
   const ana = cuenta("Ana Reenvía");
   const bruno = cuenta("Bruno Reenvía");
@@ -337,6 +429,7 @@ test("un mensaje pendiente del remitente retirado se abre con su sesión", async
   // Bruno lee solo el primero, como si el segundo hubiera llegado después.
   const page = repo.listMessages(hilo, bruno).messages.map((message) => ({
     id: message.id,
+    senderId: message.sender.id,
     senderDeviceId: message.senderDeviceId ?? "",
     envelopes: message.envelopes,
   }));

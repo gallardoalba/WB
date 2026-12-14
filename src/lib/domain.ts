@@ -443,6 +443,7 @@ export type DirectThreadView = {
     keyId: string | null;
     keyJwk: JsonWebKey | null;
     keys: { platform: KeyPlatform; keyId: string; publicJwk: JsonWebKey }[];
+    history?: { platform: KeyPlatform; keyId: string; publicJwk: JsonWebKey }[];
   };
   me: {
     id: string;
@@ -450,6 +451,7 @@ export type DirectThreadView = {
     keyId: string | null;
     keyJwk: JsonWebKey | null;
     keys: { platform: KeyPlatform; keyId: string; publicJwk: JsonWebKey }[];
+    history?: { platform: KeyPlatform; keyId: string; publicJwk: JsonWebKey }[];
   };
   canMessage: boolean;
   reason: "ok" | "mutual" | "blocked" | "no-key";
@@ -612,6 +614,8 @@ export type PublicKeyView = {
   keyId: string | null;
   /** Todas las ranuras activas: web y app. */
   keys: { platform: KeyPlatform; keyId: string; publicJwk: JsonWebKey }[];
+  /** Claves anteriores para descifrar historial v1 tras una rotación. */
+  history?: { platform: KeyPlatform; keyId: string; publicJwk: JsonWebKey }[];
 };
 
 /**

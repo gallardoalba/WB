@@ -29,6 +29,7 @@ import {
   reconcileOneTimeKeys,
   recoverClientDevice,
 } from "../src/lib/e2e-v2-migrate.ts";
+import { publishVodozemacDevice } from "../src/lib/e2e-v2-chat.ts";
 
 const KEY = "00112233445566778899aabbccddeeff".repeat(2);
 const IDENTITY = { identityKey: "a".repeat(43), signingKey: "b".repeat(43) };
@@ -813,4 +814,78 @@ test("la comprobación local de continuidad descarta sesiones de otro id", async
   );
   assert.equal(mismatch.state.sessions[peer], undefined);
   assert.equal(mismatch.state.legacySessions?.[peer], "sesion-libolm");
+});
+
+test("un dispositivo nuevo publica con vodozemac y persiste antes de la red", async () => {
+  const saved: DeviceStateV2[] = [];
+  const published: Parameters<DeviceApi["publish"]>[0][] = [];
+  const account = new FakeAccount();
+  account.generateOneTimeKeys(20);
+  const done = await publishVodozemacDevice("usr_ana", null, undefined, undefined, {
+    store: {
+      load: async () => null,
+      loadV1: async () => null,
+      migrate: async () => null,
+      save: async (value: DeviceStateV2) => {
+        saved.push(structuredClone(value));
+      },
+    },
+    api: api({
+      async publish(input) {
+        published.push(structuredClone(input));
+        return { oneTimeKeys: input.oneTimeKeys.length };
+      },
+    }),
+    createAccount: async () => account,
+    unpickleAccount: async () => new FakeAccount(),
+  });
+  assert.equal(done.published, true);
+  assert.equal(published.length, 1);
+  assert.equal(published[0]!.stateGeneration, 1);
+  assert.equal(published[0]!.oneTimeKeys.length, 20);
+  assert.equal(saved.length, 2, "guarda antes y después de publicar");
+  assert.equal(saved[0]!.published, false);
+  assert.equal(saved[1]!.published, true);
+  assert.equal(saved[1]!.stateGeneration, 2);
+  assert.equal(account.published, true);
+  account.free();
+});
+
+test("un alta vodozemac interrumpida se reintenta con lote nuevo", async () => {
+  const saved: DeviceStateV2[] = [];
+  const existing = state({
+    stateGeneration: 1,
+    accounts: { vodozemac: "pickle-nuevo" },
+    published: false,
+  });
+  const published: Parameters<DeviceApi["publish"]>[0][] = [];
+  const done = await publishVodozemacDevice("usr_ana", existing, "secreta", "123456", {
+    store: {
+      load: async () => existing,
+      loadV1: async () => null,
+      migrate: async () => null,
+      save: async (value: DeviceStateV2) => {
+        saved.push(structuredClone(value));
+      },
+    },
+    api: api({
+      async publish(input) {
+        published.push(structuredClone(input));
+        return { oneTimeKeys: input.oneTimeKeys.length };
+      },
+    }),
+    createAccount: async () => new FakeAccount(),
+    unpickleAccount: async () => {
+      const account = new FakeAccount();
+      account.unpublished = [{ keyId: "vieja", key: "d".repeat(43) }];
+      return account;
+    },
+  });
+  assert.equal(published.length, 1);
+  assert.equal(published[0]!.stateGeneration, 2);
+  assert.equal(published[0]!.password, "secreta");
+  assert.equal(published[0]!.code, "123456");
+  assert.equal(done.stateGeneration, 3);
+  assert.equal(done.published, true);
+  assert.equal(saved[0]!.accounts.vodozemac, "pickle-nuevo");
 });

@@ -315,3 +315,24 @@ test("una instantánea sin firma o con otra clave no verifica", async () => {
     [snapshotMessage(cabecera).split("\n")[0], snapshot.id, snapshot.createdAt, String(snapshot.itemCount), snapshot.merkleRoot, snapshot.previousRoot ?? ""].join("\n"),
   );
 });
+
+test("una línea con estado de retirada mal formado no se acepta como revocación", async () => {
+  const fran = cuenta("Fran Formato");
+  const deviceId = "dispositivo-formato-1";
+  const identityKey = "A".repeat(43);
+  const signingKey = "B".repeat(43);
+  const line = `${fran}|device:${deviceId}|${identityKey}|${signingKey}|2027-08-01T00:00:00.000Z|revocado:ayer`;
+  const snapshot = transparency.createKeySnapshot(db.getDb(), {
+    key: claveDeFirma(),
+    now: "2027-08-01T00:00:00.000Z",
+    lines: [line],
+  });
+  const branch = transparency.merkleBranch([line], 0);
+  const resultado = await verifyDeviceProof(
+    { line, index: 0, branch, root: snapshot.merkleRoot },
+    cabeceraDe(snapshot),
+    { userId: fran, deviceId, identityKey, signingKey },
+  );
+  assert.equal(resultado.ok, false);
+  assert.notEqual(resultado.revoked, true, "un formato inválido no equivale a una retirada");
+});

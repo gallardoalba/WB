@@ -2,7 +2,7 @@ import { REPOSITORY } from "./brand";
 import { pick, type Locale } from "./locale";
 import type { TechnicalDocument } from "./technical";
 
-const updated = "2026-12-13";
+const updated = "2026-12-14";
 const t = (locale: Locale, es: string, de: string, en: string) => pick(locale, { es, de, en });
 
 export function helpDocument(locale: Locale): TechnicalDocument {
@@ -557,6 +557,44 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
       ),
     ],
     sections: [
+      {
+        id: "1-3-7",
+        heading: "1.3.7",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Correcciones y endurecimiento del cifrado y del intercambio de mensajes, sin cambios de protocolo:",
+              "Korrekturen und Härtung der Verschlüsselung und des Nachrichtenaustauschs, ohne Protokolländerungen:",
+              "Corrections and hardening for encryption and message exchange, with no protocol changes:",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "El texto descifrado en caché queda ligado a su remitente y dispositivo; reatribuir una fila desde el servidor ya no basta para cambiar el autor mostrado.",
+                "Der zwischengespeicherte Klartext ist an Absender und Gerät gebunden; eine Zeile auf dem Server umzuschreiben reicht nicht mehr, um den angezeigten Autor zu ändern.",
+                "Cached plaintext is bound to its sender and device; rewriting a row on the server is no longer enough to change the displayed author.",
+              ),
+              t(
+                locale,
+                "La interfaz v2 ya no depende de claves v1 para leer o escribir, pagina mensajes v2 antiguos y bloquea el envío cuando cambia la huella de seguridad hasta confirmarla.",
+                "Die v2-Oberfläche hängt beim Lesen und Schreiben nicht mehr von v1-Schlüsseln ab, lädt ältere v2-Nachrichten nach und blockiert das Senden bei geändertem Sicherheitsfingerabdruck bis zur Bestätigung.",
+                "The v2 interface no longer depends on v1 keys to read or write, paginates older v2 messages and blocks sending when the safety fingerprint changes until it is confirmed.",
+              ),
+              t(
+                locale,
+                "Los dispositivos nuevos usan vodozemac directamente, las pre-claves libolm vuelven a comprobar el directorio y los mensajes v1 antiguos siguen siendo legibles tras rotar una clave.",
+                "Neue Geräte verwenden direkt vodozemac, libolm-Pre-Keys prüfen das Verzeichnis erneut und ältere v1-Nachrichten bleiben nach einer Schlüsselrotation lesbar.",
+                "New devices use vodozemac directly, libolm pre-keys recheck the directory and older v1 messages remain readable after a key rotation.",
+              ),
+            ],
+          },
+        ],
+      },
       {
         id: "1-3-6",
         heading: "1.3.6",

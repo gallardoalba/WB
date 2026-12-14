@@ -12,11 +12,11 @@
  * 2. **Firma de la instantánea**: la raíz la firma el operador. La clave de
  *    firma se **fija** la primera vez, así que cambiarla más adelante se nota.
  *
- * La firma se verifica con libolm (`Utility.ed25519_verify`), que ya está
- * cargado y es el mismo verificador que usa el resto del protocolo: no hay una
- * segunda implementación de firmas que pueda discrepar.
+ * La firma se verifica con el verificador del backend activo: libolm
+ * (`Utility.ed25519_verify`) en el camino antiguo y vodozemac en los
+ * dispositivos nuevos o migrados. Ambos verifican el mismo mensaje canónico.
  */
-import { verifySignature } from "./e2e-v2";
+import { verifySignature, type SignatureVerifier } from "./e2e-v2";
 import { KEY_MESSAGE_VERSION } from "./e2e-v2-format";
 
 export type MerkleStep = { hash: string; side: "left" | "right" };
@@ -56,8 +56,10 @@ const HASH = /^[0-9a-f]{64}$/;
  * no hace falta dejar abierta.
  */
 export async function verifyInclusion(proof: DeviceProof): Promise<boolean> {
+  if (!proof || typeof proof !== "object") return false;
+  if (typeof proof.line !== "string" || !Array.isArray(proof.branch)) return false;
   if (!Number.isSafeInteger(proof.index) || proof.index < 0) return false;
-  if (!HASH.test(proof.root)) return false;
+  if (typeof proof.root !== "string" || !HASH.test(proof.root)) return false;
   for (const step of proof.branch) {
     if (step.side !== "left" && step.side !== "right") return false;
     if (!HASH.test(step.hash)) return false;
@@ -109,13 +111,16 @@ function rawKeyFromSpki(publicKeyBase64: string): string | null {
   return unpadded(btoa(String.fromCharCode(...bytes.slice(12))));
 }
 
-export async function verifySnapshotSignature(snapshot: KeySnapshotHeader): Promise<boolean> {
+export async function verifySnapshotSignature(
+  snapshot: KeySnapshotHeader,
+  verify: SignatureVerifier = verifySignature,
+): Promise<boolean> {
   if (!snapshot.signature || !snapshot.publicKey) return false;
   const raw = rawKeyFromSpki(snapshot.publicKey);
   if (!raw) return false;
   // libolm usa base64 **sin relleno** (`=`) en claves y firmas; el operador las
   // publica en base64 normal de Node, que sí lo lleva.
-  return verifySignature(raw, snapshotMessage(snapshot), unpadded(snapshot.signature));
+  return verify(raw, snapshotMessage(snapshot), unpadded(snapshot.signature));
 }
 
 async function nodeHash(left: string, right: string): Promise<string> {
@@ -230,7 +235,11 @@ export async function verifyDeviceProof(
   proof: DeviceProof,
   snapshot: KeySnapshotHeader,
   expected: ExpectedDevice,
+  verify: SignatureVerifier = verifySignature,
 ): Promise<DeviceProofResult> {
+  if (!proof || typeof proof !== "object" || typeof proof.line !== "string") {
+    return { ok: false, reason: "La prueba no tiene el formato esperado." };
+  }
   if (proof.root !== snapshot.merkleRoot) {
     return { ok: false, reason: "La prueba no es de la instantánea que se publicó." };
   }
@@ -239,7 +248,14 @@ export async function verifyDeviceProof(
     return { ok: false, reason: "La prueba es de otra cuenta o de otro dispositivo." };
   }
   const fields = proof.line.split("|");
-  if (fields.length !== 6 || fields[2] !== expected.identityKey || fields[3] !== expected.signingKey) {
+  if (
+    fields.length !== 6 ||
+    fields[0] !== expected.userId ||
+    fields[1] !== `device:${expected.deviceId}` ||
+    fields[2] !== expected.identityKey ||
+    fields[3] !== expected.signingKey ||
+    !fields[4]
+  ) {
     return { ok: false, reason: "La línea del directorio no tiene el formato esperado." };
   }
   if (!Number.isSafeInteger(snapshot.itemCount) || proof.index >= snapshot.itemCount) {
@@ -248,18 +264,19 @@ export async function verifyDeviceProof(
   if (!(await verifyInclusion(proof))) {
     return { ok: false, reason: "La prueba no llega a la raíz firmada." };
   }
-  if (!(await verifySnapshotSignature(snapshot))) {
+  if (!(await verifySnapshotSignature(snapshot, verify))) {
     return { ok: false, reason: "La instantánea no está firmada por su clave." };
   }
   // El estado de retirada se comprueba **después** de validar la prueba: una
   // prueba rota no puede servir para que el servidor se invente una retirada y
   // haga desaparecer un dispositivo activo de la lista.
-  if (fields[5] !== "revoked:-") {
+  if (fields[5] === "revoked:-") return { ok: true };
+  if (/^revoked:\d{4}-\d{2}-\d{2}(?:T[^|]*)?$/.test(fields[5])) {
     return {
       ok: false,
       revoked: true,
       reason: "Ese dispositivo está retirado en el directorio.",
     };
   }
-  return { ok: true };
+  return { ok: false, reason: "El estado de la línea del directorio no es válido." };
 }
