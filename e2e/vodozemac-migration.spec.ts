@@ -57,6 +57,11 @@ test("dos pestañas migran una sola vez sin pisarse", async ({ context }) => {
   await first.goto("/cuenta");
   await waitForHydration(first);
   await activateIfNeeded(first);
+  // Recarga para que el estado local refleje si la activación nueva ya creó
+  // el dispositivo con vodozemac (o si sigue pendiente de migrar).
+  await first.reload();
+  await waitForHydration(first);
+  await openCrypto(first);
 
   // Mismo contexto = misma sesión, IndexedDB y navigator.locks.
   const second = await context.newPage();
