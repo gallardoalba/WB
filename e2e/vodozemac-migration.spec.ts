@@ -57,6 +57,11 @@ test("dos pestañas migran una sola vez sin pisarse", async ({ context }) => {
   await first.goto("/cuenta");
   await waitForHydration(first);
   await activateIfNeeded(first);
+  // Recarga para que el estado local refleje si la activación nueva ya creó
+  // el dispositivo con vodozemac (o si sigue pendiente de migrar).
+  await first.reload();
+  await waitForHydration(first);
+  await openCrypto(first);
 
   // Mismo contexto = misma sesión, IndexedDB y navigator.locks.
   const second = await context.newPage();
@@ -67,6 +72,19 @@ test("dos pestañas migran una sola vez sin pisarse", async ({ context }) => {
 
   const migrarPrimera = first.getByRole("button", { name: /Migrar a vodozemac/ });
   const migrarSegunda = second.getByRole("button", { name: /Migrar a vodozemac/ });
+  const yaVodozemac = first.getByText("Este navegador usa vodozemac.");
+  if ((await migrarPrimera.count()) === 0 && (await yaVodozemac.isVisible())) {
+    // La activación nueva ya crea el dispositivo con vodozemac: las dos
+    // pestañas comparten el mismo estado y no se duplica el dispositivo.
+    await expect(second.getByText("Este navegador usa vodozemac.")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(first.locator(".v2-devices code")).toHaveCount(1);
+    await expect(second.locator(".v2-devices code")).toHaveCount(1);
+    expect(errors).toEqual([]);
+    return;
+  }
+
   await expect(migrarPrimera).toBeVisible({ timeout: 15_000 });
   await expect(migrarSegunda).toBeVisible({ timeout: 15_000 });
 

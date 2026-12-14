@@ -29,6 +29,7 @@ import {
   assertVerified,
   getUserById,
   hasPublicKey,
+  listPublicKeyHistoryEntries,
   listPublicKeyRecords,
   toPublicKeyEntries,
 } from "./users";
@@ -1358,6 +1359,7 @@ export function conversationKeys(
       publicJwk: myWeb?.jwk ?? null,
       keyId: myWeb?.keyId ?? null,
       keys: toPublicKeyEntries(myKeys),
+      history: listPublicKeyHistoryEntries(me.id),
     },
     peer: {
       id: peer.id,
@@ -1365,6 +1367,7 @@ export function conversationKeys(
       publicJwk: peerWeb?.jwk ?? null,
       keyId: peerWeb?.keyId ?? null,
       keys: toPublicKeyEntries(peerKeys),
+      history: listPublicKeyHistoryEntries(peer.id),
     },
   };
 }

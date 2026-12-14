@@ -8,6 +8,7 @@
  */
 import {
   assertInDirectory,
+  cachedPlaintextFor,
   deviceStateKey,
   hasSeenPeer,
   NoDeviceError,
@@ -28,6 +29,7 @@ import type {
   RatchetBackend,
   RatchetSession,
 } from "./e2e-ratchet";
+import type { SignatureVerifier } from "./e2e-v2";
 import { libolmBackend } from "./e2e-libolm";
 import { vodozemacBackend } from "./e2e-vodozemac";
 import * as v2 from "./e2e-v2";
@@ -40,6 +42,16 @@ export type SessionV2 = {
 
 function backendFor(lib: "libolm" | "vodozemac"): RatchetBackend {
   return lib === "vodozemac" ? vodozemacBackend : libolmBackend;
+}
+
+function verifierFor(session: SessionV2): SignatureVerifier {
+  return async (signingKey, message, signature) => {
+    try {
+      return await session.backend.verify(message, signature, signingKey);
+    } catch {
+      return false;
+    }
+  };
 }
 
 function pruneV2(state: DeviceStateV2, key: string): void {
@@ -68,6 +80,7 @@ export async function encryptForDevicesV2(input: {
   const peerPrefix = `${peerUserId}:`;
   const pinnedEntries = Object.entries(state.pins).filter(([key]) => key.startsWith(peerPrefix));
   const seenPeer = hasSeenPeer(state as unknown as DeviceState, peerUserId);
+  const verify = verifierFor(session);
 
   if (devices.length === 0) {
     let hiddenActive = false;
@@ -78,7 +91,7 @@ export async function encryptForDevicesV2(input: {
         api,
         peerUserId,
         { deviceId, ...known },
-        { force: true },
+        { force: true, verify },
       );
       if (check.revoked) pruneV2(state, key);
       else hiddenActive = true;
@@ -113,7 +126,7 @@ export async function encryptForDevicesV2(input: {
         "El dispositivo de la otra persona ha cambiado de clave. Verifica la huella y acepta el cambio antes de volver a enviar.",
       );
     }
-    const check = await assertInDirectory({ state }, api, peerUserId, device);
+    const check = await assertInDirectory({ state }, api, peerUserId, device, { verify });
     if (check.revoked) {
       pruneV2(state, key);
       continue;
@@ -134,7 +147,7 @@ export async function encryptForDevicesV2(input: {
       ) {
         throw new VerificationError("El paquete reclamado no coincide con el del registro.");
       }
-      await v2.verifyBundle(bundle, known);
+      await v2.verifyBundle(bundle, known, verify);
       sessionFor = await vodozemacBackend.startOutbound(session.account, bundle);
     }
 
@@ -171,7 +184,7 @@ export async function encryptForDevicesV2(input: {
       api,
       peerUserId,
       { deviceId, ...known },
-      { force: true },
+      { force: true, verify },
     );
     if (!check.revoked) {
       throw new VerificationError(
@@ -255,6 +268,7 @@ export async function decryptThreadV2(input: {
 }): Promise<DecryptResult> {
   const { session, api, conversation, peerUserId, messages } = input;
   const state = session.state;
+  const verify = verifierFor(session);
   const mine = state.deviceId;
   const cache = state.decrypted ?? {};
   const envelopes = new Map<string, { type?: number; ciphertext: string }>();
@@ -266,6 +280,7 @@ export async function decryptThreadV2(input: {
   }
   const registryNeeded = messages.some((message) => {
     if (!envelopes.has(message.id)) return false;
+    if (message.senderId === state.userId) return false;
     if (cache[`${conversation}:${message.id}`] !== undefined) return false;
     return shouldRecheck(
       state,
@@ -285,10 +300,18 @@ export async function decryptThreadV2(input: {
   const failures: DecryptFailure[] = [];
 
   for (const message of messages) {
-    const cacheKey = `${conversation}:${message.id}`;
-    const known = cache[cacheKey];
+    if (message.senderId !== peerUserId && message.senderId !== state.userId) {
+      throw new VerificationError("El remitente del mensaje no coincide con esta conversación.");
+    }
+    const known = cachedPlaintextFor(state, conversation, message, peerUserId);
     if (known !== undefined) {
       texts.push({ messageId: message.id, text: known });
+      continue;
+    }
+    if (message.senderId === state.userId) {
+      if (envelopes.has(message.id)) {
+        throw new VerificationError("Un mensaje propio no debe traer sobre para este dispositivo.");
+      }
       continue;
     }
     const envelope = envelopes.get(message.id);
@@ -303,7 +326,13 @@ export async function decryptThreadV2(input: {
           );
         }
         if (device) {
-          const check = await assertInDirectory({ state }, api, peerUserId, device, { force: true });
+          const check = await assertInDirectory(
+            { state },
+            api,
+            peerUserId,
+            device,
+            { force: true, verify },
+          );
           if (check.revoked && !state.sessions[key] && !state.legacySessions?.[key]) {
             throw new VerificationError("Ese dispositivo está retirado en el directorio.");
           }
@@ -344,7 +373,13 @@ export async function decryptThreadV2(input: {
 
       if (text === null) {
         if (!device) throw new VerificationError("No hay dispositivo para abrir la sesión.");
-        const check = await assertInDirectory({ state }, api, peerUserId, device, { force: true });
+        const check = await assertInDirectory(
+          { state },
+          api,
+          peerUserId,
+          device,
+          { force: true, verify },
+        );
         if (check.revoked) throw new VerificationError("Ese dispositivo está retirado.");
         const inbound = await vodozemacBackend.startInbound(
           session.account,
@@ -373,7 +408,10 @@ export async function decryptThreadV2(input: {
         }
       }
 
-      rememberPlaintext(state as unknown as DeviceState, conversation, message.id, text);
+      rememberPlaintext(state as unknown as DeviceState, conversation, message.id, text, {
+        senderId: message.senderId,
+        senderDeviceId: message.senderDeviceId,
+      });
       texts.push({ messageId: message.id, text });
     } catch (error) {
       if (error instanceof VerificationError) throw error;

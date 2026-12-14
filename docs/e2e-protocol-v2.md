@@ -702,6 +702,12 @@ clients, and an entry here.
 
 ### Revision history
 
+- **1.3.7** (14 December 2026): no wire-format change. Hardening from the
+  encryption and message-exchange audit: cached plaintext is bound to sender
+  and device, v2 UI no longer depends on v1 keys and paginates older v2
+  messages, safety-number changes block sending, libolm pre-keys recheck the
+  directory, new devices are created with vodozemac, v1 history survives key
+  rotation and minor cache/OTK/directory issues are fixed.
 - **1.3.6** (13 December 2026): no wire-format change. Adds interrupted-save and
   restore/replay tests, a local libolm/vodozemac session-id continuity check and
   pinned WASM/JS reference hashes in the bundle.

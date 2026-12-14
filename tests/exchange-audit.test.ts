@@ -1198,3 +1198,14 @@ test("listar intercambios prepara un número constante de consultas", () => {
   }
   assert.ok(count <= 6, `la página de intercambios prepara ${count} consultas`);
 });
+
+test("el historial de claves incluye las claves anteriores a una rotación", async () => {
+  const persona = sinClaves("Historial Claves").id;
+  const vieja = await nuevoDispositivo();
+  const nueva = await nuevoDispositivo();
+  const primera = repo.setPublicKey(persona, vieja.jwk);
+  const segunda = repo.setPublicKey(persona, nueva.jwk, "rotation");
+  const historial = repo.listPublicKeyHistoryEntries(persona).map((item) => item.keyId);
+  assert.ok(historial.includes(primera.keyId), "la clave antigua sigue disponible para descifrar");
+  assert.ok(historial.includes(segunda.keyId), "y la activa también");
+});

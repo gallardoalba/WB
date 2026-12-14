@@ -688,6 +688,43 @@ export function listPublicKeyHistory(
   }));
 }
 
+
+/** Claves públicas históricas para descifrar mensajes v1 tras una rotación. */
+export function listPublicKeyHistoryEntries(
+  userId: string,
+  limit = 200,
+): { platform: KeyPlatform; keyId: string; publicJwk: JsonWebKey }[] {
+  const records = listPublicKeyRecords(userId).map((record) => ({
+    platform: record.platform,
+    keyId: record.keyId,
+    publicJwk: record.jwk,
+  }));
+  const seen = new Set(records.map((record) => record.keyId));
+  const rows = getDb()
+    .prepare(
+      `SELECT platform, key_id, public_jwk
+         FROM public_key_history WHERE user_id = ?
+        ORDER BY created_at DESC LIMIT ?`,
+    )
+    .all(userId, limit) as { platform: string; key_id: string; public_jwk: string }[];
+  for (const row of rows) {
+    if (seen.has(row.key_id)) continue;
+    if (!(KEY_PLATFORMS as readonly string[]).includes(row.platform)) continue;
+    try {
+      const jwk = JSON.parse(row.public_jwk) as JsonWebKey;
+      records.push({
+        platform: row.platform as KeyPlatform,
+        keyId: row.key_id,
+        publicJwk: { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y },
+      });
+      seen.add(row.key_id);
+    } catch {
+      // Una fila corrupta no invalida el resto del historial.
+    }
+  }
+  return records.slice(0, limit);
+}
+
 /** True cuando la cuenta ya puede recibir mensajes cifrados. */
 export function hasPublicKey(userId: string): boolean {
   return listPublicKeyRecords(userId).length > 0;

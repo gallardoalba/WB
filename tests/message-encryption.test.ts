@@ -604,3 +604,52 @@ test("un relleno recortado no devuelve texto a medias", () => {
   new DataView(mentiroso.buffer).setUint32(1, mentiroso.length + 100);
   assert.equal(e2e.unpadPlaintext(mentiroso), null);
 });
+
+test("una clave pública histórica descifra un mensaje v1 tras rotar el remitente", async () => {
+  const senderOld = await newDevice();
+  const senderNew = await newDevice();
+  const destination = await newDevice();
+  const conversation = "req_rotacion_v1";
+  const senderId = "usr_remitente";
+  const aad = e2e.messageAad(conversation, senderId, senderOld.keyId);
+  const envelopes = await e2e.encryptForRecipients(
+    senderOld.privateKey,
+    [peer(destination)],
+    conversation,
+    "historial tras rotación",
+    aad,
+  );
+  const message = {
+    isMine: false,
+    keyId: senderOld.keyId,
+    ciphertext: null,
+    iv: null,
+    envelopes,
+  };
+  assert.equal(
+    await e2e.decryptForThread(
+      destination.privateKey,
+      destination.keyId,
+      [peer(senderNew)],
+      message,
+      senderId,
+      conversation,
+      aadOf(conversation),
+    ),
+    null,
+    "sin historial la clave activa no abre el mensaje antiguo",
+  );
+  assert.equal(
+    await e2e.decryptForThread(
+      destination.privateKey,
+      destination.keyId,
+      [peer(senderNew)],
+      message,
+      senderId,
+      conversation,
+      aadOf(conversation),
+      [peer(senderOld)],
+    ),
+    "historial tras rotación",
+  );
+});

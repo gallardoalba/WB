@@ -412,9 +412,10 @@ type ThreadMessageLike = {
 };
 
 /** El JSON viene de la base: el tipo no basta para confiar en la forma. */
-function isEnvelope(value: unknown): value is MessageEnvelope {
+function isEnvelope(value: unknown): value is MessageEnvelope & { protocol?: number } {
   if (typeof value !== "object" || value === null) return false;
   const envelope = value as Record<string, unknown>;
+  if (envelope.protocol === 2) return false;
   return (
     typeof envelope.keyId === "string" &&
     typeof envelope.ciphertext === "string" &&
@@ -492,16 +493,24 @@ export async function decryptForThread(
   senderId: string,
   conversationId: string,
   aad: (senderId: string, keyId: string) => string,
+  historyKeys: RecipientKey[] = [],
 ): Promise<string | null> {
   const envelopes = envelopesOf(message);
   if (envelopes.length === 0) return null;
 
-  const senderKey = peerKeys.find((key) => key.keyId === message.keyId);
+  const allKeys = [...peerKeys];
+  const seenKeys = new Set(allKeys.map((key) => key.keyId));
+  for (const key of historyKeys) {
+    if (seenKeys.has(key.keyId)) continue;
+    seenKeys.add(key.keyId);
+    allKeys.push(key);
+  }
+  const senderKey = allKeys.find((key) => key.keyId === message.keyId);
   const candidates: RecipientKey[] = [];
   if (!message.isMine && senderKey) {
     candidates.push({ keyId: myKeyId, publicJwk: senderKey.publicJwk });
   }
-  candidates.push(...peerKeys);
+  candidates.push(...allKeys);
 
   for (const envelope of envelopes) {
     const candidate =

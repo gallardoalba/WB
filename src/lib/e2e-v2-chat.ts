@@ -16,11 +16,13 @@ import {
   decryptThread,
   encryptForDevices,
   forgetPeerState,
+  newDeviceId,
   NoDeviceError,
   openDevice,
   rememberPlaintext,
   replenishIfLow,
   VerificationError,
+  type DeviceApi,
   type OutgoingEnvelope,
   type Session,
   type ThreadMessage,
@@ -33,11 +35,18 @@ import {
   StateRecordVersionError,
   StateRestoreError,
   StateVersionError,
+  type DeviceStoreV2,
 } from "./e2e-v2-idb";
 import { withLock } from "./e2e-locks";
 import { deviceApi as httpApi } from "./e2e-v2-server";
 import { canMigrateToVodozemac, VODOZEMAC_MESSAGE_PATH_READY } from "./e2e-rollout";
-import type { MigrationNotice, RecoveryState } from "./e2e-migration";
+import type { DeviceStateV2, MigrationNotice, RecoveryState } from "./e2e-migration";
+import {
+  bundleMessage,
+  oneTimeKeyMessage,
+  stateGenerationMessage,
+} from "./e2e-v2-format";
+import type { RatchetAccount } from "./e2e-ratchet";
 import type { ClientMigrationResult } from "./e2e-v2-migrate";
 import type { SessionV2 } from "./e2e-v2-device-v2";
 import { formatSafetyNumber, v2SafetyNumber } from "./e2e-v2-safety";
@@ -243,25 +252,150 @@ export async function hasV2Device(userId: string): Promise<boolean> {
  * Lanza un error con estado 428 si el servidor pide contraseña —la cuenta ya
  * tenía identidad— para que la interfaz la pida y vuelva a llamar con ella.
  */
-export async function activateV2(userId: string, password?: string, code?: string): Promise<Session> {
-  if (!v2Supported() || !store) {
+function newPickleKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Publica un dispositivo vodozemac nuevo (o termina un alta a medias).
+ *
+ * Persiste la cuenta y sus claves privadas antes de cada llamada de red: si la
+ * respuesta se pierde, el lote nuevo no queda huérfano en el servidor. En un
+ * reintento se descarta el lote no confirmado y se genera otro, igual que en
+ * `openDevice` para libolm.
+ */
+export async function publishVodozemacDevice(
+  userId: string,
+  existing: DeviceStateV2 | null,
+  password?: string,
+  code?: string,
+  deps: {
+    store?: DeviceStoreV2;
+    api?: DeviceApi;
+    createAccount?: (count: number) => Promise<RatchetAccount>;
+    unpickleAccount?: (pickle: string, key: string) => Promise<RatchetAccount>;
+  } = {},
+): Promise<DeviceStateV2> {
+  const stateStore = deps.store ?? v2Store;
+  if (!stateStore) throw new Error("Sin almacén de dispositivo v2.");
+  const api = deps.api ?? httpApi;
+  const createAccount =
+    deps.createAccount ?? (async (count: number) => (await loadVodozemac()).createAccount(count));
+  const unpickleAccount =
+    deps.unpickleAccount ??
+    (async (pickle: string, key: string) =>
+      (await loadVodozemac()).unpickleAccount(pickle, key));
+  const pickleKey = existing?.pickleKey ?? newPickleKey();
+  const deviceId = existing?.deviceId ?? newDeviceId();
+  let account: RatchetAccount | null = null;
+  try {
+    if (existing) {
+      if (!existing.accounts.vodozemac) {
+        throw new Error("El estado v2 no tiene cuenta vodozemac.");
+      }
+      account = await unpickleAccount(existing.accounts.vodozemac, pickleKey);
+      account.markKeysAsPublished();
+      account.generateOneTimeKeys(20);
+    } else {
+      account = await createAccount(20);
+    }
+    const identity = account.identityKeys();
+    const oneTimeKeys = account.oneTimeKeys().map((key) => ({
+      ...key,
+      signature: account!.sign(oneTimeKeyMessage(deviceId, key.keyId, key.key)),
+    }));
+    const signature = account.sign(
+      bundleMessage(deviceId, identity.identityKey, identity.signingKey),
+    );
+    const base: DeviceStateV2 = existing ?? {
+      userId,
+      deviceId,
+      stateVersion: 2,
+      stateGeneration: 1,
+      accounts: { vodozemac: "" },
+      sessions: {},
+      pins: {},
+      pickleKey,
+      published: false,
+    };
+    const stateGeneration = existing ? existing.stateGeneration + 1 : 1;
+    const next: DeviceStateV2 = {
+      ...base,
+      stateGeneration,
+      accounts: { ...base.accounts, vodozemac: account.pickle(pickleKey) },
+    };
+    const stateSignature = account.sign(stateGenerationMessage(deviceId, stateGeneration));
+    await stateStore.save(next);
+    await api.publish({
+      deviceId,
+      identityKey: identity.identityKey,
+      signingKey: identity.signingKey,
+      signature,
+      oneTimeKeys,
+      stateGeneration,
+      stateSignature,
+      password,
+      code,
+    });
+    account.markKeysAsPublished();
+    const done: DeviceStateV2 = {
+      ...next,
+      published: true,
+      stateGeneration: stateGeneration + 1,
+      accounts: { ...next.accounts, vodozemac: account.pickle(pickleKey) },
+    };
+    await stateStore.save(done);
+    return done;
+  } finally {
+    account?.free();
+  }
+}
+
+/**
+ * Crea y publica el dispositivo de este navegador.
+ *
+ * Los dispositivos nuevos usan vodozemac directamente. Solo si el navegador
+ * conserva un estado v1 de libolm se recurre al camino antiguo para no perder
+ * la identidad existente; la migración posterior la conserva.
+ *
+ * Lanza un error con estado 428 si el servidor pide contraseña —la cuenta ya
+ * tenía identidad— para que la interfaz la pida y vuelva a llamar con ella.
+ */
+export async function activateV2(
+  userId: string,
+  password?: string,
+  code?: string,
+): Promise<void> {
+  if (!v2Supported() || !store || !v2Store) {
     throw new Error("Este navegador no puede guardar la clave de cifrado.");
   }
   // Dentro del cerrojo: dos pestañas activando a la vez publicarían dos
   // dispositivos y la segunda pisaría el estado de la primera.
-  const created = await withLock(userId, () =>
-    openDevice({ userId, store, api: httpApi, password, code }),
-  );
-  if (session && session !== created) v2.freeAccount(session.account);
-  session = created;
-  return created;
+  await withLock(userId, async () => {
+    let existing: DeviceStateV2 | null = null;
+    try {
+      existing = await v2Store.load(userId);
+    } catch (error) {
+      if (error instanceof StateVersionError && !(error instanceof StateRecordVersionError)) {
+        const created = await openDevice({ userId, store, api: httpApi, password, code });
+        if (session && session !== created) v2.freeAccount(session.account);
+        session = created;
+        return;
+      }
+      throw error;
+    }
+    if (existing && existing.published === true) return;
+    await publishVodozemacDevice(userId, existing, password, code);
+    freeCachedSession();
+  });
 }
 
 /**
  * Migra este dispositivo de libolm a vodozemac y reconcilia las OTK.
  *
- * La activación en la interfaz sigue siendo una decisión explícita; C2.5
- * decidirá cuándo llamar a esta función desde «Mi cuenta».
+ * Los dispositivos nuevos ya se crean con vodozemac; esta función conserva la
+ * identidad y las sesiones de los dispositivos que venían de libolm.
  */
 export async function migrateV2Device(
   userId: string,
@@ -495,14 +629,23 @@ export async function rememberSentV2(
       await withV2Session(
         userId,
         async (fresh) => {
-          rememberPlaintext(fresh.state as unknown as import("./e2e-v2-device").DeviceState, conversation, messageId, text);
+          rememberPlaintext(
+            fresh.state as unknown as import("./e2e-v2-device").DeviceState,
+            conversation,
+            messageId,
+            text,
+            { senderId: userId, senderDeviceId: fresh.state.deviceId },
+          );
         },
         { reconcile: false },
       );
       return;
     }
     await withSession(userId, async (fresh) => {
-      rememberPlaintext(fresh.state, conversation, messageId, text);
+      rememberPlaintext(fresh.state, conversation, messageId, text, {
+        senderId: userId,
+        senderDeviceId: fresh.state.deviceId,
+      });
     });
   } catch {
     // Sin dispositivo o sin almacén no hay nada que recordar.
@@ -646,9 +789,24 @@ export async function safetyWith(
     // paquete esté firmado por la clave que dice tener. La prueba de inclusión
     // se comprueba en los caminos de sesión; aquí no se puede fingir una lista
     // entera con claves arbitrarias sin poseer sus claves privadas.
+    let usesVodozemac = false;
+    try {
+      usesVodozemac = await hasV2State(userId);
+    } catch {
+      usesVodozemac = false;
+    }
+    const verify = usesVodozemac
+      ? async (signingKey: string, message: string, signature: string): Promise<boolean> => {
+          try {
+            return await (await loadVodozemac()).verify(message, signature, signingKey);
+          } catch {
+            return false;
+          }
+        }
+      : v2.verifySignature;
     const signatures = await Promise.all(
       [...me, ...peer].map((device) =>
-        v2.verifySignature(
+        verify(
           device.signingKey,
           v2.bundleMessage(device.deviceId, device.identityKey, device.signingKey),
           device.bundleSignature,

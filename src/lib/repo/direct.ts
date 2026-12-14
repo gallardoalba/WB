@@ -3,7 +3,13 @@ import { getDb } from "../db";
 import { ApiError } from "../errors";
 import type { DirectMessageView, DirectThreadView, MessageEnvelopeView } from "../domain";
 import { notify } from "./notifications";
-import { assertVerified, getUserById, listPublicKeyRecords, toPublicKeyEntries } from "./users";
+import {
+  assertVerified,
+  getUserById,
+  listPublicKeyHistoryEntries,
+  listPublicKeyRecords,
+  toPublicKeyEntries,
+} from "./users";
 import {
   assertNoV1WhenV2,
   assertV1StillAllowed,
@@ -48,6 +54,20 @@ export function mutualFollow(a: string, b: string): boolean {
     )
     .get(a, b, b, a) as { forward: number; back: number };
   return row.forward > 0 && row.back > 0;
+}
+
+/** ¿La cuenta tiene algún dispositivo v2 activo y no suspendido? */
+function hasActiveV2Device(userId: string): boolean {
+  return Boolean(
+    getDb()
+      .prepare(
+        `SELECT 1 FROM device_keys d
+           JOIN users u ON u.id = d.user_id
+          WHERE d.user_id = ? AND d.revoked_at IS NULL AND u.is_suspended = 0
+          LIMIT 1`,
+      )
+      .get(userId),
+  );
 }
 
 /** Alguna solicitud aceptada o completada entre las dos personas. */
@@ -171,11 +191,14 @@ export function directThread(
   // motivo de rechazo sigue siendo el mismo que se lee en la interfaz.
   const allowed = canDirectMessage(viewerId, peerId);
 
+  const hasV1Keys = myKeys.length > 0 && peerKeys.length > 0;
+  // Las cuentas solo-v2 también pueden conversar aunque no tengan ranura v1.
+  const hasV2Keys = hasActiveV2Device(viewerId) && hasActiveV2Device(peerId);
   const reason: DirectThreadView["reason"] = blocked
     ? "blocked"
     : !allowed
       ? "mutual"
-      : myKeys.length === 0 || peerKeys.length === 0
+      : !hasV1Keys && !hasV2Keys
         ? "no-key"
         : "ok";
 
@@ -194,6 +217,9 @@ export function directThread(
       keyId: peerWeb?.keyId ?? null,
       keyJwk: peerWeb?.jwk ?? null,
       keys: toPublicKeyEntries(peerKeys),
+      history: canExchangeKeys(viewerId, peerId)
+        ? listPublicKeyHistoryEntries(peer.id)
+        : [],
     },
     me: {
       id: me.id,
@@ -201,6 +227,7 @@ export function directThread(
       keyId: myWeb?.keyId ?? null,
       keyJwk: myWeb?.jwk ?? null,
       keys: toPublicKeyEntries(myKeys),
+      history: listPublicKeyHistoryEntries(me.id),
     },
     canMessage: reason === "ok",
     reason,

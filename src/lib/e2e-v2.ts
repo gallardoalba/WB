@@ -224,7 +224,17 @@ export type PinnedDevice = { identityKey: string; signingKey: string };
  * paquete y la comprobación pasaría. Sin el anclaje, una firma válida solo
  * demuestra que alguien tiene *una* clave privada.
  */
-export async function verifyBundle(bundle: DeviceBundle, pinned?: PinnedDevice): Promise<void> {
+export type SignatureVerifier = (
+  signingKey: string,
+  message: string,
+  signature: string,
+) => Promise<boolean>;
+
+export async function verifyBundle(
+  bundle: DeviceBundle,
+  pinned?: PinnedDevice,
+  verify: SignatureVerifier = verifySignature,
+): Promise<void> {
   if (!bundle.oneTimeKey) {
     throw new Error(
       "El dispositivo no tiene claves de un solo uso disponibles; espera a que reponga.",
@@ -237,13 +247,13 @@ export async function verifyBundle(bundle: DeviceBundle, pinned?: PinnedDevice):
     throw new Error("El paquete del dispositivo no es el que se conocía.");
   }
   const trust = pinned?.signingKey ?? bundle.signingKey;
-  const bundleOk = await verifySignature(
+  const bundleOk = await verify(
     trust,
     bundleMessage(bundle.deviceId, bundle.identityKey, bundle.signingKey),
     bundle.signature,
   );
   if (!bundleOk) throw new Error("El paquete del dispositivo no está firmado por su clave.");
-  const keyOk = await verifySignature(
+  const keyOk = await verify(
     trust,
     oneTimeKeyMessage(bundle.deviceId, bundle.oneTimeKey.keyId, bundle.oneTimeKey.key),
     bundle.oneTimeKey.signature,

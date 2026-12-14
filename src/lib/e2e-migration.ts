@@ -37,6 +37,7 @@ export type DeviceStateV1 = {
   lastSnapshot?: { id: string; createdAt: string; root: string; itemCount: number };
   published?: boolean;
   decrypted?: Record<string, string>;
+  decryptedMeta?: Record<string, { senderId: string; senderDeviceId?: string | null }>;
 };
 
 export type PendingOperation = {

@@ -19,6 +19,7 @@
  *   guarda cifrado en el dispositivo para poder releer el hilo tras recargar.
  */
 import * as v2 from "./e2e-v2";
+import type { SignatureVerifier } from "./e2e-v2";
 import {
   verifyConsistencyProof,
   verifyDeviceProof,
@@ -136,6 +137,12 @@ export type DeviceState = {
    * envía desde este aparato, que no lleva sobre para él.
    */
   decrypted?: Record<string, string>;
+  /**
+   * Autoría del texto cacheado. Sin esto, el servidor podía cambiar
+   * `sender_id` o `sender_device_id` de una fila y hacer que un mensaje
+   * cacheado apareciera atribuido a otra persona.
+   */
+  decryptedMeta?: Record<string, { senderId: string; senderDeviceId?: string | null }>;
 };
 
 /**
@@ -156,11 +163,69 @@ export function rememberPlaintext(
   conversation: string,
   messageId: string,
   text: string,
+  meta?: { senderId: string; senderDeviceId?: string | null },
 ): void {
   const cache = (state.decrypted ??= {});
-  cache[`${conversation}:${messageId}`] = text;
+  const key = `${conversation}:${messageId}`;
+  cache[key] = text;
+  if (meta) {
+    (state.decryptedMeta ??= {})[key] = {
+      senderId: meta.senderId,
+      ...(meta.senderDeviceId ? { senderDeviceId: meta.senderDeviceId } : {}),
+    };
+  }
   const ids = Object.keys(cache);
-  for (const id of ids.slice(0, Math.max(0, ids.length - DECRYPTED_CACHE_LIMIT))) delete cache[id];
+  const drop = ids.slice(0, Math.max(0, ids.length - DECRYPTED_CACHE_LIMIT));
+  for (const id of drop) {
+    delete cache[id];
+    if (state.decryptedMeta) delete state.decryptedMeta[id];
+  }
+}
+
+type PlaintextCacheState = Pick<
+  DeviceState,
+  "userId" | "deviceId" | "decrypted" | "decryptedMeta"
+>;
+
+/**
+ * Devuelve el texto cacheado solo si sigue perteneciendo al mismo remitente y
+ * dispositivo. Las entradas antiguas sin metadatos se aceptan únicamente si su
+ * forma (sobre para este dispositivo o mensaje propio sin sobre) es coherente.
+ */
+export function cachedPlaintextFor(
+  state: PlaintextCacheState,
+  conversation: string,
+  message: ThreadMessage,
+  peerUserId: string,
+): string | undefined {
+  const key = `${conversation}:${message.id}`;
+  const text = state.decrypted?.[key];
+  if (text === undefined) return undefined;
+  if (message.senderId !== peerUserId && message.senderId !== state.userId) {
+    throw new VerificationError("El remitente del mensaje no coincide con esta conversación.");
+  }
+  const meta = state.decryptedMeta?.[key];
+  if (meta) {
+    if (meta.senderId !== message.senderId) {
+      throw new VerificationError("El remitente del mensaje ha cambiado.");
+    }
+    if (
+      meta.senderDeviceId &&
+      message.senderDeviceId &&
+      meta.senderDeviceId !== message.senderDeviceId
+    ) {
+      throw new VerificationError("El dispositivo remitente ha cambiado.");
+    }
+  } else {
+    const own = message.senderId === state.userId;
+    const hasMyEnvelope = message.envelopes.some(
+      (item) => item.protocol === 2 && item.keyId === state.deviceId,
+    );
+    if (own === hasMyEnvelope) {
+      throw new VerificationError("El remitente del mensaje no coincide con el mensaje cacheado.");
+    }
+  }
+  return text;
 }
 
 /**
@@ -192,6 +257,8 @@ export class NoDeviceError extends Error {}
 /** Un mensaje del hilo, con los sobres que trae y quién lo firmó. */
 export type ThreadMessage = {
   id: string;
+  /** Cuenta del remitente según la fila del mensaje. */
+  senderId: string;
   /** Dispositivo del remitente. En v2 es el `keyId` de la fila del mensaje. */
   senderDeviceId: string;
   envelopes: { keyId: string; ciphertext: string; protocol?: 1 | 2; type?: number }[];
@@ -407,8 +474,15 @@ export async function replenishIfLow(
     await store?.save(session.state);
   } catch (error) {
     // Un fallo de identidad no es «sin red»: no se puede seguir usando el
-    // dispositivo como si nada. Lo demás se reintenta en la próxima apertura.
+    // dispositivo como si nada. Si falló la publicación, guardar el estado con
+    // las claves privadas ya generadas evita perderlas si el servidor llegó a
+    // aceptarlas antes de que se cortara la respuesta.
     if (error instanceof VerificationError) throw error;
+    try {
+      await store?.save(session.state);
+    } catch {
+      // El siguiente intento volverá a reconciliar.
+    }
   }
 }
 
@@ -432,6 +506,9 @@ export async function replenishKeys(
   account.generate_one_time_keys(ONE_TIME_KEY_BATCH);
   const keys = v2.oneTimeKeys(account, session.state.deviceId);
   const { identityKey, signingKey } = v2.identityKeys(account);
+  // Las claves privadas nuevas se persisten antes de la red: una respuesta
+  // perdida no puede dejar en el servidor OTK cuya privada ya no existe.
+  session.state.account = v2.pickleAccount(account, session.state.pickleKey);
   await api.publish({
     deviceId: session.state.deviceId,
     identityKey,
@@ -475,15 +552,21 @@ export async function verifyDirectoryAnswer(
   peerUserId: string,
   device: { deviceId: string; identityKey: string; signingKey: string },
   answer: DirectoryProofAnswer,
+  verify?: SignatureVerifier,
 ): Promise<{ revoked: boolean }> {
   const key = deviceStateKey(peerUserId, device.deviceId);
   const { proof, snapshot } = answer;
-  const result = await verifyDeviceProof(proof, snapshot, {
-    userId: peerUserId,
-    deviceId: device.deviceId,
-    identityKey: device.identityKey,
-    signingKey: device.signingKey,
-  });
+  const result = await verifyDeviceProof(
+    proof,
+    snapshot,
+    {
+      userId: peerUserId,
+      deviceId: device.deviceId,
+      identityKey: device.identityKey,
+      signingKey: device.signingKey,
+    },
+    verify,
+  );
   if (!result.ok && !result.revoked) {
     throw new VerificationError(`Ese dispositivo no está en el directorio firmado: ${result.reason}`);
   }
@@ -559,7 +642,7 @@ export async function assertInDirectory(
   api: DeviceApi,
   peerUserId: string,
   device: { deviceId: string; identityKey: string; signingKey: string },
-  options: { force?: boolean } = {},
+  options: { force?: boolean; verify?: SignatureVerifier } = {},
 ): Promise<{ revoked: boolean }> {
   const key = deviceStateKey(peerUserId, device.deviceId);
   const seen = session.state.verified?.[key];
@@ -578,6 +661,7 @@ export async function assertInDirectory(
     peerUserId,
     device,
     await readDeviceProof(api, peerUserId, device.deviceId),
+    options.verify,
   );
 }
 
@@ -802,7 +886,8 @@ export async function decryptThread(input: {
   // que retirar el dispositivo remitente no borra su historial.
   const needsRegistry = messages.some((message) => {
     const envelope = envelopes.get(message.id);
-    if (!envelope || cache[message.id] !== undefined) return false;
+    if (!envelope || message.senderId === session.state.userId) return false;
+    if (cache[`${conversation}:${message.id}`] !== undefined) return false;
     return shouldRecheckSender(
       session,
       deviceStateKey(peerUserId, message.senderDeviceId),
@@ -817,10 +902,18 @@ export async function decryptThread(input: {
   const failures: DecryptFailure[] = [];
 
   for (const message of messages) {
-    const cacheKey = `${conversation}:${message.id}`;
-    const known = cache[cacheKey];
+    if (message.senderId !== peerUserId && message.senderId !== session.state.userId) {
+      throw new VerificationError("El remitente del mensaje no coincide con esta conversación.");
+    }
+    const known = cachedPlaintextFor(session.state, conversation, message, peerUserId);
     if (known !== undefined) {
       texts.push({ messageId: message.id, text: known });
+      continue;
+    }
+    if (message.senderId === session.state.userId) {
+      if (envelopes.has(message.id)) {
+        throw new VerificationError("Un mensaje propio no debe traer sobre para este dispositivo.");
+      }
       continue;
     }
     const envelope = envelopes.get(message.id);
@@ -840,7 +933,9 @@ export async function decryptThread(input: {
           );
         }
         if (device) {
-          const check = await assertInDirectory(session, api, peerUserId, device);
+          const check = await assertInDirectory(session, api, peerUserId, device, {
+            force: true,
+          });
           if (check.revoked && !session.state.sessions[senderKey]) {
             throw new VerificationError("Ese dispositivo está retirado en el directorio.");
           }
@@ -864,7 +959,10 @@ export async function decryptThread(input: {
         { type: envelope.type ?? 0, body: envelope.ciphertext },
         conversation,
       );
-      rememberPlaintext(session.state, conversation, message.id, text);
+      rememberPlaintext(session.state, conversation, message.id, text, {
+        senderId: message.senderId,
+        senderDeviceId: message.senderDeviceId,
+      });
       texts.push({ messageId: message.id, text });
     } catch (error) {
       // Un fallo de verificación es un ataque o un registro incoherente y para
@@ -943,7 +1041,7 @@ async function acceptFromRegistry(
   device: { deviceId: string; identityKey: string; signingKey: string },
   envelope: { type: number; body: string },
 ): Promise<v2.OlmSession> {
-  const check = await assertInDirectory(session, api, peerUserId, device);
+  const check = await assertInDirectory(session, api, peerUserId, device, { force: true });
   if (check.revoked) {
     throw new VerificationError("Ese dispositivo está retirado en el directorio.");
   }
