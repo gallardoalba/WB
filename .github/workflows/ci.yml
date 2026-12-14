@@ -218,6 +218,35 @@ jobs:
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
 
+      # Los dispositivos nuevos se crean con vodozemac: los assets tienen que
+      # estar en `public/vodozemac` antes del build, igual que en la release.
+      - name: Instalar Rust y el target WASM
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.97.1
+
+      - name: Caché de Cargo y wasm-bindgen
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/wasm-bindgen
+            src/lib/vodozemac/target
+          key: vodozemac-${{ runner.os }}-${{ hashFiles('src/lib/vodozemac/Cargo.lock', 'scripts/vodozemac-build.ts') }}
+          restore-keys: vodozemac-${{ runner.os }}-
+
+      - name: Instalar wasm-bindgen
+        run: |
+          if ! wasm-bindgen --version 2>/dev/null | grep -q "0.2.130"; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked --force
+          fi
+
+      - name: Preparar assets de vodozemac
+        run: |
+          npm run vodozemac:build
+          npm run vodozemac:assets
+
       # Las pruebas de navegador corren contra el build de producción (ver
       # `playwright.config.ts`): es lo que se despliega y evita el ruido de
       # `ECONNRESET` que el servidor de desarrollo deja al cancelarse peticiones.
