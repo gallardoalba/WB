@@ -558,6 +558,21 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
     ],
     sections: [
       {
+        id: "1-3-10",
+        heading: "1.3.10",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Se elimina el límite diario para retirar ejemplares del catálogo: cada propietario puede retirar sus publicaciones sin tope de 20 al día, manteniendo la sesión, la comprobación de origen y la propiedad del ejemplar. Se actualiza además el plan técnico de federación con la revisión de seguridad y privacidad.",
+              "Das Tageslimit für das Zurückziehen von Exemplaren aus dem Katalog entfällt: Jede Eigentümerin und jeder Eigentümer kann eigene Anzeigen ohne die Grenze von 20 pro Tag zurückziehen; Sitzung, Herkunftsprüfung und Eigentum am Exemplar bleiben erhalten. Außerdem wird der technische Föderationsplan mit der Sicherheits- und Datenschutzprüfung aktualisiert.",
+              "The daily limit for withdrawing copies from the catalogue is removed: each owner can withdraw their listings without the 20-per-day cap while keeping session, origin checks and copy ownership. The technical federation plan is also updated with the security and privacy review.",
+            ),
+          },
+        ],
+      },
+      {
         id: "1-3-9",
         heading: "1.3.9",
         blocks: [

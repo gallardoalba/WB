@@ -70,7 +70,7 @@ export const PATCH = route<undefined, "user", { id: string }>(
 );
 
 export const DELETE = route<undefined, "user", { id: string }>(
-  { limit: { bucket: "listing:remove", limit: 20, windowMs: 24 * 60 * 60 * 1000 } },
+  {},
   ({ params, user }) => {
     const { id } = params;
 
