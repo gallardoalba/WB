@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 
@@ -11,9 +12,10 @@ import { test } from "node:test";
  * comprobación que un escáner de secretos haría en el CI, pero sin depender de
  * un servicio: corre en cada `npm test` y también en el portátil.
  *
- * No sustituye a revisar el historial de git (un secreto borrado sigue en los
- * commits); para eso hace falta `gitleaks` o `git filter-repo`. Esto corta el
- * error que se comete a diario: pegar la clave en el repo «un momento».
+ * También revisa el historial de git cuando hay un clon completo (líneas
+ * añadidas y mensajes de commit), porque un secreto borrado del árbol sigue en
+ * los commits. Cubre el error diario —pegar la clave en el repo «un momento»—
+ * tanto en el árbol como en el historial.
  */
 
 const ROOT = process.cwd();
@@ -76,17 +78,105 @@ const PATTERNS: { name: string; pattern: RegExp }[] = [
 
 export type Finding = { file: string; line: number; name: string; text: string };
 
+function findSecretsInLine(file: string, line: string, lineNumber: number): Finding[] {
+  const findings: Finding[] = [];
+  for (const { name, pattern } of PATTERNS) {
+    if (!pattern.test(line)) continue;
+    if (PLACEHOLDER.test(line)) continue;
+    findings.push({ file, line: lineNumber, name, text: line.trim().slice(0, 120) });
+  }
+  return findings;
+}
+
 /** Busca credenciales en un texto. Exportada para poder probar el detector. */
 export function findSecrets(file: string, content: string): Finding[] {
   const findings: Finding[] = [];
   content.split("\n").forEach((line, index) => {
-    for (const { name, pattern } of PATTERNS) {
-      if (!pattern.test(line)) continue;
-      if (PLACEHOLDER.test(line)) continue;
-      findings.push({ file, line: index + 1, name, text: line.trim().slice(0, 120) });
-    }
+    findings.push(...findSecretsInLine(file, line, index + 1));
   });
   return findings;
+}
+
+/**
+ * Recorre todos los commits y busca credenciales en las líneas añadidas y en
+ * los mensajes de commit. Se lee en streaming para no cargar el diff entero.
+ */
+function scanHistory(): Promise<Finding[]> {
+  return new Promise((resolve, reject) => {
+    const findings: Finding[] = [];
+    const child = spawn(
+      "git",
+      [
+        "log",
+        "--all",
+        "-p",
+        "--no-color",
+        "--pretty=format:__COMMIT__%H%n%B%n__PATCH__",
+        "--unified=0",
+      ],
+      { cwd: ROOT },
+    );
+    let buffer = "";
+    let commit = "";
+    let file = "";
+    let inMessage = false;
+    let lineNumber = 0;
+
+    const consume = (line: string) => {
+      lineNumber += 1;
+      if (line.startsWith("__COMMIT__")) {
+        commit = line.slice("__COMMIT__".length).trim();
+        file = "";
+        inMessage = true;
+        lineNumber = 0;
+        return;
+      }
+      if (line === "__PATCH__") {
+        inMessage = false;
+        return;
+      }
+      if (inMessage) {
+        if (!line.trim()) return;
+        findings.push(
+          ...findSecretsInLine(`${commit.slice(0, 12)} (commit)`, line, lineNumber),
+        );
+        return;
+      }
+      if (line.startsWith("+++ b/")) {
+        file = line.slice("+++ b/".length);
+        return;
+      }
+      if (line.startsWith("+++ /dev/null") || !line.startsWith("+") || line.startsWith("+++")) {
+        return;
+      }
+      // El propio detector contiene muestras falsas a propósito.
+      if (!file || file === "tests/no-secrets.test.ts") return;
+      findings.push(
+        ...findSecretsInLine(
+          `${commit.slice(0, 12)}:${file}`,
+          line.slice(1),
+          lineNumber,
+        ),
+      );
+    };
+
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      buffer += chunk;
+      let newline = buffer.indexOf("\n");
+      while (newline !== -1) {
+        consume(buffer.slice(0, newline));
+        buffer = buffer.slice(newline + 1);
+        newline = buffer.indexOf("\n");
+      }
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (buffer) consume(buffer);
+      if (code !== 0) reject(new Error(`git log terminó con código ${code}`));
+      else resolve(findings);
+    });
+  });
 }
 
 /** Ficheros de texto del proyecto, sin dependencias ni artefactos. */
@@ -149,5 +239,17 @@ test("el árbol de trabajo no contiene secretos", () => {
     findings.map((item) => `${item.file}:${item.line} ${item.name}`),
     [],
     "hay credenciales en ficheros versionados",
+  );
+});
+
+test("el historial de git no contiene secretos", async () => {
+  // Un secreto borrado del árbol sigue en los commits. El CI hace un checkout
+  // con `fetch-depth: 0` para que esta comprobación vea todo el historial.
+  if (!existsSync(join(ROOT, ".git"))) return;
+  const findings = await scanHistory();
+  assert.deepEqual(
+    findings.map((item) => `${item.file}:${item.line} ${item.name}`),
+    [],
+    "hay credenciales en el historial de git",
   );
 });

@@ -11,7 +11,7 @@
 import { maskContact, type LegalConfig, type LegalDocument } from "./legal";
 
 /** Fecha de la última revisión del texto (la misma que en `legal.ts`). */
-const UPDATED = "2026-12-06";
+const UPDATED = "2026-12-15";
 
 const CONTROLLER_PLACEHOLDER_EN =
   "Not yet configured: set LEGAL_CONTROLLER, LEGAL_ADDRESS and LEGAL_CONTACT_EMAIL in the service environment.";
@@ -138,7 +138,7 @@ export function privacyDocumentEN(config: LegalConfig): LegalDocument {
         body: [
           "Access and data portability: “Download data” in the account produces a JSON file containing everything that is stored.",
           "Rectification: name, city and biography can be changed at any time.",
-          "Erasure: “Delete account” anonymises the account and removes sessions, notices, lists, blocks, favourites, personal notes, the published device keys and reviews, including those received. Exchange messages are kept with the author already anonymised, because they form part of other people’s history; direct conversations are deleted entirely, including for the other person.",
+          "Erasure: “Delete account” anonymises the account and removes sessions, notices, lists, blocks, favourites, personal notes, the published device keys and reviews, including those received. Exchange messages are kept together with their metadata (who, with whom, when) and with the author already anonymised, because they form part of other people’s history; direct conversations are deleted entirely, including for the other person.",
           "The transparency log keeps device public keys and revocations in append-only form, even after account deletion, so consistency proofs remain verifiable. It contains no private keys, messages or contact data.",
           "Objection to notification emails: at any time from the account.",
           "Complaint: to the competent data protection supervisory authority. In Germany, this is generally the authority for the relevant federal state; in Austria, it is the Austrian Data Protection Authority (Datenschutzbehörde, DSB).",

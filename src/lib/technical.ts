@@ -194,7 +194,7 @@ const ES: TechnicalDocument = {
         {
           kind: "list",
           items: [
-            "1257 pruebas unitarias y de integración en 167 ficheros sobre SQLite en memoria.",
+            "1260 pruebas unitarias y de integración en 167 ficheros sobre SQLite en memoria.",
             "95 pruebas de navegador en Chromium en 15 ficheros, más un humo de WebCrypto/IndexedDB en Firefox y WebKit.",
             "Cobertura mínima: 92 % de líneas, 80 % de ramas y 88 % de funciones; contratos que fallan si las cifras, el rango de migraciones o la documentación se desactualizan.",
             "Cada release publica SBOM de Node y Rust, hash reproducible del WASM, imagen firmada con cosign y provenance SLSA.",
@@ -415,7 +415,7 @@ const DE: TechnicalDocument = {
         {
           kind: "list",
           items: [
-            "1257 Unit- und Integrationstests (167 Dateien) auf SQLite im Speicher.",
+            "1260 Unit- und Integrationstests (167 Dateien) auf SQLite im Speicher.",
             "95 Browser-Tests in Chromium in 15 Dateien, dazu ein WebCrypto-/IndexedDB-Smoke in Firefox und WebKit.",
             "Mindestabdeckung: 92 % Zeilen, 80 % Branches und 88 % Funktionen; Verträge schlagen fehl, wenn Zahlen, Migrationsbereich oder Dokumentation veralten.",
             "Jede Release veröffentlicht SBOM für Node und Rust, reproduzierbaren WASM-Hash, mit Cosign signiertes Image und SLSA-Provenance.",

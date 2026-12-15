@@ -79,6 +79,9 @@ the database, a v2 replay accepted) are in scope.
   (`BREVO_API_KEY` + `MAIL_FROM` or `MAIL_WEBHOOK_URL`), `MAINTENANCE_TOKEN` and
   `TRUST_PROXY=1` before opening public registration. In production a missing
   mandatory key aborts startup with a clear log error.
+- Enable Cloudflare Turnstile (`TURNSTILE_SECRET` +
+  `NEXT_PUBLIC_TURNSTILE_SITE_KEY`) before opening public registration; without
+  it sign-up only has the honeypot, the signed challenge and rate limits.
 - Enable two-step verification on the administration account.
 - Keep backups encrypted and **off** the server.
 - Do not publish the `.data/` directory or the contents of

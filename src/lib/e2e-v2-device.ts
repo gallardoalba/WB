@@ -1022,9 +1022,14 @@ async function openEnvelope(
 
   const fresh = await acceptFromRegistry(session, api, peerUserId, device, envelope);
   try {
-    const text = v2.decrypt(fresh, envelope, conversation);
+    // La OTK ya se consumió al abrir el pre-clave. La sesión se guarda en
+    // cuanto el ratchet abre el mensaje, antes de validar el contenido de
+    // aplicación: si el sobre pertenece a otra conversación, el mensaje falla,
+    // pero los mensajes posteriores del mismo peer siguen siendo descifrables.
+    // Es el mismo orden que el camino de vodozemac.
+    const plaintext = v2.decryptEnvelope(fresh, envelope);
     session.state.sessions[key] = v2.pickleSession(fresh, session.state.pickleKey);
-    return text;
+    return v2.openSealedRecord(plaintext, conversation);
   } finally {
     v2.forgetSession(fresh);
   }

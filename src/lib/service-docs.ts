@@ -558,6 +558,44 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
     ],
     sections: [
       {
+        id: "1-3-9",
+        heading: "1.3.9",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Auditoría de seguridad y privacidad, sin cambios de protocolo:",
+              "Sicherheits- und Datenschutzprüfung, ohne Protokolländerungen:",
+              "Security and privacy audit, with no protocol changes:",
+            ),
+          },
+          {
+            kind: "list",
+            items: [
+              t(
+                locale,
+                "La lista de contraseñas prohibidas se amplía y normaliza tildes y puntuación exterior; la política de privacidad explica que los mensajes de intercambio conservan sus metadatos al borrar la cuenta.",
+                "Die Liste verbotener Passwörter wird erweitert und normalisiert Akzente sowie äußere Satzzeichen; die Datenschutzerklärung erklärt, dass Nachrichten zu Tauschvorgängen beim Löschen des Kontos ihre Metadaten behalten.",
+                "The forbidden-password list is expanded and normalises accents and outer punctuation; the privacy policy explains that exchange messages keep their metadata when an account is deleted.",
+              ),
+              t(
+                locale,
+                "Las pruebas y la integración continua revisan también el historial de git en busca de secretos; Turnstile queda documentado como requisito antes de abrir el registro público.",
+                "Tests und kontinuierliche Integration prüfen auch die Git-Historie auf Geheimnisse; Turnstile ist als Voraussetzung dokumentiert, bevor die öffentliche Registrierung geöffnet wird.",
+                "Tests and continuous integration also scan git history for secrets; Turnstile is documented as a requirement before opening public registration.",
+              ),
+              t(
+                locale,
+                "Una pre-clave libolm movida a otra conversación ya no inutiliza la sesión entrante después de consumir la clave de un solo uso.",
+                "Ein in eine andere Unterhaltung verschobener libolm-Pre-Key macht die eingehende Sitzung nach dem Verbrauch des Einmalschlüssels nicht mehr unbrauchbar.",
+                "A libolm pre-key moved to another conversation no longer breaks the inbound session after the one-time key has been consumed.",
+              ),
+            ],
+          },
+        ],
+      },
+      {
         id: "1-3-8",
         heading: "1.3.8",
         blocks: [

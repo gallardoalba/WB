@@ -20,6 +20,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # El escáner de secretos de `tests/no-secrets.test.ts` revisa también
+          # el historial: sin esto el checkout de PR es superficial y se pierde
+          # un secreto borrado en un commit anterior.
+          fetch-depth: 0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -67,7 +72,8 @@ jobs:
       # Inventario de lo que se ejecuta en producción (CycloneDX): ante un CVE
       # en una dependencia, el SBOM dice si esa versión llegó a desplegarse.
       # `npm test` incluye además el escaneo de credenciales del árbol de
-      # trabajo (`tests/no-secrets.test.ts`), que no necesita ningún servicio.
+      # trabajo y del historial completo (`tests/no-secrets.test.ts`), que no
+      # necesita ningún servicio.
       - name: Inventario de dependencias (SBOM)
         run: npm sbom --sbom-format=cyclonedx --omit=dev > sbom.cdx.json
 

@@ -413,6 +413,76 @@ test("un cifrado reenviado en otro mensaje se anota y no oculta los demás", asy
   assert.equal(leido.failures.length, 1, "el reenvío se cuenta como fallo");
 });
 
+test("un pre-clave movido a otro hilo no inutiliza la sesión entrante", async () => {
+  // El servidor hostil puede mover el primer sobre (pre-clave) a otro hilo de
+  // la misma pareja. La OTK ya se consumió al abrir la sesión; si esta no se
+  // persiste antes de validar el contenido, los mensajes siguientes (tipo 1)
+  // quedan indescifrables para siempre.
+  const ana = cuenta("Ana Preclave Movida");
+  const bruno = cuenta("Bruno Preclave Movida");
+  const hilo = intercambio(ana, bruno);
+  const hilo2 = `${hilo}b`;
+  const lista = db.getDb().prepare("SELECT listing_id FROM requests WHERE id = ?").get(hilo) as {
+    listing_id: string;
+  };
+  db.getDb()
+    .prepare(
+      `INSERT INTO requests (id, listing_id, requester_id, owner_id, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'accepted', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    )
+    .run(hilo2, lista.listing_id, ana, bruno);
+  const deAna = await abrir(ana, "dispositivo-de-ana-pre1");
+  const deBruno = await abrir(bruno, "dispositivo-de-bruno-pre1");
+
+  await enviar(deAna, hilo, bruno, "primero");
+  const [primero] = repo.listMessages(hilo, bruno).messages;
+  assert.ok(primero?.senderDeviceId);
+  const fila = db.getDb()
+    .prepare(
+      "SELECT key_id, ciphertext, protocol, type FROM message_envelopes WHERE message_id = ?",
+    )
+    .get(primero.id) as {
+    key_id: string;
+    ciphertext: string;
+    protocol: number;
+    type: number;
+  };
+  repo.addEncryptedMessage(hilo2, ana, {
+    v2: {
+      senderDeviceId: primero.senderDeviceId,
+      envelopes: [
+        { recipientDeviceId: fila.key_id, type: fila.type, body: fila.ciphertext },
+      ],
+    },
+  });
+
+  const movido = await leer(deBruno, hilo2, ana);
+  assert.deepEqual(movido.messages, []);
+  assert.equal(movido.failures.length, 1);
+  assert.match(movido.failures[0]!.reason, /otra conversación/);
+  assert.ok(
+    deBruno.session.state.sessions[deviceStateKey(ana, "dispositivo-de-ana-pre1")],
+    "la sesión entrante sobrevive al sobre mal ubicado",
+  );
+
+  await enviar(deAna, hilo, bruno, "segundo");
+  const mensajes = repo.listMessages(hilo, bruno).messages.map((message) => ({
+    id: message.id,
+    senderId: message.sender.id,
+    senderDeviceId: message.senderDeviceId ?? "",
+    envelopes: message.envelopes,
+  }));
+  const leido = await decryptThread({
+    session: deBruno.session,
+    api: api(),
+    conversation: `request:${hilo}`,
+    peerUserId: ana,
+    messages: [mensajes[mensajes.length - 1]!],
+  });
+  assert.deepEqual(leido.messages.map((message) => message.text), ["segundo"]);
+  assert.deepEqual(leido.failures, []);
+});
+
 test("un mensaje pendiente del remitente retirado se abre con su sesión", async () => {
   // El caso real: llega un mensaje mientras el dispositivo está cerrado y, antes
   // de abrirlo, la otra persona retira ese aparato. Sin el registro no se puede
