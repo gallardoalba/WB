@@ -552,16 +552,28 @@ test("salud, Open Graph y sitemap mínimo", async ({ request }) => {
   expect(og.headers()["content-type"]).toContain("image/png");
   // Un idioma que no existe no debe devolver una tarjeta a la que apuntar.
   expect((await request.get("/api/og/fr")).status()).toBe(404);
-  // Cada página anuncia la tarjeta de su propio idioma: si no, un enlace en
-  // alemán se comparte con el texto de otra lengua. Se compara contra el
-  // `lang` del HTML porque `/de` responde con la portada (el alemán no lleva
-  // prefijo) y la cookie del contexto decide el idioma en ese caso.
-  for (const path of ["/es", "/en", "/"]) {
+  // Cada URL anuncia la tarjeta de su idioma canónico: las rutas con prefijo
+  // conservan el suyo y la URL alemana sin prefijo usa siempre alemán, aunque
+  // la cookie o el Accept-Language del navegador pidan otro idioma.
+  for (const [path, lang] of [
+    ["/es", "es"],
+    ["/en", "en"],
+    ["/", "de"],
+  ] as const) {
     const html = await (await request.get(path)).text();
-    const lang = /<html lang="([a-z]{2})"/.exec(html)?.[1];
-    expect(lang, `idioma de ${path}`).toBeTruthy();
     expect(html, `tarjeta de ${path}`).toContain(`/api/og/${lang}"`);
   }
+  // El rastreador de Mastodon pide en inglés; la tarjeta del proyecto sigue en
+  // alemán porque /projekt es la URL canónica sin prefijo.
+  const project = await request.get("/projekt", {
+    headers: { "accept-language": "en-US,en;q=0.9" },
+  });
+  const projectHtml = await project.text();
+  expect(projectHtml).toContain('/api/og/de"');
+  expect(projectHtml).toContain('content="Über das Projekt | Wanderbibliothek"');
+  const techdocEs = await (await request.get("/es/techdoc")).text();
+  expect(techdocEs).toContain('/api/og/es"');
+  expect(techdocEs).toContain('content="Documentación técnica | Wanderbibliothek"');
 
   const sitemap = await request.get("/sitemap.xml");
   const body = await sitemap.text();
