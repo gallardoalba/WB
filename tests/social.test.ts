@@ -100,3 +100,10 @@ test("acepta una imagen ya absoluta sin duplicar el dominio", () => {
   const images = openGraph?.images as { url: string }[];
   assert.equal(images[0]!.url, "https://cdn.example/cover.jpg");
 });
+
+test("la tarjeta social de la URL canónica no sigue el Accept-Language del rastreador", async () => {
+  const { getSocialLocale } = await import("../src/lib/i18n-server.ts");
+  // Sin prefijo de idioma no hay cabecera forzada: la vista previa es la alemana,
+  // aunque Mastodon pida la página con `Accept-Language: en`.
+  assert.equal(await getSocialLocale(), "de");
+});

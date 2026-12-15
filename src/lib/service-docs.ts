@@ -2,7 +2,7 @@ import { REPOSITORY } from "./brand";
 import { pick, type Locale } from "./locale";
 import type { TechnicalDocument } from "./technical";
 
-const updated = "2026-12-14";
+const updated = "2026-12-15";
 const t = (locale: Locale, es: string, de: string, en: string) => pick(locale, { es, de, en });
 
 export function helpDocument(locale: Locale): TechnicalDocument {
@@ -557,6 +557,21 @@ export function whatsNewDocument(locale: Locale): TechnicalDocument {
       ),
     ],
     sections: [
+      {
+        id: "1-3-8",
+        heading: "1.3.8",
+        blocks: [
+          {
+            kind: "p",
+            text: t(
+              locale,
+              "Corrección de las tarjetas sociales y documentación técnica al día: las URL canónicas sin prefijo (/projekt, /techdoc) comparten tarjeta en alemán aunque el rastreador pida otro idioma; /es y /en conservan la suya. La página técnica amplía funciones, API pública, transparencia, seguridad y pruebas.",
+              "Korrektur der sozialen Karten und aktuelle technische Dokumentation: kanonische URLs ohne Präfix (/projekt, /techdoc) teilen eine deutsche Karte, auch wenn der Crawler eine andere Sprache anfordert; /es und /en behalten ihre Sprache. Die technische Seite erweitert Funktionen, öffentliche API, Transparenz, Sicherheit und Tests.",
+              "Social card fix and up-to-date technical documentation: canonical unprefixed URLs (/projekt, /techdoc) share a German card even when the crawler asks for another language; /es and /en keep theirs. The technical page expands features, public API, transparency, security and tests.",
+            ),
+          },
+        ],
+      },
       {
         id: "1-3-7",
         heading: "1.3.7",

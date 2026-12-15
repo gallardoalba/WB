@@ -3,8 +3,8 @@ import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, matchLocale, type Locale 
 
 /**
  * Idioma fijado por el prefijo de la URL (o por `?lang=`), o `null` si la ruta
- * no lo lleva. El enlace canónico `/werk/…` no lleva prefijo: su tarjeta social
- * debe quedarse en alemán aunque el rastreador pida otro idioma.
+ * no lo lleva. Las URLs canónicas sin prefijo son las alemanas: su tarjeta
+ * social debe quedarse en alemán aunque el rastreador pida otro idioma.
  */
 export async function getForcedLocale(): Promise<Locale | null> {
   try {
@@ -12,6 +12,19 @@ export async function getForcedLocale(): Promise<Locale | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Idioma de la tarjeta social al compartir una URL.
+ *
+ * Solo manda la URL: la cookie y el `Accept-Language` del rastreador no deben
+ * cambiar la vista previa del enlace canónico alemán. Mastodon, por ejemplo,
+ * pide la página con `Accept-Language: en` al generar la tarjeta y, sin esto,
+ * un enlace alemán se compartía con texto e imagen en inglés. Las rutas
+ * `/es/…` y `/en/…` conservan su idioma porque el proxy las fija en la URL.
+ */
+export async function getSocialLocale(): Promise<Locale> {
+  return (await getForcedLocale()) ?? DEFAULT_LOCALE;
 }
 
 /**
