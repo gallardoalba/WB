@@ -4,7 +4,7 @@ import "./globals.css";
 import { I18nProvider, type Messages } from "@/components/i18n-provider";
 import { PwaRegister } from "@/components/pwa-register";
 import { DE, EN, translate } from "@/lib/i18n";
-import { getLocale } from "@/lib/i18n-server";
+import { getLocale, getSocialLocale } from "@/lib/i18n-server";
 import { LOCALES, pick, type Locale } from "@/lib/locale";
 import { messagesById } from "@/lib/message-id";
 import { BRAND, MASTODON, REPOSITORY } from "@/lib/brand";
@@ -74,16 +74,20 @@ const MESSAGES: Record<Locale, Messages> = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
+  const socialLocale = await getSocialLocale();
   const title = pick(locale, SITE_TITLE);
   const description = pick(locale, SITE_DESCRIPTION);
+  const socialTitle = pick(socialLocale, SITE_TITLE);
+  const socialDescription = pick(socialLocale, SITE_DESCRIPTION);
   // La tarjeta social se genera por idioma y tiene que ser la misma que anuncia
   // el `og:title`: si no, un enlace alemán se comparte con la tarjeta en
-  // castellano.
+  // castellano. El idioma de la tarjeta sale de la URL canónica, no del
+  // `Accept-Language` del rastreador (Mastodon pide en inglés).
   const ogImage = {
-    url: ogImagePath(locale),
+    url: ogImagePath(socialLocale),
     width: OG_SIZE.width,
     height: OG_SIZE.height,
-    alt: translate(locale, OG_COPY.alt),
+    alt: translate(socialLocale, OG_COPY.alt),
   };
   return {
     metadataBase: new URL(siteUrl()),
@@ -111,17 +115,17 @@ export async function generateMetadata(): Promise<Metadata> {
     // anunciarían «esta página es un duplicado de /».
     openGraph: {
       type: "website",
-      locale: pick(locale, { es: "es_ES", de: "de_DE", en: "en_GB" }),
+      locale: pick(socialLocale, { es: "es_ES", de: "de_DE", en: "en_GB" }),
       siteName: BRAND,
-      title,
-      description,
+      title: socialTitle,
+      description: socialDescription,
       images: [ogImage],
     },
     twitter: {
       // La imagen de Open Graph es 1200×630; con `summary` se recortaba.
       card: "summary_large_image",
-      title,
-      description,
+      title: socialTitle,
+      description: socialDescription,
       images: [ogImage],
     },
   };

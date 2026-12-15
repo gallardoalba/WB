@@ -6,9 +6,9 @@ import { BookCover } from "@/components/book-cover";
 import { SiteShell } from "@/components/site-shell";
 import { getSessionUser } from "@/lib/auth";
 import { translate } from "@/lib/i18n";
-import { getForcedLocale, getLocale } from "@/lib/i18n-server";
+import { getLocale, getSocialLocale } from "@/lib/i18n-server";
 import { identifierLabel } from "@/lib/identifiers";
-import { DEFAULT_LOCALE, authPath, localePath } from "@/lib/locale";
+import { authPath, localePath } from "@/lib/locale";
 import { ogCardUrl } from "@/lib/og-cache";
 import { alternatesFor } from "@/lib/seo";
 import { socialMetadata } from "@/lib/social";
@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // El enlace canónico no lleva prefijo: su tarjeta social se queda en alemán
   // aunque el rastreador de Mastodon mande `Accept-Language: en`. Las rutas
   // `/es/…` y `/en/…` conservan su idioma.
-  const socialLocale = (await getForcedLocale()) ?? DEFAULT_LOCALE;
+  const socialLocale = await getSocialLocale();
   const work = getPublicWork(id);
   if (!work) {
     return {
