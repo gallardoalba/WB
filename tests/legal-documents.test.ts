@@ -272,6 +272,18 @@ test("la política refleja proveedores opcionales activos y los nuevos flujos de
   }
 });
 
+test("la política explica qué metadatos de mensajes sobreviven al borrado", () => {
+  for (const locale of ["de", "es", "en"] as const) {
+    const body = texto(privacyDocument(locale, completo));
+    assert.match(body, /metadata \(who, with whom, when\)|Metadaten \(wer, mit wem, wann\)|metadatos \(quién, con quién, cuándo\)/i, locale);
+    assert.match(
+      body,
+      /Exchange messages are kept together with their metadata|Nachrichten zu Tauschvorgängen bleiben samt ihren Metadaten|mensajes de intercambio se conservan junto con sus metadatos/i,
+      locale,
+    );
+  }
+});
+
 test("la política describe el boletín en los tres idiomas", () => {
   // El PR añade un boletín que recoge direcciones de correo: art. 13 RGPD pide
   // decir qué se guarda, con qué base jurídica y cuánto tiempo, y las tres

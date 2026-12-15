@@ -157,6 +157,19 @@ test("la contraseña nueva pasa por la lista de las habituales", () => {
     primerError(resetPasswordSchema.safeParse({ token, password: "password123" })),
     "Esa contraseña es demasiado habitual.",
   );
+  for (const password of [
+    "Bienvenido2024!",
+    "p@ssw0rd123",
+    "Contraseña2025",
+    "passwordpassword",
+    "qwertyuiop12",
+  ]) {
+    assert.equal(
+      primerError(resetPasswordSchema.safeParse({ token, password })),
+      "Esa contraseña es demasiado habitual.",
+      password,
+    );
+  }
   assert.match(
     primerError(resetPasswordSchema.safeParse({ token, password: "x".repeat(201) })),
     /demasiado larga/,

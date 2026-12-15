@@ -172,7 +172,7 @@ export const EN: TechnicalDocument = {
         {
           kind: "list",
           items: [
-            "1257 unit and integration tests (167 files) on in-memory SQLite.",
+            "1260 unit and integration tests (167 files) on in-memory SQLite.",
             "95 browser tests in Chromium (15 files), plus a WebCrypto/IndexedDB smoke in Firefox and WebKit.",
             "Minimum coverage: 92 % lines, 80 % branches and 88 % functions; contracts fail when figures, migration range or documentation go stale.",
             "Every release publishes Node and Rust SBOMs, a reproducible WASM hash, a cosign-signed image and SLSA provenance.",

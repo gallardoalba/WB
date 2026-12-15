@@ -69,7 +69,7 @@ export function legalConfig(env: Record<string, string | undefined> = process.en
 }
 
 /** Fecha de la última revisión del texto. */
-const UPDATED = "2026-12-06";
+const UPDATED = "2026-12-15";
 
 /**
  * Dirección de contacto tal y como se publica: `nombre[at]dominio[dot]tld`.
@@ -234,7 +234,7 @@ export function privacyDocument(locale: Locale, config: LegalConfig): LegalDocum
           body: [
             "Auskunft und Datenübertragbarkeit: „Daten herunterladen“ im Konto erzeugt eine JSON-Datei mit allen gespeicherten Angaben.",
             "Berichtigung: Name, Stadt und Biografie lassen sich jederzeit ändern.",
-            "Löschung: „Konto löschen“ anonymisiert das Konto und entfernt Sitzungen, Benachrichtigungen, Listen, Blockierungen, Lesezeichen, persönliche Notizen und Bewertungen — auch die erhaltenen. Nachrichten zu Tauschvorgängen bleiben mit anonymisiertem Autor erhalten, weil sie zum Verlauf anderer Personen gehören; Direktnachrichten werden vollständig gelöscht, auch für die andere Person.",
+            "Löschung: „Konto löschen“ anonymisiert das Konto und entfernt Sitzungen, Benachrichtigungen, Listen, Blockierungen, Lesezeichen, persönliche Notizen und Bewertungen — auch die erhaltenen. Nachrichten zu Tauschvorgängen bleiben samt ihren Metadaten (wer, mit wem, wann) mit anonymisiertem Autor erhalten, weil sie zum Verlauf anderer Personen gehören; Direktnachrichten werden vollständig gelöscht, auch für die andere Person.",
             "Widerspruch gegen Benachrichtigungs-E-Mails: jederzeit im Konto.",
             "Beschwerde: bei der zuständigen Datenschutz-Aufsichtsbehörde. In Deutschland ist dies regelmäßig die Behörde des zuständigen Bundeslandes; in Österreich die Datenschutzbehörde (DSB).",
             "Einschränkung der Verarbeitung: Solange ein Widerspruch oder eine Löschung geprüft wird, können Sie die Verarbeitung einschränken lassen; melden Sie sich dafür bei der oben genannte Kontaktadresse.",
@@ -350,7 +350,7 @@ export function privacyDocument(locale: Locale, config: LegalConfig): LegalDocum
         body: [
           "Acceso y portabilidad: «Descargar datos» en la cuenta genera un JSON con los datos de la cuenta y su actividad. Se excluyen secretos de seguridad (hashes, tokens, claves privadas) y registros internos de abuso, que no son datos del titular.",
           "Rectificación: nombre, ciudad y biografía se cambian cuando quieras.",
-          "Supresión: «Borrar cuenta» anonimiza la cuenta y elimina sesiones, avisos, listas, bloqueos, favoritos, notas personales, las claves de dispositivo publicadas y las valoraciones, también las recibidas. Los mensajes de intercambio se conservan con el autor ya anonimizado porque forman parte del historial de otras personas; las conversaciones directas se borran enteras, también para la otra persona.",
+          "Supresión: «Borrar cuenta» anonimiza la cuenta y elimina sesiones, avisos, listas, bloqueos, favoritos, notas personales, las claves de dispositivo publicadas y las valoraciones, también las recibidas. Los mensajes de intercambio se conservan junto con sus metadatos (quién, con quién, cuándo) y con el autor ya anonimizado porque forman parte del historial de otras personas; las conversaciones directas se borran enteras, también para la otra persona.",
           "El registro de transparencia conserva de forma append-only las claves públicas de dispositivo y sus revocaciones, incluso después de borrar la cuenta, para que las pruebas de consistencia sigan siendo verificables. No contiene claves privadas, mensajes ni datos de contacto.",
           "Oposición a los correos de aviso: en cualquier momento desde la cuenta.",
           "Reclamación: ante la autoridad de control de protección de datos competente. En Alemania, normalmente la del estado federado correspondiente; en Austria, la Datenschutzbehörde (DSB).",

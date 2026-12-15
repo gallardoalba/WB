@@ -412,13 +412,18 @@ export function encrypt(session: OlmSession, content: MessageContent): Envelope 
   return { type: message.type, body: message.body };
 }
 
+/** Descifra el sobre del ratchet sin validar aún el contenido de aplicación. */
+export function decryptEnvelope(session: OlmSession, message: Envelope): string {
+  return session.decrypt(message.type, message.body);
+}
+
 /**
  * Descifra un mensaje y comprueba que es de la conversación esperada. Lanza si
  * el MAC falla, si el mensaje se repite, si la sesión no corresponde o si el
  * hilo no es el que se pidió: no hay ningún camino que devuelva texto a medias.
  */
 export function decrypt(session: OlmSession, message: Envelope, conversation: string): string {
-  return unseal(session.decrypt(message.type, message.body), conversation);
+  return unseal(decryptEnvelope(session, message), conversation);
 }
 
 /** Identificador de sesión: las dos partes ven el mismo. */
