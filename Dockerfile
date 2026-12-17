@@ -21,7 +21,7 @@
 # Las tres etapas comparten digest para que compilar y ejecutar usen el mismo
 # runtime; cambiarlas por separado es cómo aparecen los fallos que solo se ven
 # en producción.
-FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS deps
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS deps
 WORKDIR /app
 
 # `better-sqlite3` se compila con node-gyp al instalarlo (no trae binarios para
@@ -34,7 +34,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 # --- 2. Build ---------------------------------------------------------------
-FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS builder
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG APP_COMMIT_SHA=""
@@ -53,7 +53,7 @@ COPY . .
 RUN npm run build
 
 # --- 3. Runtime -------------------------------------------------------------
-FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS runner
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runner
 WORKDIR /app
 
 # Identidad del build dentro de la imagen. `/api/version` y el pie de página la
